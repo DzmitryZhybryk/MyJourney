@@ -48,19 +48,7 @@ from app.users.infra import models as _users_models  # noqa: F401
 from tests.builders import make_user_credentials
 
 _POSTGRES_IMAGE: Final[str] = "postgres:17-alpine"
-# Порядок не важен: ``TRUNCATE ... CASCADE`` снимает FK-зависимости разом.
-_ALL_TABLES: Final[tuple[str, ...]] = (
-    "users",
-    "user_credentials",
-    "refresh_tokens",
-    "challenges",
-    "geo_cities",
-    "geo_places",
-    "geo_dataset_loads",
-    "journeys",
-    "media_config",
-    "backoffice.accounts",
-)
+_ALL_TABLES: Final[tuple[str, ...]] = tuple(table.fullname for table in BaseDBModel.metadata.sorted_tables)
 
 
 @pytest.fixture(scope="session")

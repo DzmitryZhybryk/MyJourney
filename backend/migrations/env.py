@@ -31,24 +31,17 @@ config.set_main_option("sqlalchemy.url", settings.postgres_dsn)
 
 target_metadata = BaseDBModel.metadata
 
-_PROCRASTINATE_TABLE_PREFIX = "procrastinate_"
 _MODEL_SCHEMAS = frozenset(table.schema for table in target_metadata.tables.values())
 
 
 def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames) -> bool:
     """
-    Ограничивает сравнение, которое делает ``alembic revision --autogenerate``, нашими схемами и моделями.
+    Ограничивает сравнение, которое делает ``alembic revision --autogenerate``, схемами наших моделей.
 
-    Сравниваются только схемы, в которых лежат модели из ``BaseDBModel.metadata``: с
-    ``include_schemas`` alembic видит все схемы базы и без фильтра предлагал бы удалить чужие
-    таблицы. Схему по умолчанию alembic передаёт как ``None``, и у моделей без ``schema`` она тоже ``None``.
-
-    Из оставшихся исключаются таблицы procrastinate.
-
-    Autogenerate сверяет таблицы в базе с ``BaseDBModel.metadata``. Таблиц procrastinate
-    (``procrastinate_jobs`` и соседних) в metadata нет: это не наши модели, их создаёт сама
-    библиотека. Без фильтра каждая новая ревизия предлагала бы их удалить, и лишний
-    ``drop_table`` легко пропустить при ревью миграции.
+    С ``include_schemas`` alembic видит все схемы базы и без фильтра предлагал бы удалить чужие таблицы.
+    В ``public`` лежат только служебные таблицы библиотек — версии миграций и очередь procrastinate,
+    — а моделей там нет. Alembic передаёт ``public`` как ``None``, этого значения среди схем моделей
+    нет, и ``public`` выпадает из сравнения целиком.
 
     Схему procrastinate alembic не ведёт: её применяет отдельная команда
     ``python -m app.shared.infra.procrastinate`` в шаге миграции, сразу после ``alembic upgrade head``.
@@ -64,12 +57,9 @@ def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilt
         parent_names: Имена родительских объектов (сигнатура alembic-хука)
 
     Returns:
-        ``False`` для схем без наших моделей и для таблиц procrastinate, иначе ``True``
+        ``False`` для схем без наших моделей, иначе ``True``
     """
-    if type_ == "schema":
-        return name in _MODEL_SCHEMAS
-
-    return not (type_ == "table" and name is not None and name.startswith(_PROCRASTINATE_TABLE_PREFIX))
+    return type_ != "schema" or name in _MODEL_SCHEMAS
 
 
 def run_migrations_offline() -> None:

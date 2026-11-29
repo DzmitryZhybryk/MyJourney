@@ -73,12 +73,14 @@ _.process_bind_param
 _.process_result_value
 _.dialect
 
+# SQLAlchemy DeclarativeBase: ``metadata`` базового класса задаёт схему по умолчанию для всех моделей.
+_.metadata
+
 # Приватные атрибуты, читаемые внутри методов того же класса
 # (vulture не всегда отслеживает self.* через цепочку вызовов).
 _._model
 
-# geo_dataset_loads, geo_places: загрузчик работает с таблицами сырым SQL, ORM-модели нужны только метадате.
-_.GeoDatasetLoad
+# geo_dataset_loads, geo_places: загрузчик пишет колонки сырым SQL, поля моделей нужны только метадате.
 _.loaded_at
 _.kind
 _.country_codes

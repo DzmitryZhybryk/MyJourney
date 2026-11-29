@@ -3,13 +3,19 @@
 import argparse
 import logging
 import sys
+from typing import Final
 
 import psycopg
+from psycopg import sql
 
 from app.auth.domain.enums import UserRoleEnum
+from app.auth.infra.models import UserCredentials
+from app.shared.infra.db.postgres.models import table_identifier
 from app.shared.settings import settings
 
 logger = logging.getLogger(__name__)
+
+_CREDENTIALS_TABLE: Final[sql.Identifier] = table_identifier(UserCredentials)
 
 
 def _set_admin_role(*, connection: psycopg.Connection, email: str) -> int:
@@ -28,7 +34,7 @@ def _set_admin_role(*, connection: psycopg.Connection, email: str) -> int:
     """
     with connection.transaction():
         existing_admin = connection.execute(
-            "SELECT email FROM user_credentials WHERE role = %(role)s LIMIT 1",
+            sql.SQL("SELECT email FROM {table} WHERE role = %(role)s LIMIT 1").format(table=_CREDENTIALS_TABLE),
             {"role": UserRoleEnum.ADMIN},
         ).fetchone()
         if existing_admin is not None:
@@ -36,7 +42,9 @@ def _set_admin_role(*, connection: psycopg.Connection, email: str) -> int:
             return 1
 
         row = connection.execute(
-            "SELECT user_id, role FROM user_credentials WHERE lower(email) = lower(%(email)s) FOR NO KEY UPDATE",
+            sql.SQL("SELECT user_id, role FROM {table} WHERE lower(email) = lower(%(email)s) FOR NO KEY UPDATE").format(
+                table=_CREDENTIALS_TABLE,
+            ),
             {"email": email},
         ).fetchone()
         if row is None:
@@ -45,8 +53,10 @@ def _set_admin_role(*, connection: psycopg.Connection, email: str) -> int:
 
         user_id, current_role = row
         connection.execute(
-            "UPDATE user_credentials SET role = %(role)s, version = version + 1, updated_at = now() "
-            "WHERE user_id = %(user_id)s",
+            sql.SQL(
+                "UPDATE {table} SET role = %(role)s, version = version + 1, updated_at = now() "
+                "WHERE user_id = %(user_id)s",
+            ).format(table=_CREDENTIALS_TABLE),
             {"role": UserRoleEnum.ADMIN, "user_id": user_id},
         )
         logger.info("%s: %s → %s", email, current_role, UserRoleEnum.ADMIN)

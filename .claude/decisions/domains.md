@@ -40,3 +40,14 @@
 - Why: the subscriber builds its copy without calling back the source domain.
 - Rejected: a thin "account X changed" notification — every subscriber would call the source.
 - Source: PR #241, 2026-11-23
+
+## Application tables live in named schemas; `public` holds only what libraries install there
+- `core` is the default for every model (`BaseDBModel.metadata`); `backoffice` declares its own.
+  `public` keeps `alembic_version`, the `procrastinate_*` objects and the `pg_trgm` extension.
+- Why: a named schema says the table is ours; `public` then needs no configuration at all.
+- Rejected: `alembic_version` in `core` — alembic creates it before the first migration, so `env.py`
+  would create the schema and a downgrade could not drop it; the table belongs to neither schema.
+- Rejected: procrastinate in its own schema — its SQL is unqualified, so every connection touching
+  the queue (its pool and SQLAlchemy sessions for atomic defer) needs `search_path`; the gain is an empty `public`.
+- Rejected: one service schema (`infra`) for both — `public` renamed, with both costs.
+- Source: PR #253, 2026-11-29
