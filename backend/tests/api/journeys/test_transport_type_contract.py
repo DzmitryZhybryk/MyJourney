@@ -12,7 +12,7 @@ _EXPECTED_TRANSPORT_TYPES: Final[frozenset[str]] = frozenset({"land", "air", "wa
 
 
 def test_openapi_publishes_expected_transport_types(api_app: BFastAPI) -> None:
-    """OpenAPI тела POST /v1/journeys/ публикует ровно {land, air, water} для transport_type."""
+    """OpenAPI тела ``POST /v1/journeys/`` публикует ровно ``{land, air, water}`` для ``transport_type``."""
     api_app.include_router(journey_router, prefix="/v1/journeys")
 
     schema = api_app.openapi()

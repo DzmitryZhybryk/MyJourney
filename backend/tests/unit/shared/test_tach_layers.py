@@ -65,7 +65,7 @@ def _is_allowed(*, source: str, target: str) -> bool:
 
 @pytest.mark.parametrize(("source", "target"), _tach_edges())
 def test_tach_edge_declared_in_toml_follows_layer_rules(source: str, target: str) -> None:
-    """Каждая связь из tach.toml разрешена правилами слоёв и связей между доменами."""
+    """Каждая связь из ``tach.toml`` разрешена правилами слоёв и связей между доменами."""
     assert _is_allowed(source=source, target=target), f"{source} → {target} нарушает правила слоёв"
 
 

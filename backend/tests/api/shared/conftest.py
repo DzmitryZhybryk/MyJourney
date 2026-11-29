@@ -93,8 +93,8 @@ async def error_contract_client(
     async def _field_error() -> JSONResponse:
         raise InvalidInputError(details={"field": "password"})
 
-    # Without the capture the request line goes to the console renderer, which prints the traceback of an
-    # unhandled error with every local and alone takes more than the per-test time cap.
+    # Без перехвата строка запроса уходит в консольный рендерер: он печатает трейсбек необработанной ошибки
+    # со всеми локальными переменными и один съедает больше лимита времени на тест.
     with capture_logs():
         async with make_async_client(middleware_app) as client:
             yield client

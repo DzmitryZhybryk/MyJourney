@@ -7,7 +7,7 @@ from app.shared.infra.crypto.fernet import FernetSecretCipher
 
 
 def test_encrypt_then_decrypt_roundtrip(secret_cipher: FernetSecretCipher) -> None:
-    """decrypt() возвращает секрет, зашифрованный encrypt(); в шифротексте его не видно."""
+    """Расшифровка возвращает исходный секрет; в шифротексте его не видно."""
     ciphertext = secret_cipher.encrypt("123456")
 
     assert "123456" not in ciphertext

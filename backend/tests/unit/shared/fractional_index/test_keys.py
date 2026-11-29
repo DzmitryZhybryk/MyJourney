@@ -88,7 +88,7 @@ def test_generate_key_between_repeated_edge_insertions_grow_slowly(edge: str) ->
 
 @pytest.mark.parametrize(("before", "after"), [("b", "a"), ("a1", "a1")])
 def test_generate_key_between_bounds_not_ascending_raises(before: str, after: str) -> None:
-    """before ≥ after → FractionalBoundsOrderError с обеими границами в сообщении."""
+    """``before ≥ after`` → ``FractionalBoundsOrderError`` с обеими границами в сообщении."""
     with pytest.raises(FractionalBoundsOrderError) as exc_info:
         generate_key_between(before=before, after=after)
 

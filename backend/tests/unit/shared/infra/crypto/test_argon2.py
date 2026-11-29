@@ -2,7 +2,7 @@ from app.shared.infra.crypto.argon2 import Argon2SaltedHasher
 
 
 def test_hash_then_verify_roundtrip(argon2_salted_hasher: Argon2SaltedHasher) -> None:
-    """verify() истинно для секрета, проверяемого против его же hash()."""
+    """Секрет сверяется с собственным хешем → ``True``."""
     secret = "correct horse battery staple"
 
     hashed = argon2_salted_hasher.hash(secret)
@@ -11,7 +11,7 @@ def test_hash_then_verify_roundtrip(argon2_salted_hasher: Argon2SaltedHasher) ->
 
 
 def test_verify_wrong_secret_returns_false(argon2_salted_hasher: Argon2SaltedHasher) -> None:
-    """verify() ложно для секрета, не соответствующего hash()."""
+    """Секрет не соответствует хешу → ``False``."""
     hashed = argon2_salted_hasher.hash("correct-secret")
 
     assert argon2_salted_hasher.verify(secret="wrong-secret", hashed=hashed) is False

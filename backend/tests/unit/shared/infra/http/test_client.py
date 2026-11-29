@@ -18,7 +18,7 @@ async def test_get_success_returns_response(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
-    """Успешный GET (2xx) возвращает httpx-ответ без обёртки в исключение."""
+    """Ответ 2xx возвращается httpx-ответом без обёртки в исключение."""
     install_mock_transport(lambda request: httpx.Response(200, json={"ok": True}))
     client = make_http_client()
 
@@ -31,7 +31,7 @@ async def test_post_success_returns_response(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
-    """Успешный POST (2xx) возвращает httpx-ответ."""
+    """Ответ 2xx возвращается httpx-ответом."""
     install_mock_transport(lambda request: httpx.Response(201, json={"id": "1"}))
     client = make_http_client()
 
@@ -40,7 +40,7 @@ async def test_post_success_returns_response(
     assert response.status_code == 201
 
 
-async def test_timeout_raises_temporary_error(
+async def test_get_timeout_raises_temporary_error(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -56,7 +56,7 @@ async def test_timeout_raises_temporary_error(
         await client.get("/ping")
 
 
-async def test_network_error_raises_temporary_error(
+async def test_get_network_error_raises_temporary_error(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -73,7 +73,7 @@ async def test_network_error_raises_temporary_error(
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504, 599])
-async def test_temporary_status_raises_temporary_error(
+async def test_get_temporary_status_raises_temporary_error(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
     status: int,
@@ -87,7 +87,7 @@ async def test_temporary_status_raises_temporary_error(
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 409, 422, 499])
-async def test_other_client_error_status_raises_persistent_error(
+async def test_get_other_client_error_status_raises_persistent_error(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
     status: int,
@@ -108,7 +108,7 @@ async def test_other_client_error_status_raises_persistent_error(
         (503, ExternalAPITemporaryError),
     ],
 )
-async def test_provider_subclass_overrides_temporary_client_error_statuses(
+async def test_get_provider_temporary_client_error_statuses_override_default(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
     status: int,
@@ -143,7 +143,7 @@ async def test_provider_subclass_overrides_temporary_client_error_statuses(
         ({}, None),
     ],
 )
-async def test_temporary_error_carries_retry_after_from_header(
+async def test_get_temporary_status_carries_retry_after_from_header(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
     headers: dict[str, str] | dict[bytes, bytes],
@@ -159,7 +159,7 @@ async def test_temporary_error_carries_retry_after_from_header(
     assert exc_info.value.retry_after == expected_retry_after
 
 
-async def test_temporary_error_retry_after_counts_down_to_http_date(
+async def test_get_retry_after_http_date_counts_down_to_it(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -178,7 +178,7 @@ async def test_temporary_error_retry_after_counts_down_to_http_date(
     assert dt.timedelta(seconds=110) < retry_after <= dt.timedelta(seconds=120)
 
 
-async def test_provider_subclass_overrides_retry_after_source(
+async def test_get_provider_retry_after_source_overrides_header(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -198,7 +198,7 @@ async def test_provider_subclass_overrides_retry_after_source(
 
 
 @pytest.mark.parametrize(("status", "expected_level"), [(503, "warning"), (400, "error")])
-async def test_error_response_log_level_follows_error_class(
+async def test_get_error_response_log_level_follows_error_class(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
     status: int,
@@ -214,7 +214,7 @@ async def test_error_response_log_level_follows_error_class(
     assert [log["log_level"] for log in logs if log["event"] == "http_client.error_response"] == [expected_level]
 
 
-async def test_client_error_extracts_message_from_body(
+async def test_get_client_error_extracts_message_from_body(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -229,11 +229,11 @@ async def test_client_error_extracts_message_from_body(
     assert exc_info.value.message == "ресурс не найден"
 
 
-async def test_client_error_without_known_keys_falls_back_to_status(
+async def test_get_client_error_without_known_keys_falls_back_to_status(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
-    """4xx с телом-словарём без ключей message/detail/error → сообщение-фоллбэк ``HTTP <status>``."""
+    """4xx с телом-словарём без ключей ``message``/``detail``/``error`` → сообщение-фоллбэк ``HTTP <status>``."""
     install_mock_transport(lambda request: httpx.Response(400, json={"foo": "bar"}))
     client = make_http_client()
 
@@ -244,7 +244,7 @@ async def test_client_error_without_known_keys_falls_back_to_status(
     assert exc_info.value.body == {"foo": "bar"}
 
 
-async def test_client_error_with_non_json_body_keeps_text(
+async def test_get_client_error_with_non_json_body_keeps_text(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
@@ -259,7 +259,7 @@ async def test_client_error_with_non_json_body_keeps_text(
     assert exc_info.value.body == "upstream said no"
 
 
-async def test_client_error_with_empty_body_has_none_body(
+async def test_get_client_error_with_empty_body_has_none_body(
     install_mock_transport: _InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:

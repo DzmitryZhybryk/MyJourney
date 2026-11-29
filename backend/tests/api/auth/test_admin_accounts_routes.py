@@ -17,7 +17,7 @@ _PATH: Final[str] = "/v1/admin/auth/accounts/"
 _OPTIONS_PATH: Final[str] = "/v1/admin/auth/account-options/"
 
 
-async def test_find_accounts_by_ids_admin_token_returns_email_and_deleted_flag(
+async def test_find_accounts_by_ids_admin_token_returns_200_email_and_deleted_flag(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -87,7 +87,7 @@ async def test_find_accounts_by_ids_invalid_ids_returns_422(
     assert response.status_code == 422
 
 
-async def test_get_account_options_admin_token_returns_roles_and_plans(
+async def test_get_account_options_admin_token_returns_200_roles_and_plans(
     client: AsyncClient,
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:

@@ -24,7 +24,7 @@ _EDIT_BODY: Final[DictStrAny] = {
 }
 
 
-async def test_get_upload_rules_without_token_returns_camelcase_rules(
+async def test_get_upload_rules_without_token_returns_200_camelcase_rules(
     client: AsyncClient,
     fake_media_config_repository: FakeMediaConfigRepository,
 ) -> None:
@@ -42,7 +42,7 @@ async def test_get_upload_rules_without_token_returns_camelcase_rules(
     assert set(body) == {"avatar", "journeyPhoto", "journeyVideo"}
 
 
-async def test_get_media_config_admin_token_returns_version_and_author(
+async def test_get_media_config_admin_token_returns_200_version_and_author(
     client: AsyncClient,
     fake_media_config_repository: FakeMediaConfigRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -61,7 +61,7 @@ async def test_get_media_config_admin_token_returns_version_and_author(
     assert body["snapshot"]["avatar"]["minSide"] == 512
 
 
-async def test_update_media_config_admin_token_writes_next_version_by_caller(
+async def test_update_media_config_admin_token_returns_204_and_writes_next_version_by_caller(
     client: AsyncClient,
     fake_media_config_repository: FakeMediaConfigRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],

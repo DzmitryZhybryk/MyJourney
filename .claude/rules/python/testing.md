@@ -77,8 +77,9 @@ Read only the matching definitions, then reuse by name.
 ### Name and docstring
 
 - **Name** — `test_<unit>_<condition>_<expected>`: the unit as the code spells it, never shortened or
-  class-prefixed; the condition (input or state) omitted for the plain case; the outcome — at the api
-  level the HTTP status (`returns_401`). `test_verify_email_expired_challenge_raises_challenge_expired`,
+  class-prefixed; the condition (input or state) omitted for the plain case; the outcome — the HTTP status
+  for a route's response, success included (`returns_401`, `returns_200_…`), else what is asserted
+  (a log line, a stored query). `test_verify_email_expired_challenge_raises_challenge_expired`,
   not `test_verify_raises_when_challenge_expired`.
 - **Docstring** — one Russian line stating the behaviour, without the unit the name carries; code in
   double backticks: `"""Срок challenge истёк → ``ChallengeExpiredError``, без коммита."""`.

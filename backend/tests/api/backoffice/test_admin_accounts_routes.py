@@ -22,12 +22,12 @@ from tests.fakes import AccountsPageQuery, FakeAccountRepository
 _PATH: Final[str] = "/v1/admin/backoffice/accounts/"
 
 
-async def test_list_accounts_admin_token_returns_page_in_camel_case_with_nulls(
+async def test_list_accounts_admin_token_returns_200_page_in_camel_case_with_nulls(
     client: AsyncClient,
     fake_account_repository: FakeAccountRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
-    """Админ получает страницу и total; поля в camelCase, недошедшие части строки — null."""
+    """Админ получает страницу и ``total``; поля в camelCase, недошедшие части строки — ``null``."""
     fake_account_repository.accounts_page = OffsetPage(
         items=(
             AccountListItem(

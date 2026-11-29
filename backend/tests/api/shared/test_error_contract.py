@@ -5,7 +5,7 @@ import datetime as dt
 from httpx import AsyncClient
 
 
-async def test_app_error_envelope_has_all_fields(error_contract_client: AsyncClient) -> None:
+async def test_app_error_returns_404_with_full_envelope(error_contract_client: AsyncClient) -> None:
     """``AppError`` отдаёт полный envelope ``{code, message, details, timestamp}``."""
     response = await error_contract_client.get("/app-error")
 
@@ -17,7 +17,7 @@ async def test_app_error_envelope_has_all_fields(error_contract_client: AsyncCli
     assert dt.datetime.fromisoformat(body["timestamp"])
 
 
-async def test_field_bound_error_carries_details_field(error_contract_client: AsyncClient) -> None:
+async def test_field_bound_error_returns_400_with_details_field(error_contract_client: AsyncClient) -> None:
     """Ошибка, привязанная к полю формы, несёт ``details.field`` с его именем."""
     response = await error_contract_client.get("/field-error")
 
@@ -25,7 +25,7 @@ async def test_field_bound_error_carries_details_field(error_contract_client: As
     assert response.json()["details"] == {"field": "password"}
 
 
-async def test_validation_error_envelope_lists_fields(error_contract_client: AsyncClient) -> None:
+async def test_validation_error_returns_422_with_fields_list(error_contract_client: AsyncClient) -> None:
     """422 от FastAPI сворачивается в ``validation_error`` со списком ``details.fields`` (поле и причина)."""
     response = await error_contract_client.post("/validated", json={})
 
@@ -39,7 +39,7 @@ async def test_validation_error_envelope_lists_fields(error_contract_client: Asy
         assert isinstance(field_error["reason"], str)
 
 
-async def test_non_app_error_returns_internal_without_leak(error_contract_client: AsyncClient) -> None:
+async def test_non_app_error_returns_500_internal_without_leak(error_contract_client: AsyncClient) -> None:
     """Исключение вне ``AppError`` → 500 ``internal`` без сообщения исключения и трейсбека."""
     response = await error_contract_client.get("/unhandled")
 

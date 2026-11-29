@@ -43,13 +43,11 @@ or domain must be registered in `pyproject.toml` `markers`, the conftest tuples 
 rejects unregistered ones) and, for a domain, a `test-<domain>` target in `backend/Makefile` — `make`
 fails on an unknown target, so a missing one shows up as an error, not a green run.
 
-The same hook caps each test's time by level (`_LEVEL_TIMEOUTS`, pytest-timeout). The cap exists so
-that it is never raised without thought: a test that hits it is analysed first. A cause in the test or
-in the code under test is fixed there. An objective cause that only a workaround would remove (a test
-that spawns a process, a dependency the code legitimately imports) raises the cap in a small step —
-for that test alone with `@pytest.mark.timeout` when only it is slow, for the level when the level as a
-whole has grown — with the cause stated next to the new value. `--durations=5` lists the slowest tests
-in every run, CI logs included.
+The same hook caps each test's time by level (`_LEVEL_TIMEOUTS`, pytest-timeout). A test that hits the
+cap is analysed first: a cause in the test or the code under it is fixed there; an objective one that
+only a workaround would remove (a spawned process, a legitimate import) raises the cap a small step —
+`@pytest.mark.timeout` when one test is slow, the level's value when the level has grown — with the
+cause next to the new value. `--durations=5` lists the slowest tests in every run, CI included.
 
 ## Where a fixture lives
 
@@ -60,7 +58,8 @@ consumer:
   across **levels**.
 - `tests/unit/conftest.py` — cross-domain, **unit-only** fixtures: stateless infra built with an
   explicit test config that bypasses `settings` (`jwt_service` with a literal secret).
-  api and integration cannot reuse these, since the app decodes with `settings`.
+  api and integration cannot reuse these, since the app decodes with `settings`. Also a service on
+  fakes that another domain's tests need.
 - `tests/unit/<domain>/conftest.py` — the domain's service-under-test wired on fakes.
 - `tests/api/<domain>/conftest.py` — `router` (a wrapper with the production sub-prefixes),
   `router_prefix` (`/v1`), `dependency_overrides` of leaf dependencies only, never a service.

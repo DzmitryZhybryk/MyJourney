@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { server, TEST_CURRENT_ACCOUNT, TEST_CURRENT_USER } from "../test/handlers";
-import { findMenuItem, makeAuthValue, makeVerifiedAuthValue, renderRoutes, renderWithProviders, screen } from "../test/render";
+import { findMenuItem, makeVerifiedAuthValue, renderRoutes, renderWithProviders, screen } from "../test/render";
 import { AppHeader } from "./AppHeader";
 
 describe("AppHeader", () => {
@@ -90,9 +90,7 @@ describe("AppHeader", () => {
       element: <AppHeader />,
       path: "/home",
       landings: [{ path: "/admin", label: "admin-landing" }],
-      authValue: makeAuthValue({
-        isAuthenticated: true,
-        emailVerified: true,
+      authValue: makeVerifiedAuthValue({
         claims: { sub: "admin-1", email_verified: true, exp: 4_102_444_800, role: "admin" },
       }),
     });
@@ -105,9 +103,7 @@ describe("AppHeader", () => {
 
   it("обычному пользователю пункта «Admin» в меню нет", async () => {
     const { user } = renderWithProviders(<AppHeader />, {
-      authValue: makeAuthValue({
-        isAuthenticated: true,
-        emailVerified: true,
+      authValue: makeVerifiedAuthValue({
         claims: { sub: "user-1", email_verified: true, exp: 4_102_444_800, role: "user" },
       }),
     });
