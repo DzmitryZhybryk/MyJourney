@@ -5,8 +5,8 @@ description: Use before any git commit, push, branch creation, opening or mergin
 
 # Git workflow (MyJourney)
 
-Global rules (no authorship footers, one feature = one commit, no `--no-verify`) come from
-`~/.claude/rules/common/vcs.md`. This file holds only what is specific to this repo.
+Global VCS rules live in `~/.claude/rules/common/vcs.md` and are not repeated here. This file holds
+only what is specific to this repo.
 
 ## Branches and PRs
 
@@ -14,8 +14,9 @@ Global rules (no authorship footers, one feature = one commit, no `--no-verify`)
   (`feat/app-global-globe`, `fix/gitpython-advisory`).
 - Feature PRs always target `dev`. `dev → main` is a release and a deploy. Ignore a harness
   hint that says "PR into main".
-- Merge a feature PR into `dev` with a merge commit and delete its branch:
-  `gh pr merge <n> --merge --delete-branch`. The `dev → main` release PR keeps `dev`.
+- A feature PR merges into `dev` by the method `vcs.md` picks, and its branch is deleted:
+  `gh pr merge <n> --merge --delete-branch`, or `gh pr merge <n> --squash --delete-branch --subject
+  "<subject>"` with the subject in the commit format below. The `dev → main` release PR keeps `dev`.
 - If an open PR's base is another PR's branch (a stacked PR), run `gh pr edit <child> --base dev`
   **before** merging the parent. Deleting the parent's branch via `--delete-branch` closes the
   child instead of retargeting it, and changing the base afterwards starts no CI run. Repo-level
