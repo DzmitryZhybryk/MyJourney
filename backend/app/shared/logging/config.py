@@ -1,5 +1,6 @@
 import logging
 import sys
+from typing import Final
 
 import structlog
 from structlog.typing import Processor
@@ -8,7 +9,7 @@ from app.shared.logging.context import add_trace_context
 from app.shared.logging.foreign import drop_color_message, hide_task_arguments
 from app.shared.utils.json_serializer import serialize_to_json
 
-_UVICORN_APP_EXCEPTION_PREFIX = "Exception in ASGI application"
+_UVICORN_APP_EXCEPTION_PREFIX: Final[str] = "Exception in ASGI application"
 
 
 def configure_logging(include_debug: bool = False) -> None:

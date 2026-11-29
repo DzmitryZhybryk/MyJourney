@@ -1,7 +1,8 @@
 import math
+from typing import Final
 
 # Средний радиус Земли в километрах для great-circle оценки расстояния.
-EARTH_RADIUS_KM = 6371.0
+EARTH_RADIUS_KM: Final[float] = 6371.0
 
 
 def great_circle_km(

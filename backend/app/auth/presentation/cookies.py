@@ -1,10 +1,12 @@
+from typing import Final, Literal
+
 from fastapi import Request, Response
 
 from app.auth.application.schemas.results import TokenPairResult
 
-_REFRESH_COOKIE_NAME = "refresh_token"
-_COOKIE_PATH = "/"
-_COOKIE_SAMESITE = "lax"
+_REFRESH_COOKIE_NAME: Final[str] = "refresh_token"
+_COOKIE_PATH: Final[str] = "/"
+_COOKIE_SAMESITE: Final[Literal["lax"]] = "lax"
 
 
 def set_refresh_token_cookie(*, response: Response, token_pair: TokenPairResult) -> None:

@@ -3,7 +3,7 @@ import { createJourney, findCityId } from "../helpers/journeys";
 import { getStoredAccessToken } from "../helpers/session";
 
 /**
- * E2E: the journey map on the user's real data.
+ * E2E: the journey map on the user's real data (flow J).
  *
  * End-to-end path: find cities via geo search, create a journey via the API by their ids (the
  * backend checks the cities exist), open the index tab /journeys; the map fetches the aggregate

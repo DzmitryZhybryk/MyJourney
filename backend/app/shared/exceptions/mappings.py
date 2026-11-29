@@ -9,12 +9,14 @@
 Модуль намеренно не импортирует FastAPI: им пользуется в том числе слой логирования.
 """
 
+from typing import Final
+
 from app.shared.exceptions.base import AppError, ErrorCategoryEnum
 
 # Категория не найдена в маппинге / исключение вне AppError — отдаём 500.
-_DEFAULT_HTTP_STATUS = 500
+_DEFAULT_HTTP_STATUS: Final[int] = 500
 
-_CATEGORY_HTTP_STATUS: dict[ErrorCategoryEnum, int] = {
+_CATEGORY_HTTP_STATUS: Final[dict[ErrorCategoryEnum, int]] = {
     ErrorCategoryEnum.INVALID_INPUT: 400,
     ErrorCategoryEnum.UNAUTHENTICATED: 401,
     ErrorCategoryEnum.PERMISSION_DENIED: 403,
