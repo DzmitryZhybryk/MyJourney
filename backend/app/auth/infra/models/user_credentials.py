@@ -8,9 +8,19 @@ from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
 
 
 class UserCredentials(DateTimeMixin, BaseDBModel):
+    """
+    Учётные данные аккаунта: email, имя пользователя, хеш пароля, роль и тариф.
+
+    Индексы:
+        ix_user_credentials_email_lower, ix_user_credentials_username_lower: один аккаунт на email и
+            на имя без учёта регистра — ``Foo@x.com`` и ``foo@x.com`` один адрес. Регистрация
+            проверяет занятость сама, но две параллельные проходят проверку обе — вторую
+            останавливает индекс. По ``lower(...)``, а не по колонке: так ищут вход и регистрация,
+            и индекс по самой колонке они бы не взяли.
+    """
+
     __tablename__ = "user_credentials"
     __table_args__ = (
-        # Уникальность без учёта регистра.
         Index("ix_user_credentials_email_lower", text("lower(email)"), unique=True),
         Index("ix_user_credentials_username_lower", text("lower(username)"), unique=True),
     )

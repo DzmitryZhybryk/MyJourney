@@ -11,9 +11,16 @@ class GeoCity(BaseDBModel):
     Город газеттира.
 
     Индексы:
-        ix_geo_cities_name_en_prefix: btree ``lower(name_en) text_pattern_ops`` — автокомплит
-            по английскому имени (``LIKE 'q%'``).
-        ix_geo_cities_name_ru_prefix: то же по ``lower(name_ru)`` — автокомплит по русскому.
+        ix_geo_cities_name_en_prefix, ix_geo_cities_name_ru_prefix: автокомплит города по началу
+            имени на любом из языков — ``lower(name) LIKE 'q%'``. ``text_pattern_ops`` — потому что
+            база в языковой коллации, и обычный btree префиксный ``LIKE`` не берёт. Индекс на каждый
+            язык: поиск — ``OR`` двух колонок, и Postgres объединяет оба индекса.
+
+    Ограничения:
+        ``external_id``: unique — одна строка на объект поставщика. ``id`` выводится из
+            ``external_id``, и загрузка обновляет строки по ``id``; поменяйся правило вывода —
+            повторная загрузка упадёт здесь, а не удвоит справочник. Уникальность же делает порядок
+            поиска полным: при равном населении города идут по ``external_id``.
     """
 
     __tablename__ = "geo_cities"

@@ -8,6 +8,21 @@ from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
 
 
 class RefreshToken(DateTimeMixin, BaseDBModel):
+    """
+    Сессия пользователя: хеш refresh-секрета из cookie, срок жизни и отзыв.
+
+    Индексы:
+        ``user_id``: отзыв всех активных сессий пользователя, когда предъявлен уже отозванный
+            секрет. Нужен и каскадному удалению: под внешний ключ Postgres индекс сам не строит.
+        ``expires_at``: под фоновую чистку истёкших сессий; самой чистки пока нет.
+
+    Ограничения:
+        ``token_hash``: unique — каждый refresh ищет сессию по хешу секрета, и найтись должна ровно
+            одна; индекс этого ограничения и обслуживает поиск.
+        ``user_id``: ``CASCADE`` — сессии удалённого аккаунта исчезают вместе с ним, его следующий
+            refresh сессию не находит и заканчивается выходом.
+    """
+
     __tablename__ = "refresh_tokens"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
