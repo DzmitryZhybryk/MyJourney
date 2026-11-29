@@ -73,8 +73,11 @@ _.process_bind_param
 _.process_result_value
 _.dialect
 
-# SQLAlchemy DeclarativeBase: ``metadata`` базового класса задаёт схему по умолчанию для всех моделей.
+# SQLAlchemy DeclarativeBase: ``metadata`` базовой модели домена задаёт схему домена всем его моделям.
 _.metadata
+
+# Метадаты доменов для autogenerate: вызывает alembic ``migrations/env.py``, он вне путей vulture.
+_.collect_domain_metadata
 
 # Приватные атрибуты, читаемые внутри методов того же класса
 # (vulture не всегда отслеживает self.* через цепочку вызовов).

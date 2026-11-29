@@ -3,7 +3,21 @@ paths:
   - "backend/app/**/models.py"
   - "backend/app/**/models/*.py"
 ---
-# ORM model docstrings: why each index and constraint exists
+# ORM models: where they live and what their docstrings explain
+
+## Layout
+
+Every domain keeps its models in an `infra/models/` package: `base.py` holds the domain's base
+model, one module per model, and `__init__.py` imports and re-exports every model of the domain.
+Code imports a model from the package (`from app.geo.infra.models import GeoCity`); only the models
+of the same package import the base, from `models.base`.
+
+This is the one exception to "domain packages re-export nothing" (`imports.md`): importing the
+package registers every table of the domain in its metadata, and alembic's `env.py` and the
+integration harness rely on that. Without the re-export each would list the domain's model modules
+by hand, and autogenerate would propose dropping the table of a module missing from the list.
+
+## Docstrings: why each index and constraint exists
 
 A model's class docstring explains every index and constraint it declares beyond the primary key, so
 a reader learns which query or invariant each one serves without opening the repository or the
@@ -12,7 +26,7 @@ migration. A change that adds, reshapes or removes one updates its entry in the 
 The docstring is the description followed by two sections, in this order, each only when it has entries:
 
 ```python
-class Challenge(DateTimeMixin, BaseDBModel):
+class Challenge(DateTimeMixin, AuthBaseDBModel):
     """
     Одноразовый код, отправленный пользователю на проверку.
 

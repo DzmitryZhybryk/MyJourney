@@ -3,11 +3,12 @@ import uuid
 from sqlalchemy import REAL, Index, SmallInteger, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.journeys.infra.models.base import JourneysBaseDBModel
 from app.shared.fractional_index.models import SortKeyModel
 from app.shared.infra.db.postgres.models import DateTimeMixin
 
 
-class Journey(DateTimeMixin, SortKeyModel):
+class Journey(DateTimeMixin, SortKeyModel, JourneysBaseDBModel):
     """
     Поездка пользователя: откуда, куда, на чём и когда.
 

@@ -3,10 +3,10 @@ import datetime as dt
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.geo.infra.models.base import GeoBaseDBModel
 
 
-class GeoDatasetLoad(BaseDBModel):
+class GeoDatasetLoad(GeoBaseDBModel):
     """
     Журнал загрузок датасетов газеттира.
 

@@ -4,10 +4,10 @@ import uuid
 from sqlalchemy import DateTime, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.backoffice.infra.models.base import BackofficeBaseDBModel
 
 
-class Account(BaseDBModel):
+class Account(BackofficeBaseDBModel):
     """
     Строка списка аккаунтов в админке: копия полей аккаунта и профиля, собранная из событий.
 
@@ -31,7 +31,6 @@ class Account(BaseDBModel):
             postgresql_using="gin",
             postgresql_ops={"display_name": "gin_trgm_ops"},
         ),
-        {"schema": "backoffice"},
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

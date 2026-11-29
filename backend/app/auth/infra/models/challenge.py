@@ -4,10 +4,11 @@ import uuid
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
+from app.auth.infra.models.base import AuthBaseDBModel
+from app.shared.infra.db.postgres.models import DateTimeMixin
 
 
-class Challenge(DateTimeMixin, BaseDBModel):
+class Challenge(DateTimeMixin, AuthBaseDBModel):
     """
     Одноразовый код, отправленный пользователю на проверку: например, подтверждение email.
 

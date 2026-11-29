@@ -1,7 +1,7 @@
 """
 Интеграционный харнесс: реальный Postgres в testcontainers.
 
-**Схема** создаётся из ``BaseDBModel.metadata`` (источник истины; миграция
+**Схема** создаётся из метадат доменов ``collect_domain_metadata()`` (источник истины; миграция
 ``e00067cc5c0e`` отражает её 1:1 — проверено: партиальный unique-индекс
 challenges, FK-цепочка и unique-индексы по ``lower()`` живут в моделях) **синхронным**
 движком на старте сессии — без event loop, чтобы не упираться в loop-scope
@@ -24,7 +24,7 @@ from uuid import UUID
 import pytest
 import sqlalchemy as sa
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -34,21 +34,24 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
-# Импорт моделей регистрирует таблицы в ``BaseDBModel.metadata`` (нужно для create_all).
+# Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для create_all).
 from app.auth.infra import models as _auth_models  # noqa: F401
 from app.auth.infra.repositories import UserCredentialsRepository
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journey_models  # noqa: F401
 from app.media.infra import models as _media_models  # noqa: F401
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.shared.infra.db.postgres.metadata import collect_domain_metadata
 from app.shared.settings import PostgresSettings
 from app.users.domain.entities import UserEntity  # noqa: F401 — гарантирует регистрацию users-модели
 from app.users.infra import models as _users_models  # noqa: F401
 from tests.builders import make_user_credentials
 
 _POSTGRES_IMAGE: Final[str] = "postgres:17-alpine"
-_ALL_TABLES: Final[tuple[str, ...]] = tuple(table.fullname for table in BaseDBModel.metadata.sorted_tables)
+_DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
+_ALL_TABLES: Final[tuple[str, ...]] = tuple(
+    table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
+)
 
 
 @pytest.fixture(scope="session")
@@ -58,13 +61,13 @@ def _postgres_container() -> Iterator[PostgresContainer]:
         sync_engine = create_engine(container.get_connection_url())
         try:
             # create_all не создаёт ни расширения, ни схемы: миграция делает и то и другое до своих таблиц.
-            model_schemas = {table.schema for table in BaseDBModel.metadata.tables.values() if table.schema}
             with sync_engine.begin() as conn:
                 conn.execute(sa.text("CREATE EXTENSION pg_trgm"))
-                for schema in sorted(model_schemas):
-                    conn.execute(sa.text(f"CREATE SCHEMA {schema}"))
+                for metadata in _DOMAIN_METADATA:
+                    conn.execute(sa.text(f"CREATE SCHEMA {metadata.schema}"))
 
-            BaseDBModel.metadata.create_all(sync_engine)
+            for metadata in _DOMAIN_METADATA:
+                metadata.create_all(sync_engine)
         finally:
             sync_engine.dispose()
 

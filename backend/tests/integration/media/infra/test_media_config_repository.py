@@ -72,7 +72,7 @@ async def test_seed_media_config_latest_row_of_old_shape_fails_and_writes_nothin
     async with session_factory() as session:
         await session.execute(
             text(
-                "INSERT INTO core.media_config (version, created_at, config) VALUES (1, now(), CAST(:config AS jsonb))"
+                "INSERT INTO media.media_config (version, created_at, config) VALUES (1, now(), CAST(:config AS jsonb))"
             ),
             {"config": json.dumps(old_shape_snapshot)},
         )
@@ -85,6 +85,6 @@ async def test_seed_media_config_latest_row_of_old_shape_fails_and_writes_nothin
             )
 
     async with session_factory() as reader:
-        versions = (await reader.scalars(text("SELECT version FROM core.media_config"))).all()
+        versions = (await reader.scalars(text("SELECT version FROM media.media_config"))).all()
 
     assert versions == [1]

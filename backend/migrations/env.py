@@ -8,14 +8,13 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# Импорт базового класса моделей и явная загрузка модулей с моделями,
-# чтобы все таблицы регистрировались в BaseDBModel.metadata для autogenerate.
+# Явная загрузка модулей с моделями: метадата домена попадает в autogenerate, только когда его модели импортированы.
 from app.auth.infra import models as _auth_models  # noqa: F401
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journeys_models  # noqa: F401
 from app.media.infra import models as _media_models  # noqa: F401
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.shared.infra.db.postgres.metadata import collect_domain_metadata
 from app.shared.settings import settings
 from app.users.infra import models as _users_models  # noqa: F401
 from migrations.plugins import opclass_compare
@@ -29,9 +28,9 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", settings.postgres_dsn)
 
-target_metadata = BaseDBModel.metadata
+target_metadata = collect_domain_metadata()
 
-_MODEL_SCHEMAS = frozenset(table.schema for table in target_metadata.tables.values())
+_MODEL_SCHEMAS = frozenset(metadata.schema for metadata in target_metadata)
 
 
 def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames) -> bool:

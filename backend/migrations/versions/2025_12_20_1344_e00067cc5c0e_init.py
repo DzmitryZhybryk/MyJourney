@@ -1,6 +1,6 @@
 """
-Migration name: initial schema — core (users, user_credentials, refresh_tokens, challenges, geo_cities,
-geo_places, geo_dataset_loads, journeys, media_config), backoffice.accounts
+Migration name: initial schema — one Postgres schema per domain: users, auth (user_credentials, refresh_tokens,
+challenges), geo (geo_cities, geo_places, geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -22,7 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE SCHEMA core")
+    op.execute("CREATE SCHEMA users")
     op.create_table(
         "users",
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -34,8 +34,9 @@ def upgrade() -> None:
         sa.Column("marketing_emails_consent", sa.Boolean(), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        schema="core",
+        schema="users",
     )
+    op.execute("CREATE SCHEMA auth")
     op.create_table(
         "user_credentials",
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -50,7 +51,7 @@ def upgrade() -> None:
         sa.Column("email_verified_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("user_id"),
-        schema="core",
+        schema="auth",
     )
     # Уникальность email и username без учёта регистра.
     op.create_index(
@@ -58,14 +59,14 @@ def upgrade() -> None:
         "user_credentials",
         [sa.text("lower(email)")],
         unique=True,
-        schema="core",
+        schema="auth",
     )
     op.create_index(
         "ix_user_credentials_username_lower",
         "user_credentials",
         [sa.text("lower(username)")],
         unique=True,
-        schema="core",
+        schema="auth",
     )
     op.create_table(
         "refresh_tokens",
@@ -79,13 +80,13 @@ def upgrade() -> None:
         sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("ip_address", sa.String(length=45), nullable=True),
         sa.Column("user_agent", sa.String(length=512), nullable=True),
-        sa.ForeignKeyConstraint(["user_id"], ["core.user_credentials.user_id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["user_id"], ["auth.user_credentials.user_id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("token_hash", name="uq_refresh_tokens_token_hash"),
-        schema="core",
+        schema="auth",
     )
-    op.create_index("ix_refresh_tokens_user_id", "refresh_tokens", ["user_id"], schema="core")
-    op.create_index("ix_refresh_tokens_expires_at", "refresh_tokens", ["expires_at"], schema="core")
+    op.create_index("ix_refresh_tokens_user_id", "refresh_tokens", ["user_id"], schema="auth")
+    op.create_index("ix_refresh_tokens_expires_at", "refresh_tokens", ["expires_at"], schema="auth")
     op.create_table(
         "challenges",
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -99,9 +100,9 @@ def upgrade() -> None:
         sa.Column("last_sent_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(["user_id"], ["core.user_credentials.user_id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["user_id"], ["auth.user_credentials.user_id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        schema="core",
+        schema="auth",
     )
     # Один активный challenge данного типа на пользователя: композитный
     # партиальный unique-индекс по неиспользованным записям.
@@ -110,11 +111,12 @@ def upgrade() -> None:
         "challenges",
         ["user_id", "challenge_type"],
         unique=True,
-        schema="core",
+        schema="auth",
         postgresql_where=sa.text("used_at IS NULL"),
     )
 
     # Газеттир городов: id выводит из external_id загрузчик датасетов (uuid5), база его не генерирует.
+    op.execute("CREATE SCHEMA geo")
     op.create_table(
         "geo_cities",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -127,7 +129,7 @@ def upgrade() -> None:
         sa.Column("population", sa.Integer(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("external_id", name="uq_geo_cities_external_id"),
-        schema="core",
+        schema="geo",
     )
     # Префиксный автокомплит lower(name) LIKE 'q%' — btree text_pattern_ops по lower(name_*)
     # берётся range-scan'ом для запроса любой длины (даже 1 символ).
@@ -135,13 +137,13 @@ def upgrade() -> None:
         "ix_geo_cities_name_en_prefix",
         "geo_cities",
         [sa.text("lower(name_en) text_pattern_ops")],
-        schema="core",
+        schema="geo",
     )
     op.create_index(
         "ix_geo_cities_name_ru_prefix",
         "geo_cities",
         [sa.text("lower(name_ru) text_pattern_ops")],
-        schema="core",
+        schema="geo",
     )
 
     op.create_table(
@@ -158,19 +160,19 @@ def upgrade() -> None:
         sa.CheckConstraint("cardinality(country_codes) >= 1", name="ck_geo_places_country_codes_not_empty"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("external_id", name="uq_geo_places_external_id"),
-        schema="core",
+        schema="geo",
     )
     op.create_index(
         "ix_geo_places_name_en_prefix",
         "geo_places",
         [sa.text("lower(name_en) text_pattern_ops")],
-        schema="core",
+        schema="geo",
     )
     op.create_index(
         "ix_geo_places_name_ru_prefix",
         "geo_places",
         [sa.text("lower(name_ru) text_pattern_ops")],
-        schema="core",
+        schema="geo",
     )
 
     # Журнал загрузок датасетов газеттира.
@@ -181,11 +183,12 @@ def upgrade() -> None:
         sa.Column("sha256", sa.String(length=64), nullable=False),
         sa.Column("loaded_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("name"),
-        schema="core",
+        schema="geo",
     )
 
     # Поездки пользователей. Города — ссылки на справочник geo, без внешних ключей на geo и users:
     # это другие домены.
+    op.execute("CREATE SCHEMA journeys")
     op.create_table(
         "journeys",
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -206,7 +209,7 @@ def upgrade() -> None:
         sa.Column("traveled_year", sa.SmallInteger(), nullable=False),
         sa.Column("sort_key", sa.Text(collation="C"), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        schema="core",
+        schema="journeys",
     )
     # Порядок поездок внутри года: ключ уникален среди неудалённых, индекс обслуживает и ленту.
     op.create_index(
@@ -214,9 +217,10 @@ def upgrade() -> None:
         "journeys",
         ["user_id", sa.text("traveled_year DESC"), "sort_key"],
         unique=True,
-        schema="core",
+        schema="journeys",
         postgresql_where=sa.text("deleted_at IS NULL"),
     )
+    op.execute("CREATE SCHEMA media")
     op.create_table(
         "media_config",
         sa.Column("version", sa.Integer(), autoincrement=False, nullable=False),
@@ -224,7 +228,7 @@ def upgrade() -> None:
         sa.Column("created_by", sa.Uuid(), nullable=True),
         sa.Column("config", postgresql.JSONB(none_as_null=True), nullable=False),
         sa.PrimaryKeyConstraint("version"),
-        schema="core",
+        schema="media",
     )
     op.execute("CREATE SCHEMA backoffice")
     op.execute("CREATE EXTENSION pg_trgm")
@@ -277,29 +281,33 @@ def downgrade() -> None:
     op.drop_table("accounts", schema="backoffice")
     op.execute("DROP EXTENSION pg_trgm")
     op.execute("DROP SCHEMA backoffice")
-    op.drop_table("media_config", schema="core")
+    op.drop_table("media_config", schema="media")
+    op.execute("DROP SCHEMA media")
     # journeys и таблицы geo создаются последними в upgrade — дропаются первыми.
-    op.drop_index("ix_journeys_active_user_id_year_sort_key", table_name="journeys", schema="core")
-    op.drop_table("journeys", schema="core")
-    op.drop_table("geo_dataset_loads", schema="core")
-    op.drop_index("ix_geo_places_name_ru_prefix", table_name="geo_places", schema="core")
-    op.drop_index("ix_geo_places_name_en_prefix", table_name="geo_places", schema="core")
-    op.drop_table("geo_places", schema="core")
-    op.drop_index("ix_geo_cities_name_ru_prefix", table_name="geo_cities", schema="core")
-    op.drop_index("ix_geo_cities_name_en_prefix", table_name="geo_cities", schema="core")
-    op.drop_table("geo_cities", schema="core")
+    op.drop_index("ix_journeys_active_user_id_year_sort_key", table_name="journeys", schema="journeys")
+    op.drop_table("journeys", schema="journeys")
+    op.execute("DROP SCHEMA journeys")
+    op.drop_table("geo_dataset_loads", schema="geo")
+    op.drop_index("ix_geo_places_name_ru_prefix", table_name="geo_places", schema="geo")
+    op.drop_index("ix_geo_places_name_en_prefix", table_name="geo_places", schema="geo")
+    op.drop_table("geo_places", schema="geo")
+    op.drop_index("ix_geo_cities_name_ru_prefix", table_name="geo_cities", schema="geo")
+    op.drop_index("ix_geo_cities_name_en_prefix", table_name="geo_cities", schema="geo")
+    op.drop_table("geo_cities", schema="geo")
+    op.execute("DROP SCHEMA geo")
     op.drop_index(
         "ix_challenges_active_user_id_type",
         table_name="challenges",
-        schema="core",
+        schema="auth",
         postgresql_where=sa.text("used_at IS NULL"),
     )
-    op.drop_table("challenges", schema="core")
-    op.drop_index("ix_refresh_tokens_expires_at", table_name="refresh_tokens", schema="core")
-    op.drop_index("ix_refresh_tokens_user_id", table_name="refresh_tokens", schema="core")
-    op.drop_table("refresh_tokens", schema="core")
-    op.drop_index("ix_user_credentials_username_lower", table_name="user_credentials", schema="core")
-    op.drop_index("ix_user_credentials_email_lower", table_name="user_credentials", schema="core")
-    op.drop_table("user_credentials", schema="core")
-    op.drop_table("users", schema="core")
-    op.execute("DROP SCHEMA core")
+    op.drop_table("challenges", schema="auth")
+    op.drop_index("ix_refresh_tokens_expires_at", table_name="refresh_tokens", schema="auth")
+    op.drop_index("ix_refresh_tokens_user_id", table_name="refresh_tokens", schema="auth")
+    op.drop_table("refresh_tokens", schema="auth")
+    op.drop_index("ix_user_credentials_username_lower", table_name="user_credentials", schema="auth")
+    op.drop_index("ix_user_credentials_email_lower", table_name="user_credentials", schema="auth")
+    op.drop_table("user_credentials", schema="auth")
+    op.execute("DROP SCHEMA auth")
+    op.drop_table("users", schema="users")
+    op.execute("DROP SCHEMA users")

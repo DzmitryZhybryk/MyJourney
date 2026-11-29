@@ -12,7 +12,8 @@ from app.geo.infra.datasets.cache import ensure_cached
 from app.geo.infra.datasets.manifest import DatasetFormatEnum, DatasetSpec
 from app.geo.infra.datasets.rows import CITY_TABLE_COLUMNS, PLACE_TABLE_COLUMNS, iter_city_rows, iter_place_rows
 from app.geo.infra.models import GeoCity, GeoDatasetLoad, GeoPlace
-from app.shared.infra.db.postgres.models import BaseDBModel, table_identifier
+from app.shared.infra.db.postgres.identifiers import table_identifier
+from app.shared.infra.db.postgres.models import BaseDBModel
 from app.shared.logging import get_logger
 
 logger = get_logger(__name__)

@@ -19,6 +19,10 @@ docker exec -it myjourney_pg sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 (set -a; . ./.env; set +a; psql "postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5439/$POSTGRES_DB")   # from the host, repo root
 ```
 
+Application tables are not in `public` (`.claude/decisions/domains.md`), and nothing sets
+`search_path`: qualify a table with its schema, or `SET search_path TO <schemas>, public;` for the
+session. `\dn` lists the schemas, `\dt <schema>.*` their tables.
+
 Never print or paste credentials; read variable names from `.env` (see global CLAUDE.md).
 
 ## Migrations (from the repo root)

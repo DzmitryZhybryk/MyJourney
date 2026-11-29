@@ -4,10 +4,11 @@ import uuid
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
+from app.auth.infra.models.base import AuthBaseDBModel
+from app.shared.infra.db.postgres.models import DateTimeMixin
 
 
-class RefreshToken(DateTimeMixin, BaseDBModel):
+class RefreshToken(DateTimeMixin, AuthBaseDBModel):
     """
     Сессия пользователя: хеш refresh-секрета из cookie, срок жизни и отзыв.
 
@@ -19,8 +20,8 @@ class RefreshToken(DateTimeMixin, BaseDBModel):
     Ограничения:
         ``token_hash``: unique — каждый refresh ищет сессию по хешу секрета, и найтись должна ровно
             одна; индекс этого ограничения и обслуживает поиск.
-        ``user_id``: ``CASCADE`` — сессии удалённого аккаунта исчезают вместе с ним, его следующий
-            refresh сессию не находит и заканчивается выходом.
+        ``user_id``: ``CASCADE`` — сессии не мешают удалить учётные данные и уходят вместе с ними.
+            Физического удаления учётных данных пока нет, а пометка ``deleted_at`` каскад не запускает.
     """
 
     __tablename__ = "refresh_tokens"

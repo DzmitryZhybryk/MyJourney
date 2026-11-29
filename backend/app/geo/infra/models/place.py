@@ -3,10 +3,10 @@ import uuid
 from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.geo.infra.models.base import GeoBaseDBModel
 
 
-class GeoPlace(BaseDBModel):
+class GeoPlace(GeoBaseDBModel):
     """
     Место газеттира: озеро, гора, хребет, национальный парк.
 

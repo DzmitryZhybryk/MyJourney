@@ -3,10 +3,10 @@ import uuid
 from sqlalchemy import REAL, Index, Integer, String, Uuid, column, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.geo.infra.models.base import GeoBaseDBModel
 
 
-class GeoCity(BaseDBModel):
+class GeoCity(GeoBaseDBModel):
     """
     Город газеттира.
 

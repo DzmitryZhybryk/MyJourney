@@ -10,7 +10,7 @@ from psycopg import sql
 
 from app.auth.domain.enums import UserRoleEnum
 from app.auth.infra.models import UserCredentials
-from app.shared.infra.db.postgres.models import table_identifier
+from app.shared.infra.db.postgres.identifiers import table_identifier
 from app.shared.settings import settings
 
 logger = logging.getLogger(__name__)

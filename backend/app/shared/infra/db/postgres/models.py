@@ -1,43 +1,50 @@
 import datetime as dt
+from typing import Any
 
-from psycopg import sql
-from sqlalchemy import DateTime, MetaData
+from sqlalchemy import DateTime
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class BaseDBModel(DeclarativeBase):
     """
-    Базовый класс декларативных моделей. Используется в миграциях Alembic.
+    Корень всех ORM-моделей: общий реестр и общий тип для репозиториев и общих баз с колонками.
 
-    Таблица без своей схемы попадает в ``core``, а не в ``public``: ``public`` остаётся служебным таблицам
-    библиотек — версии миграций и очереди фоновых задач. Домен со своей схемой объявляет её в ``__table_args__``.
-
-    Имя индекса из ``index=True`` — ``ix_<таблица>_<колонка>``, без схемы: по умолчанию SQLAlchemy
-    вписал бы в него и схему, и оно разошлось бы с именами индексов в миграциях.
+    Своих таблиц у корня нет. У каждого домена своя абстрактная базовая модель со своей ``MetaData``
+    из ``domain_metadata``, и все модели домена наследуются от неё: таблицы домена лежат в схеме с его
+    именем, а внешний ключ строкой на таблицу другого домена не находит её и падает при первом
+    построении схемы.
     """
 
-    metadata = MetaData(schema="core", naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """
+        Не даёт объявить модель, таблица которой легла бы не в схему её домена.
 
+        Срабатывает при объявлении каждого подкласса, то есть при импорте модуля с моделью, — раньше,
+        чем приложение, воркер, миграции или тесты успеют что-либо сделать. Конкретная модель обязана
+        наследоваться от базовой модели своего домена: домен — второй сегмент пути её модуля
+        (``app.<домен>.…``), и схема её метадаты должна с ним совпасть. Без проверки модель, забывшая
+        базовую модель домена, легла бы в ``public`` к служебным таблицам библиотек, а модель на базе
+        чужого домена — в схему чужого домена; опечатка в имени схемы завела бы лишнюю схему.
 
-def table_identifier(model: type[BaseDBModel]) -> sql.Identifier:
-    """
-    Возвращает имя таблицы модели вместе со схемой — для SQL, который собирается мимо ORM.
+        Абстрактные классы не проверяются: у базовых моделей доменов и у общих баз с колонками своей
+        таблицы нет.
 
-    Scenarios:
-        - массовая загрузка справочных данных в базу
-        - скрипт, который правит строку напрямую через psycopg
+        Args:
+            kwargs: Параметры объявления класса, которые передаются дальше в SQLAlchemy
 
-    Args:
-        model: ORM-модель
+        Raises:
+            TypeError: Схема модели не совпадает с её доменом
+        """
+        if not cls.__dict__.get("__abstract__", False):
+            domain = cls.__module__.split(".")[1]
+            if cls.metadata.schema != domain:
+                message = (
+                    f"{cls.__module__}.{cls.__qualname__}: схема {cls.metadata.schema!r}, домен {domain!r} — "
+                    "модель наследуется от базовой модели своего домена"
+                )
+                raise TypeError(message)
 
-    Returns:
-        Идентификатор ``схема.таблица``; только ``таблица``, если у модели нет схемы
-    """
-    schema = model.__table__.schema
-    if schema is None:
-        return sql.Identifier(model.__tablename__)
-
-    return sql.Identifier(schema, model.__tablename__)
+        super().__init_subclass__(**kwargs)
 
 
 class DateTimeMixin:

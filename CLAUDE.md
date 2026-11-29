@@ -97,7 +97,7 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 | `python/dto.md` | `*Command`/`*Result`/`*Request`/`*Response`, роли параметров use case (actor/target/payload/metadata), объекты портов (`*Scope`/`*Filters`), pydantic vs dataclass, типы коллекций |
 | `python/admin-routes.md` | админские роуты |
 | `python/tach.md` | правка `tach.toml`: связи только по образцу |
-| `python/model-docstrings.md` | докстринг ORM-модели: зачем каждый индекс и constraint |
+| `python/orm-models.md` | раскладка моделей домена в `infra/models/`; докстринг ORM-модели: зачем каждый индекс и constraint |
 | `python/validation.md` | где проверяется ввод |
 | `python/shared-infrastructure.md` | вертикали `shared/`, исключения, паттерны composition root, `TaskBusPort`, события |
 | `python/imports.md` | откуда импортировать из shared-пакета; `TYPE_CHECKING` в портах |
