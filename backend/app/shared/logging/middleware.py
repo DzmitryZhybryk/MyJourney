@@ -4,6 +4,7 @@ import logging
 import time
 from dataclasses import dataclass
 from http import HTTPStatus
+from typing import Final
 
 import structlog
 from fastapi.exceptions import RequestValidationError
@@ -20,8 +21,8 @@ from app.shared.types import DictStrAny
 
 logger = get_logger(__name__)
 
-_REQUEST_EVENT = "http.request"
-_REQUEST_ERROR_KEY = "request_error"
+_REQUEST_EVENT: Final[str] = "http.request"
+_REQUEST_ERROR_KEY: Final[str] = "request_error"
 
 
 @dataclass(frozen=True, slots=True)

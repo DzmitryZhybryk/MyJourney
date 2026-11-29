@@ -11,13 +11,14 @@
 
 import re
 import string
+from typing import Final
 
 from app.shared.fractional_index.exceptions import FractionalBoundsOrderError, InvalidFractionalKeyError
 
 # Цифры по возрастанию кодов ASCII: побайтный порядок строк совпадает с порядком цифр.
-_DIGITS = string.digits + string.ascii_uppercase + string.ascii_lowercase
-_BASE = len(_DIGITS)
-_KEY_PATTERN = re.compile(r"[0-9A-Za-z]*[1-9A-Za-z]")
+_DIGITS: Final[str] = string.digits + string.ascii_uppercase + string.ascii_lowercase
+_BASE: Final[int] = len(_DIGITS)
+_KEY_PATTERN: Final[re.Pattern[str]] = re.compile(r"[0-9A-Za-z]*[1-9A-Za-z]")
 
 
 def generate_key_between(*, before: str | None, after: str | None) -> str:

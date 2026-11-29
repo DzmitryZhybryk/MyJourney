@@ -66,6 +66,7 @@ return default_handler
 
 ## Recurring shapes
 
+- A module constant is annotated `Final[T]`.
 - Do **not** alias a repository (`repository = self._uow.x_repository`); always call
   `self._uow.x_repository.method(...)` directly.
 - A single-row `find` in a repository ends with a ternary `self._to_entity(...) if model else None`,

@@ -23,7 +23,7 @@ async function hitsGlobeAtCenter(page: Page, locator: Locator): Promise<boolean>
 }
 
 /**
- * E2E: the app-global globe background: the host face follows the route (flight login -> home,
+ * E2E: the app-global globe background (flow W): the host face follows the route (flight login -> home,
  * journey form -> home).
  *
  * The check is structural (by `.persistent-globe` data attributes), deliberately WITHOUT depending

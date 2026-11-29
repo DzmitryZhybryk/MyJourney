@@ -3,7 +3,7 @@ import { createJourney, findCityId } from "../helpers/journeys";
 import { getStoredAccessToken } from "../helpers/session";
 
 /**
- * E2E: the movements map (/journeys/movements) on the user's real data.
+ * E2E: the movements map (/journeys/movements) on the user's real data (flow R).
  *
  * Two journeys via the API (Moscow -> London by plane in 2019, London -> Paris by land in 2022);
  * the tab draws a line per route. Filters change the map: the transport type goes to the backend

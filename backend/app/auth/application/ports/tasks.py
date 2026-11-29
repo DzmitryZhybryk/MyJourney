@@ -7,4 +7,6 @@
 отсюда. Направление зависимости — ``infra → application``, как и у портов.
 """
 
-SEND_VERIFICATION_EMAIL_TASK = "auth.send_verification_email"
+from typing import Final
+
+SEND_VERIFICATION_EMAIL_TASK: Final[str] = "auth.send_verification_email"

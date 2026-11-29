@@ -1,10 +1,12 @@
 """Правка записей чужих библиотек перед JSON-строкой: убрать шум и секреты."""
 
+from typing import Final
+
 from structlog.typing import EventDict, WrappedLogger
 
 from app.shared.types import DictStrAny
 
-_TASK_ARGUMENT_KEYS = frozenset({"task_kwargs", "call_string"})
+_TASK_ARGUMENT_KEYS: Final[frozenset[str]] = frozenset({"task_kwargs", "call_string"})
 
 
 def hide_task_arguments(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:

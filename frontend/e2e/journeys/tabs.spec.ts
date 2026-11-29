@@ -3,7 +3,7 @@ import { createJourney, findCityId } from "../helpers/journeys";
 import { getStoredAccessToken } from "../helpers/session";
 
 /**
- * E2E: the Journeys tabs share one map, switched by clicks in the section panel.
+ * E2E: the Journeys tabs share one map, switched by clicks in the section panel (flow T).
  *
  * One journey via the API (Moscow -> London by plane), then the user walks the tabs the way the UI
  * offers: journey map -> movements map -> add form -> back. The map node is tagged once in the page;

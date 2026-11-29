@@ -7,7 +7,7 @@ presentation фреймворку (FastAPI, gRPC и т.д.).
 
 import math
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -21,8 +21,8 @@ from app.shared.logging.middleware import remember_handled_error
 type ExceptionHandlerT = Callable[[Request, Any], JSONResponse]
 
 # Ответ на исключение вне AppError / необработанное исключение: наружу не утекают детали внутренней ошибки.
-_INTERNAL_ERROR_CONTENT = {"code": "internal", "message": "Внутренняя ошибка сервера"}
-_VALIDATION_ERROR_CODE = "validation_error"
+_INTERNAL_ERROR_CONTENT: Final[dict[str, str]] = {"code": "internal", "message": "Внутренняя ошибка сервера"}
+_VALIDATION_ERROR_CODE: Final[str] = "validation_error"
 
 
 def _create_error_response(exc: AppError) -> JSONResponse:
@@ -126,7 +126,7 @@ def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=500, content=_INTERNAL_ERROR_CONTENT)
 
 
-BASE_EXCEPTION_HANDLERS: dict[type[Exception], ExceptionHandlerT] = {
+BASE_EXCEPTION_HANDLERS: Final[dict[type[Exception], ExceptionHandlerT]] = {
     # AppError регистрируем явно, чтобы Starlette положил handler в ExceptionMiddleware (внутренний слой).
     # Иначе ошибку приложения поймает handler на Exception во внешнем ServerErrorMiddleware, а тот после ответа
     # поднимает исключение дальше, до сервера.
