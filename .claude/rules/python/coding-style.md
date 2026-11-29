@@ -14,7 +14,7 @@ one tool per job. Do not add a second tool beside it (Black or isort beside ruff
 
 ## Docstrings
 
-Google style, written in Russian, with `Args:` and `Returns:` sections:
+Google style, written in Russian (comments too), with `Args:` and `Returns:` sections:
 
 ```python
 def get_log_level_for_exception(exc: Exception) -> int:
@@ -29,8 +29,7 @@ def get_log_level_for_exception(exc: Exception) -> int:
     """
 ```
 
-Keep them short and in plain language. A comment or docstring carries what the code does not show,
-not a retelling of the decision, its history or metrics.
+Keep them short and in plain language.
 
 - Comments and docstrings name no domains, modules or files from elsewhere in the project; describe
   them by role ("the calling domain"). A supplier domain never names its consumers, not even in a

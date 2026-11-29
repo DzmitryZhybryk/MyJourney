@@ -1,15 +1,6 @@
-"""
-api-тесты роутов ``GET`` и ``PATCH /v1/users/me/`` на ASGI-приложении.
-
-Реальный ``UserService`` поверх фейк-UoW, реальный декод Bearer-токена (подписан
-settings-секретом через ``mint_access_token``). Пиннят camelCase-контракт ответа,
-401 без токена, 404 для неизвестного id, 410 для soft-deleted и разбор тела PATCH:
-отсутствующее поле не меняется, явный ``null`` и неверное имя — 422.
-"""
-
 import datetime as dt
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Final
 from uuid import uuid4
 
 import pytest
@@ -18,10 +9,10 @@ from httpx import AsyncClient
 from tests.builders import make_user_entity
 from tests.fakes import FakeUserRepository
 
-_ME_PATH = "/v1/users/me/"
+_ME_PATH: Final[str] = "/v1/users/me/"
 
 
-async def test_get_current_user_returns_camelcase_profile(
+async def test_get_current_user_returns_200_camelcase_profile(
     client: AsyncClient,
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
@@ -40,7 +31,7 @@ async def test_get_current_user_returns_camelcase_profile(
 
 
 async def test_get_current_user_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос без Bearer-токена отклоняется с кодом auth.invalid_access_token."""
+    """401: запрос без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
     response = await client.get(_ME_PATH)
 
     assert response.status_code == 401
@@ -51,7 +42,7 @@ async def test_get_current_user_unknown_id_returns_404(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:
-    """404: валидный токен, но пользователя нет в хранилище → users.user_not_found."""
+    """404: валидный токен, но пользователя нет в хранилище → ``users.user_not_found``."""
     response = await client.get(_ME_PATH, headers={"Authorization": f"Bearer {mint_access_token(user_id=uuid4())}"})
 
     assert response.status_code == 404
@@ -63,7 +54,7 @@ async def test_get_current_user_soft_deleted_returns_410(
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
 ) -> None:
-    """410: пользователь soft-deleted → users.user_deleted."""
+    """410: пользователь soft-deleted → ``users.user_deleted``."""
     user_entity = make_user_entity(deleted_at=dt.datetime(2026, 1, 3, tzinfo=dt.UTC))
     fake_user_repository.by_user_id[user_entity.user_id] = user_entity
 
@@ -76,7 +67,7 @@ async def test_get_current_user_soft_deleted_returns_410(
     assert response.json()["code"] == "users.user_deleted"
 
 
-async def test_update_current_user_trims_name_and_returns_profile(
+async def test_update_current_user_returns_200_trimmed_name_and_profile(
     client: AsyncClient,
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
@@ -103,7 +94,7 @@ async def test_update_current_user_trims_name_and_returns_profile(
     ],
     ids=["only-consent", "empty-body"],
 )
-async def test_update_current_user_absent_field_is_unchanged(
+async def test_update_current_user_absent_field_returns_200_unchanged(
     client: AsyncClient,
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
@@ -144,7 +135,7 @@ async def test_update_current_user_invalid_body_returns_422_and_changes_nothing(
     mint_access_token: Callable[..., str],
     body: dict[str, Any],
 ) -> None:
-    """422 validation_error: неверное имя или явный null; профиль не тронут."""
+    """422 ``validation_error``: неверное имя или явный ``null``; профиль не тронут."""
     user_entity = make_user_entity(display_name="alice", marketing_emails_consent=True)
     fake_user_repository.by_user_id[user_entity.user_id] = user_entity
 
@@ -159,7 +150,7 @@ async def test_update_current_user_invalid_body_returns_422_and_changes_nothing(
     assert fake_user_repository.updated_user_ids == []
 
 
-async def test_update_current_user_accepts_50_char_name(
+async def test_update_current_user_50_char_name_returns_200(
     client: AsyncClient,
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
@@ -179,7 +170,7 @@ async def test_update_current_user_accepts_50_char_name(
 
 
 async def test_update_current_user_without_token_returns_401(client: AsyncClient) -> None:
-    """401: PATCH без Bearer-токена отклоняется с кодом auth.invalid_access_token."""
+    """401: PATCH без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
     response = await client.patch(_ME_PATH, json={"displayName": "Alice"})
 
     assert response.status_code == 401
@@ -191,7 +182,7 @@ async def test_update_current_user_soft_deleted_returns_410(
     fake_user_repository: FakeUserRepository,
     mint_access_token: Callable[..., str],
 ) -> None:
-    """410: правка профиля soft-deleted пользователя → users.user_deleted."""
+    """410: правка профиля soft-deleted пользователя → ``users.user_deleted``."""
     user_entity = make_user_entity(deleted_at=dt.datetime(2026, 1, 3, tzinfo=dt.UTC))
     fake_user_repository.by_user_id[user_entity.user_id] = user_entity
 

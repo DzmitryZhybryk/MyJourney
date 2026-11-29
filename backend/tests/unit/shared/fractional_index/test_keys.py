@@ -1,7 +1,6 @@
-"""Unit-тесты ``generate_key_between`` — дробный ключ строго между соседями."""
-
 import random
 import re
+from typing import Final
 
 import pytest
 
@@ -9,9 +8,9 @@ from app.shared.fractional_index import generate_key_between
 from app.shared.fractional_index.exceptions import FractionalBoundsOrderError, InvalidFractionalKeyError
 
 # Форма корректного ключа: цифры base-62, последняя — не «0».
-_KEY_FORM = re.compile(r"[0-9A-Za-z]*[1-9A-Za-z]")
-_SEED = 20261003
-_INSERTIONS = 500
+_KEY_FORM: Final[re.Pattern[str]] = re.compile(r"[0-9A-Za-z]*[1-9A-Za-z]")
+_SEED: Final[int] = 20261003
+_INSERTIONS: Final[int] = 500
 
 
 def test_generate_key_between_empty_list_returns_valid_key() -> None:
@@ -89,7 +88,7 @@ def test_generate_key_between_repeated_edge_insertions_grow_slowly(edge: str) ->
 
 @pytest.mark.parametrize(("before", "after"), [("b", "a"), ("a1", "a1")])
 def test_generate_key_between_bounds_not_ascending_raises(before: str, after: str) -> None:
-    """before ≥ after → FractionalBoundsOrderError с обеими границами в сообщении."""
+    """``before ≥ after`` → ``FractionalBoundsOrderError`` с обеими границами в сообщении."""
     with pytest.raises(FractionalBoundsOrderError) as exc_info:
         generate_key_between(before=before, after=after)
 
