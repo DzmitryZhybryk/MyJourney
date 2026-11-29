@@ -4,10 +4,11 @@ import uuid
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
+from app.shared.infra.db.postgres.models import DateTimeMixin
+from app.users.infra.models.base import UsersBaseDBModel
 
 
-class User(DateTimeMixin, BaseDBModel):
+class User(DateTimeMixin, UsersBaseDBModel):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

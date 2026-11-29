@@ -4,14 +4,27 @@ import uuid
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel, DateTimeMixin
+from app.auth.infra.models.base import AuthBaseDBModel
+from app.shared.infra.db.postgres.models import DateTimeMixin
 
 
-class Challenge(DateTimeMixin, BaseDBModel):
+class Challenge(DateTimeMixin, AuthBaseDBModel):
+    """
+    Одноразовый код, отправленный пользователю на проверку: например, подтверждение email.
+
+    Индексы:
+        ix_challenges_active_user_id_type: у пользователя не больше одного живого кода каждого
+            типа — повторная отправка шлёт тот же код, а не второй. Держит это БД: ``FOR UPDATE``
+            не блокирует строку, которой ещё нет, и из двух параллельных первых отправок вторая
+            падает здесь. Предикат ``used_at IS NULL``: использованные и сожжённые коды остаются в
+            таблице и новому не мешают. По нему же ищется живой код при вводе и повторной отправке.
+
+    Ограничения:
+        ``user_id``: ``CASCADE`` — код без учётных данных ничего не подтверждает и уходит вместе с ними.
+    """
+
     __tablename__ = "challenges"
     __table_args__ = (
-        # Один активный challenge данного типа на пользователя; обеспечивается
-        # композитным партиальным unique-индексом. Должен совпадать с миграцией.
         Index(
             "ix_challenges_active_user_id_type",
             "user_id",

@@ -97,6 +97,7 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 | `python/dto.md` | `*Command`/`*Result`/`*Request`/`*Response`, роли параметров use case (actor/target/payload/metadata), объекты портов (`*Scope`/`*Filters`), pydantic vs dataclass, типы коллекций |
 | `python/admin-routes.md` | админские роуты |
 | `python/tach.md` | правка `tach.toml`: связи только по образцу |
+| `python/orm-models.md` | раскладка моделей домена в `infra/models/`; докстринг ORM-модели: зачем каждый индекс и constraint |
 | `python/validation.md` | где проверяется ввод |
 | `python/shared-infrastructure.md` | вертикали `shared/`, исключения, паттерны composition root, `TaskBusPort`, события |
 | `python/imports.md` | откуда импортировать из shared-пакета; `TYPE_CHECKING` в портах |
@@ -110,9 +111,6 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 | `web/ui-design.md` | любой дизайн или переделка вида UI начинается с вызова `frontend-design:frontend-design` |
 | `web/performance.md` | Web Vitals, бюджет бандла, загрузка, картинки, шрифты, ручные UI-проверки |
 | `common/codegen-contract.md` | дрейф-гейты, пин генератора, границы стран |
-
-Правило, у которого в `~/.claude/optional/rules/` есть файл по тому же пути, — копия личного канона плюс frontmatter
-`paths:`. Правишь канон — перекопируй сюда; `make canon-drift` (часть `make check`) падает на расхождении.
 
 ### Skills
 

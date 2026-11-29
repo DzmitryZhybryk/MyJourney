@@ -11,6 +11,9 @@ from psycopg import sql
 from app.geo.infra.datasets.cache import ensure_cached
 from app.geo.infra.datasets.manifest import DatasetFormatEnum, DatasetSpec
 from app.geo.infra.datasets.rows import CITY_TABLE_COLUMNS, PLACE_TABLE_COLUMNS, iter_city_rows, iter_place_rows
+from app.geo.infra.models import GeoCity, GeoDatasetLoad, GeoPlace
+from app.shared.infra.db.postgres.identifiers import table_identifier
+from app.shared.infra.db.postgres.models import BaseDBModel
 from app.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -28,26 +31,26 @@ class _TableLoad:
 
 def _table_load(
     *,
-    table: str,
+    model: type[BaseDBModel],
     columns: tuple[str, ...],
     iter_rows: Callable[..., Iterator[tuple[object, ...]]],
 ) -> _TableLoad:
     """
-    Собирает SQL загрузки в ``table`` через временную staging-таблицу той же структуры.
+    Собирает SQL загрузки в таблицу ``model`` через временную staging-таблицу той же структуры.
 
     Scenarios:
         - загрузка газеттира в базу: при развёртывании до старта приложения и в дев-стеке
 
     Args:
-        table: Таблица газеттира
+        model: Модель таблицы газеттира
         columns: Колонки, которые заполняет загрузчик, — в порядке значений из ``iter_rows``
         iter_rows: Разбор строк файла этого формата
 
     Returns:
         SQL загрузки и разбор строк для файла этого формата
     """
-    table_name = sql.Identifier(table)
-    staging_name = sql.Identifier(f"{table}_staging")
+    table_name = table_identifier(model)
+    staging_name = sql.Identifier(f"{model.__tablename__}_staging")
     column_names = sql.SQL(", ").join(map(sql.Identifier, columns))
     return _TableLoad(
         create_staging=sql.SQL("CREATE TEMP TABLE {staging} (LIKE {table}) ON COMMIT DROP").format(
@@ -73,8 +76,8 @@ def _table_load(
 
 
 _TABLE_LOADS: Final[Mapping[DatasetFormatEnum, _TableLoad]] = {
-    DatasetFormatEnum.CITIES: _table_load(table="geo_cities", columns=CITY_TABLE_COLUMNS, iter_rows=iter_city_rows),
-    DatasetFormatEnum.PLACES: _table_load(table="geo_places", columns=PLACE_TABLE_COLUMNS, iter_rows=iter_place_rows),
+    DatasetFormatEnum.CITIES: _table_load(model=GeoCity, columns=CITY_TABLE_COLUMNS, iter_rows=iter_city_rows),
+    DatasetFormatEnum.PLACES: _table_load(model=GeoPlace, columns=PLACE_TABLE_COLUMNS, iter_rows=iter_place_rows),
 }
 
 
@@ -123,7 +126,9 @@ def _is_loaded(*, connection: psycopg.Connection, spec: DatasetSpec) -> bool:
         - загрузка газеттира в базу: уже загруженная версия пропускается
     """
     cursor = connection.execute(
-        "SELECT 1 FROM geo_dataset_loads WHERE name = %s AND version = %s AND sha256 = %s",
+        sql.SQL("SELECT 1 FROM {table} WHERE name = %s AND version = %s AND sha256 = %s").format(
+            table=table_identifier(GeoDatasetLoad),
+        ),
         (spec.name, spec.version, spec.sha256),
     )
     return cursor.fetchone() is not None
@@ -168,11 +173,13 @@ def _record_load(*, connection: psycopg.Connection, spec: DatasetSpec) -> None:
         - загрузка газеттира в базу: при развёртывании до старта приложения и в дев-стеке
     """
     connection.execute(
-        """
-        INSERT INTO geo_dataset_loads (name, version, sha256, loaded_at)
-        VALUES (%s, %s, %s, now())
-        ON CONFLICT (name) DO UPDATE
-        SET version = EXCLUDED.version, sha256 = EXCLUDED.sha256, loaded_at = EXCLUDED.loaded_at
-        """,
+        sql.SQL(
+            """
+            INSERT INTO {table} (name, version, sha256, loaded_at)
+            VALUES (%s, %s, %s, now())
+            ON CONFLICT (name) DO UPDATE
+            SET version = EXCLUDED.version, sha256 = EXCLUDED.sha256, loaded_at = EXCLUDED.loaded_at
+            """,
+        ).format(table=table_identifier(GeoDatasetLoad)),
         (spec.name, spec.version, spec.sha256),
     )

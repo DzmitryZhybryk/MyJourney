@@ -3,10 +3,10 @@ import uuid
 from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.geo.infra.models.base import GeoBaseDBModel
 
 
-class GeoPlace(BaseDBModel):
+class GeoPlace(GeoBaseDBModel):
     """
     Место газеттира: озеро, гора, хребет, национальный парк.
 
@@ -15,9 +15,15 @@ class GeoPlace(BaseDBModel):
     Wikimedia со статьёй о нём.
 
     Индексы:
-        ix_geo_places_name_en_prefix: btree ``lower(name_en) text_pattern_ops`` — префиксный поиск
-            по английскому имени (``LIKE 'q%'``).
-        ix_geo_places_name_ru_prefix: то же по ``lower(name_ru)`` — поиск по русскому.
+        ix_geo_places_name_en_prefix, ix_geo_places_name_ru_prefix: под поиск места по началу имени
+            на любом из языков, устроены как у городов: ``lower(name) LIKE 'q%'``,
+            ``text_pattern_ops`` из-за языковой коллации базы. Самого поиска пока нет.
+
+    Ограничения:
+        ck_geo_places_country_codes_not_empty: у места хотя бы одна страна. Пустой массив проходит
+            ``NOT NULL``, поэтому нужен check. Загрузчик такую строку отвергает сам, ограничение
+            держит инвариант для любого другого пути записи.
+        ``external_id``: unique — одна строка на объект поставщика, как у городов.
     """
 
     __tablename__ = "geo_places"

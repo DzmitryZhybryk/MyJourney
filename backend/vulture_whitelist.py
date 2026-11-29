@@ -73,12 +73,17 @@ _.process_bind_param
 _.process_result_value
 _.dialect
 
+# SQLAlchemy DeclarativeBase: ``metadata`` базовой модели домена задаёт схему домена всем его моделям.
+_.metadata
+
+# Метадаты доменов для autogenerate: вызывает alembic ``migrations/env.py``, он вне путей vulture.
+_.collect_domain_metadata
+
 # Приватные атрибуты, читаемые внутри методов того же класса
 # (vulture не всегда отслеживает self.* через цепочку вызовов).
 _._model
 
-# geo_dataset_loads, geo_places: загрузчик работает с таблицами сырым SQL, ORM-модели нужны только метадате.
-_.GeoDatasetLoad
+# geo_dataset_loads, geo_places: загрузчик пишет колонки сырым SQL, поля моделей нужны только метадате.
 _.loaded_at
 _.kind
 _.country_codes

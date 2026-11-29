@@ -10,7 +10,7 @@ or proposing an alternative, read its file: the alternative may already have bee
 | `admin.md` | where admin routes live; admin schemas and names; whose rows an admin route may read; the SPA admin |
 | `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call |
 | `config.md` | how a domain stores, seeds, edits config |
-| `domains.md` | whether tables of different domains may reference each other; where an HTTP status is decided; what PUT and PATCH answer; how others learn of a change; what an event carries |
+| `domains.md` | whether tables of different domains may reference each other; where an HTTP status is decided; what PUT and PATCH answer; how others learn of a change; what an event carries; which Postgres schema a table goes into |
 | `geo.md` | how a city differs from a place; what a journey stores about a city and where names come from; how gazetteer names are stored per language; where gazetteer data comes from and what a provider must allow |
 | `journeys.md` | what one journey record represents; what date a journey carries |
 | `media.md` | how code reaches each media bucket; which S3 emulator is used; where bucket setup lives; what counts as a missing object; how the S3 adapter is tested; the media config shape |

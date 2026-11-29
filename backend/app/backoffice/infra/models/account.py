@@ -4,10 +4,23 @@ import uuid
 from sqlalchemy import DateTime, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.backoffice.infra.models.base import BackofficeBaseDBModel
 
 
-class Account(BaseDBModel):
+class Account(BackofficeBaseDBModel):
+    """
+    Строка списка аккаунтов в админке: копия полей аккаунта и профиля, собранная из событий.
+
+    Индексы:
+        ix_accounts_registered_at_user_id: страница списка «свежие регистрации сверху». ``NULLS LAST``
+            повторяет запрос: строка, до которой событие с датой регистрации ещё не дошло, уходит в
+            конец. ``user_id`` — второй ключ, без него строки с одной датой менялись бы местами между
+            страницами. Обратный порядок индекс не обслуживает: ``ASC NULLS LAST`` — не обратный
+            проход ``DESC NULLS LAST``, его Postgres сортирует.
+        ix_accounts_email_trgm, ix_accounts_display_name_trgm: фильтры «email содержит» и «имя
+            содержит» (``ILIKE '%q%'``) — подстроку в середине btree не ищет, триграммный GIN ищет.
+    """
+
     __tablename__ = "accounts"
     __table_args__ = (
         Index("ix_accounts_registered_at_user_id", text("registered_at DESC NULLS LAST"), text("user_id DESC")),
@@ -18,7 +31,6 @@ class Account(BaseDBModel):
             postgresql_using="gin",
             postgresql_ops={"display_name": "gin_trgm_ops"},
         ),
-        {"schema": "backoffice"},
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

@@ -40,3 +40,24 @@
 - Why: the subscriber builds its copy without calling back the source domain.
 - Rejected: a thin "account X changed" notification — every subscriber would call the source.
 - Source: PR #241, 2026-11-23
+
+## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
+- Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's
+  own `MetaData` from `domain_metadata`. `BaseDBModel.__init_subclass__` raises `TypeError` at import when a
+  concrete model's schema differs from the domain in its module path. `public` keeps `alembic_version`, the
+  `procrastinate_*` objects and the `pg_trgm` extension.
+- Why: a domain's schema is the part of the database it takes along when extracted (`pg_dump -n <domain>`),
+  and a `MetaData` per domain makes a string foreign key into another domain fail at the first schema build,
+  so "no foreign keys between domains" holds by construction, not by review.
+- Rejected: one `core` schema for every domain (until 2026-11-29) — extraction gained nothing over `public`;
+  a domain's tables were still picked by name.
+- Rejected: a schema per domain in `__table_args__` over one shared `MetaData` — a foreign key across
+  domains still resolves and builds.
+- Rejected: `BaseDBModel` picking the domain's `MetaData` from the module path, with no domain base — the
+  owner wants every model to visibly inherit a named base of its domain.
+- Rejected: `alembic_version` in a named schema — alembic creates it before the first migration, so `env.py`
+  would create the schema and a downgrade could not drop it; the table belongs to no domain.
+- Rejected: procrastinate in its own schema — its SQL is unqualified, so every connection touching
+  the queue (its pool and SQLAlchemy sessions for atomic defer) needs `search_path`; the gain is an empty `public`.
+- Rejected: one service schema (`infra`) for both — `public` renamed, with both costs.
+- Source: PR #253, 2026-11-29

@@ -8,14 +8,13 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# Импорт базового класса моделей и явная загрузка модулей с моделями,
-# чтобы все таблицы регистрировались в BaseDBModel.metadata для autogenerate.
+# Явная загрузка модулей с моделями: метадата домена попадает в autogenerate, только когда его модели импортированы.
 from app.auth.infra import models as _auth_models  # noqa: F401
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journeys_models  # noqa: F401
 from app.media.infra import models as _media_models  # noqa: F401
-from app.shared.infra.db.postgres.models import BaseDBModel
+from app.shared.infra.db.postgres.metadata import collect_domain_metadata
 from app.shared.settings import settings
 from app.users.infra import models as _users_models  # noqa: F401
 from migrations.plugins import opclass_compare
@@ -29,26 +28,19 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", settings.postgres_dsn)
 
-target_metadata = BaseDBModel.metadata
+target_metadata = collect_domain_metadata()
 
-_PROCRASTINATE_TABLE_PREFIX = "procrastinate_"
-_MODEL_SCHEMAS = frozenset(table.schema for table in target_metadata.tables.values())
+_MODEL_SCHEMAS = frozenset(metadata.schema for metadata in target_metadata)
 
 
 def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames) -> bool:
     """
-    Ограничивает сравнение, которое делает ``alembic revision --autogenerate``, нашими схемами и моделями.
+    Ограничивает сравнение, которое делает ``alembic revision --autogenerate``, схемами наших моделей.
 
-    Сравниваются только схемы, в которых лежат модели из ``BaseDBModel.metadata``: с
-    ``include_schemas`` alembic видит все схемы базы и без фильтра предлагал бы удалить чужие
-    таблицы. Схему по умолчанию alembic передаёт как ``None``, и у моделей без ``schema`` она тоже ``None``.
-
-    Из оставшихся исключаются таблицы procrastinate.
-
-    Autogenerate сверяет таблицы в базе с ``BaseDBModel.metadata``. Таблиц procrastinate
-    (``procrastinate_jobs`` и соседних) в metadata нет: это не наши модели, их создаёт сама
-    библиотека. Без фильтра каждая новая ревизия предлагала бы их удалить, и лишний
-    ``drop_table`` легко пропустить при ревью миграции.
+    С ``include_schemas`` alembic видит все схемы базы и без фильтра предлагал бы удалить чужие таблицы.
+    В ``public`` лежат только служебные таблицы библиотек — версии миграций и очередь procrastinate,
+    — а моделей там нет. Alembic передаёт ``public`` как ``None``, этого значения среди схем моделей
+    нет, и ``public`` выпадает из сравнения целиком.
 
     Схему procrastinate alembic не ведёт: её применяет отдельная команда
     ``python -m app.shared.infra.procrastinate`` в шаге миграции, сразу после ``alembic upgrade head``.
@@ -64,12 +56,9 @@ def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilt
         parent_names: Имена родительских объектов (сигнатура alembic-хука)
 
     Returns:
-        ``False`` для схем без наших моделей и для таблиц procrastinate, иначе ``True``
+        ``False`` для схем без наших моделей, иначе ``True``
     """
-    if type_ == "schema":
-        return name in _MODEL_SCHEMAS
-
-    return not (type_ == "table" and name is not None and name.startswith(_PROCRASTINATE_TABLE_PREFIX))
+    return type_ != "schema" or name in _MODEL_SCHEMAS
 
 
 def run_migrations_offline() -> None:

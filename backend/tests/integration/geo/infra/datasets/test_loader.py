@@ -26,21 +26,21 @@ _BELUKHA: Final[str] = "Wikidata:Q724367,mountain,Belukha,Белуха,RU,49.81,
 async def _cities(db_engine: AsyncEngine) -> dict[str, tuple[str, str | None]]:
     """Содержимое ``geo_cities``: external_id → (name_en, name_ru)."""
     async with db_engine.connect() as connection:
-        rows = await connection.execute(sa.text("SELECT external_id, name_en, name_ru FROM geo_cities"))
+        rows = await connection.execute(sa.text("SELECT external_id, name_en, name_ru FROM geo.geo_cities"))
         return {external_id: (name_en, name_ru) for external_id, name_en, name_ru in rows}
 
 
 async def _places(db_engine: AsyncEngine) -> dict[str, tuple[str, str, list[str]]]:
     """Содержимое ``geo_places``: external_id → (kind, name_en, country_codes)."""
     async with db_engine.connect() as connection:
-        rows = await connection.execute(sa.text("SELECT external_id, kind, name_en, country_codes FROM geo_places"))
+        rows = await connection.execute(sa.text("SELECT external_id, kind, name_en, country_codes FROM geo.geo_places"))
         return {external_id: (kind, name_en, country_codes) for external_id, kind, name_en, country_codes in rows}
 
 
 async def _loads(db_engine: AsyncEngine) -> list[tuple[str, str]]:
     """Журнал загрузок: (name, version)."""
     async with db_engine.connect() as connection:
-        rows = await connection.execute(sa.text("SELECT name, version FROM geo_dataset_loads"))
+        rows = await connection.execute(sa.text("SELECT name, version FROM geo.geo_dataset_loads"))
         return [(name, version) for name, version in rows]
 
 
@@ -64,7 +64,9 @@ async def test_load_datasets_inserts_cities_and_records_load(
 
     assert await _cities(db_engine) == {"GeoNames:524901": ("Moscow", "Москва"), "GeoNames:3194828": ("Mostar", None)}
     async with db_engine.connect() as connection:
-        moscow_id = await connection.scalar(sa.text("SELECT id FROM geo_cities WHERE external_id = 'GeoNames:524901'"))
+        moscow_id = await connection.scalar(
+            sa.text("SELECT id FROM geo.geo_cities WHERE external_id = 'GeoNames:524901'")
+        )
     assert moscow_id == gazetteer_id_for("GeoNames:524901")
     assert await _loads(db_engine) == [(spec.name, spec.version)]
 
@@ -180,7 +182,7 @@ async def test_load_datasets_inserts_places_with_country_arrays(
     }
     async with db_engine.connect() as connection:
         tian_shan_id = await connection.scalar(
-            sa.text("SELECT id FROM geo_places WHERE external_id = 'Wikidata:Q5474'")
+            sa.text("SELECT id FROM geo.geo_places WHERE external_id = 'Wikidata:Q5474'")
         )
     assert tian_shan_id == gazetteer_id_for("Wikidata:Q5474")
     assert await _loads(db_engine) == [("test-places", spec.version)]
