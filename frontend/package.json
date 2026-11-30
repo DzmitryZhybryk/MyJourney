@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "2.21.3",
+  "version": "2.21.4",
   "type": "module",
   "engines": {
     "node": ">=26.0.0 <27.0.0",
@@ -18,11 +18,11 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "preview": "vite preview",
-    "test": "NODE_OPTIONS=--no-experimental-webstorage vitest",
-    "test:run": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
-    "test:unit": "NODE_OPTIONS=--no-experimental-webstorage VITEST_SCOPE=unit vitest run",
-    "test:component": "NODE_OPTIONS=--no-experimental-webstorage VITEST_SCOPE=component vitest run",
-    "coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:unit": "VITEST_SCOPE=unit vitest run",
+    "test:component": "VITEST_SCOPE=component vitest run",
+    "coverage": "vitest run --coverage",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:report": "playwright show-report"
