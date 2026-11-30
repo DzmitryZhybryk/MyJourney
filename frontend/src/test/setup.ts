@@ -82,6 +82,22 @@ window.scrollTo = () => {};
 // setPointerCapture: absent in jsdom; card dragging and map gestures capture the pointer with it.
 Element.prototype.setPointerCapture = () => {};
 
+// <search>: browsers know it, jsdom builds it as HTMLUnknownElement, and React reports that tag on the
+// first render of every file. React detects an unknown tag by Object.prototype.toString, so only that
+// tag is corrected; any other unknown tag is still reported.
+const createElement = Document.prototype.createElement;
+Document.prototype.createElement = function (
+  this: Document,
+  tagName: string,
+  options?: ElementCreationOptions,
+): HTMLElement {
+  const element = createElement.call(this, tagName, options);
+  if (tagName.toLowerCase() === "search") {
+    Object.defineProperty(element, Symbol.toStringTag, { value: "HTMLElement" });
+  }
+  return element;
+} as typeof Document.prototype.createElement;
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 afterEach(() => {
@@ -89,9 +105,6 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   clearAccessToken();
-  // Node >= 26 injects its own localStorage/sessionStorage globals (the experimental Web Storage
-  // API), which shadow jsdom's storage and break this clear(). They are disabled by the
-  // --no-experimental-webstorage flag in NODE_OPTIONS of the test scripts (package.json); a no-op on node 22.
   sessionStorage.clear();
   // Persisted state (legend flag, banner dismiss, i18next language) lives in localStorage; clear it
   // so it does not leak into neighbouring tests.

@@ -52,9 +52,6 @@ codes (A/B/D/K/L…) in the docstrings of the specs; there is no separate plan f
 
 ## Traps
 
-- Run Vitest only through `npm run` / `make`. A direct `npx vitest` skips the scripts'
-  `NODE_OPTIONS=--no-experimental-webstorage`, and on Node ≥ 26.5 every test then fails on an
-  undefined `localStorage`.
 - Mantine Combobox options stay hidden in jsdom (no computed position): find them with
   `findByRole("option", { name, hidden: true })`. With two fields offering the same option, scope
   the search to the field's own listbox — `within(document.getElementById(input.getAttribute("aria-controls")))`.

@@ -84,7 +84,9 @@ describe("JourneysMapHost", () => {
 
     expect(map.querySelector(".world-map__leaving .journeys-mark")).not.toBeNull();
     expect(map.querySelector(".world-map__arriving .movements-mark")).not.toBeNull();
-    await waitFor(() => expect(map.querySelector(".world-map__leaving")).toBeNull());
+    // Not toBeNull: each failed retry makes chai walk the SVG node down to React's props and touch
+    // the `key` getter, which React reports; jest-dom prints the node by its attributes.
+    await waitFor(() => expect(map.querySelector(".world-map__leaving")).not.toBeInTheDocument());
   });
 
   it("при «меньше движения» прошлый слой не задерживается", async () => {

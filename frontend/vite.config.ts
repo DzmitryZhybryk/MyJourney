@@ -41,6 +41,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Pinned: under an AI agent Vitest defaults to "minimal", which hides the console output of passing
+    // tests, and that output is part of the result. CI keeps its annotation reporter.
+    reporters: process.env.GITHUB_ACTIONS === "true" ? ["default", "github-actions"] : ["default"],
     // Per-test cap: a test near it is a defect to speed up, not a reason to raise the cap.
     testTimeout: 5000,
     // Only co-located unit/component tests from src (never `e2e/**/*.spec.ts`, those are Playwright).
