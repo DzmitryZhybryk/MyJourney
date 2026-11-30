@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { JourneysFeedResponse } from "../../../api/sdk";
+import type { GetJourneysResponse } from "../../../api/sdk";
 import { makeFeedJourney as journey } from "../../../test/feedJourney";
 import { feedSortingStrategy, moveJourneyInPages, resolveMoveTarget, yearHeaderShift } from "./feedMove";
 
@@ -23,7 +23,7 @@ describe("resolveMoveTarget", () => {
 });
 
 describe("moveJourneyInPages", () => {
-  const pages: JourneysFeedResponse[] = [
+  const pages: GetJourneysResponse[] = [
     { items: [journey("a", 2021), journey("b", 2021)], nextCursor: "c1" },
     { items: [journey("c", 2019), journey("d", 2019)], nextCursor: null },
   ];

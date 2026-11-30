@@ -4,7 +4,7 @@ from app.backoffice.application.ports.account_repository import AccountAuthPart,
 from app.shared.enums import SortDirectionEnum
 from app.shared.pagination.offset import OffsetPageQuery
 
-__all__ = ["ApplyAccountChangedCommand", "ApplyProfileChangedCommand", "ListAccountsCommand"]
+__all__ = ["ApplyAccountChangedCommand", "ApplyProfileChangedCommand", "GetAccountsCommand"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,7 +22,7 @@ class ApplyProfileChangedCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class ListAccountsCommand:
+class GetAccountsCommand:
     """Какую страницу списка аккаунтов отдать, с каким фильтром и в каком направлении сортировки."""
 
     page: OffsetPageQuery

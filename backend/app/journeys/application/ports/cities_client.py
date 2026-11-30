@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-__all__ = ["CitiesClientPort", "CityLocationResponse"]
+__all__ = ["CitiesClientPort", "CityLocation", "GetCityLocationsResponse"]
 
 
 @dataclass(frozen=True, slots=True)
-class CityLocationResponse:
+class CityLocation:
     """
     Что journeys получает от geo о городе: страну и координаты.
 
@@ -21,10 +21,17 @@ class CityLocationResponse:
     longitude: float
 
 
+@dataclass(frozen=True, slots=True)
+class GetCityLocationsResponse:
+    """Найденные города; несуществующих id здесь нет."""
+
+    items: frozenset[CityLocation]
+
+
 class CitiesClientPort(Protocol):
     """Исходящий вызов в geo, справочник городов."""
 
-    async def find_city_locations(self, city_ids: Collection[UUID]) -> frozenset[CityLocationResponse]:
+    async def get_city_locations(self, city_ids: Collection[UUID]) -> GetCityLocationsResponse:
         """
         Находит страну и координаты городов по id: поездка хранит их из справочника, а не те, что
         прислал клиент.

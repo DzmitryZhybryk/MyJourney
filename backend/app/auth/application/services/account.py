@@ -1,8 +1,13 @@
 from uuid import UUID
 
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
-from app.auth.application.schemas.commands import FindAccountsByIdsCommand
-from app.auth.application.schemas.results import Account, AccountOptionsResult, AccountsResult, CurrentAccountResult
+from app.auth.application.schemas.commands import GetAccountsByIdsCommand
+from app.auth.application.schemas.results import (
+    Account,
+    GetAccountOptionsResult,
+    GetAccountsByIdsResult,
+    GetCurrentAccountResult,
+)
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.exceptions import AccountNotFoundError
 
@@ -13,7 +18,7 @@ class AccountService:
     def __init__(self, uow: AuthUnitOfWorkPort) -> None:
         self._uow = uow
 
-    async def get_current_account(self, user_id: UUID) -> CurrentAccountResult:
+    async def get_current_account(self, user_id: UUID) -> GetCurrentAccountResult:
         """
         Возвращает email, username и статус подтверждения email текущего пользователя.
 
@@ -36,13 +41,13 @@ class AccountService:
             if user_credentials_entity is None:
                 raise AccountNotFoundError()
 
-        return CurrentAccountResult(
+        return GetCurrentAccountResult(
             email=user_credentials_entity.email,
             username=user_credentials_entity.username,
             email_verified=user_credentials_entity.is_email_verified,
         )
 
-    async def find_accounts_by_ids(self, command: FindAccountsByIdsCommand) -> AccountsResult:
+    async def get_accounts_by_ids(self, command: GetAccountsByIdsCommand) -> GetAccountsByIdsResult:
         """
         Возвращает учётные записи по их id; удалённые тоже возвращаются, с пометкой.
 
@@ -62,7 +67,7 @@ class AccountService:
                 command.user_ids
             )
 
-        return AccountsResult(
+        return GetAccountsByIdsResult(
             accounts=frozenset(
                 Account(
                     id=user_credentials_entity.user_id,
@@ -73,7 +78,7 @@ class AccountService:
             ),
         )
 
-    def get_account_options(self) -> AccountOptionsResult:
+    def get_account_options(self) -> GetAccountOptionsResult:
         """
         Возвращает все роли и тарифы, которые может иметь учётная запись.
 
@@ -85,4 +90,4 @@ class AccountService:
         Returns:
             Роли и тарифы в порядке объявления.
         """
-        return AccountOptionsResult(roles=tuple(UserRoleEnum), plans=tuple(UserPlanEnum))
+        return GetAccountOptionsResult(roles=tuple(UserRoleEnum), plans=tuple(UserPlanEnum))

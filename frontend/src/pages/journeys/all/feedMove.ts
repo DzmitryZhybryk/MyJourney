@@ -1,6 +1,6 @@
 import type { SortingStrategy } from "@dnd-kit/sortable";
 
-import type { JourneyFeedEntry, JourneysFeedResponse, MovePlacementEnum } from "../../../api/sdk";
+import type { GetJourneysResponse, JourneyFeedEntry, MovePlacementEnum } from "../../../api/sdk";
 
 /** Where a journey moves: next to a neighbour, before or after it, and into its year. */
 export interface MoveTarget {
@@ -101,10 +101,10 @@ export function yearHeaderShift({
  * journey is not in the pages, the pages are returned unchanged. Returns new pages.
  */
 export function moveJourneyInPages(
-  pages: readonly JourneysFeedResponse[],
+  pages: readonly GetJourneysResponse[],
   journeyId: string,
   target: MoveTarget,
-): JourneysFeedResponse[] {
+): GetJourneysResponse[] {
   const moved = pages.flatMap((page) => page.items).find((journey) => journey.journeyId === journeyId);
   const hasNeighbor = pages.some((page) => page.items.some((journey) => journey.journeyId === target.neighborJourneyId));
   if (!moved || !hasNeighbor) {

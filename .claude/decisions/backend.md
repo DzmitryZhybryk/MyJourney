@@ -215,3 +215,31 @@
 - Rejected: keyset for the accounts list (until 2026-11-27) — a cursor over a `NULLS LAST` column needs
   an `OR` that breaks the index range, and gives no page numbers.
 - Source: PR #241, 2026-11-27
+
+## Every name of a use case derives from its method name
+- The route handler, `*Command`/`*Result`, the route's `*Request`/`*Response` (with `Admin` on an admin route,
+  `admin.md`) and an outbound client's types follow the method; the rule is `dto.md`, the guard
+  `tests/unit/shared/test_use_case_naming.py`.
+- Why: a derived name needs no choice and a test checks it; the handler name is the `operationId` and the SDK function.
+- Rejected: the output named for its data, the input for the method — a name chosen by taste drifts
+  (`JourneysFeedResponse` beside `ListJourneysCommand`, `AccountsListRequest` beside `ListAccountsCommand`).
+- Source: task #71, 2026-11-30
+
+## A read is `get_` everywhere; `find_` belongs to repositories, `search_` to a text search
+- Use case methods, route handlers and outbound client methods alike (`CitiesClientPort.get_city_locations`).
+- Why: one verb keeps one form in a router and in the SDK.
+- Rejected: `get_` for one object, `list_` for a set (Google AIP) — the boundary is decided case by case (are journey
+  years a set or an object?), and the router mixes verbs again.
+- Rejected: nouns for route handlers — a change cannot be named by a noun, so a router keeps two forms; in the SDK
+  `journeysMap()` reads as a field, not a request.
+- Source: task #71, 2026-11-30
+
+## Each route and use case gets its own type; what several share by meaning lives in a `*Fields` base
+- A field only one of them needs goes into its own class, never the base. Types that match by accident (the admin
+  and the public media config) stay apart (`admin.md`).
+- Why: a base change shows up in every subclass and in the `openapi.json` snapshot diff.
+- Rejected: copies of identical schemas — they drift silently: a field added to `LoginResponse` and forgotten in
+  `RefreshResponse` fails nothing.
+- Rejected: one `*Response` for several routes (`TokenResponse`, until 2026-11-30) — a field one route needs leaks to
+  the others, the same reason admin and public schemas never share.
+- Source: task #71, 2026-11-30

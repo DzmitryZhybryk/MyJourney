@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type InfiniteData, type QueryKey } from "@
 import { useState } from "react";
 
 import { ApiError, errorCodeToken } from "../../../api/errors";
-import { moveJourneyMutation, type JourneyFeedEntry, type JourneysFeedResponse } from "../../../api/sdk";
+import { moveJourneyMutation, type GetJourneysResponse, type JourneyFeedEntry } from "../../../api/sdk";
 import { invalidateJourneyAggregates, invalidateJourneyFeed } from "../journeyCache";
 import { moveJourneyInPages, type MoveTarget } from "./feedMove";
 
@@ -25,8 +25,8 @@ export function useJourneyMove(feedKey: QueryKey) {
     setErrorToken(null);
     // A feed request returning after the reorder would overwrite it with the old order.
     await queryClient.cancelQueries({ queryKey: feedKey });
-    const previous = queryClient.getQueryData<InfiniteData<JourneysFeedResponse>>(feedKey);
-    queryClient.setQueryData<InfiniteData<JourneysFeedResponse>>(
+    const previous = queryClient.getQueryData<InfiniteData<GetJourneysResponse>>(feedKey);
+    queryClient.setQueryData<InfiniteData<GetJourneysResponse>>(
       feedKey,
       (data) => data && { ...data, pages: moveJourneyInPages(data.pages, journey.journeyId, target) },
     );

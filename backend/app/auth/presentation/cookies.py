@@ -2,14 +2,14 @@ from typing import Final, Literal
 
 from fastapi import Request, Response
 
-from app.auth.application.schemas.results import TokenPairResult
+from app.auth.application.schemas.results import TokenPair
 
 _REFRESH_COOKIE_NAME: Final[str] = "refresh_token"
 _COOKIE_PATH: Final[str] = "/"
 _COOKIE_SAMESITE: Final[Literal["lax"]] = "lax"
 
 
-def set_refresh_token_cookie(*, response: Response, token_pair: TokenPairResult) -> None:
+def set_refresh_token_cookie(*, response: Response, token_pair: TokenPair) -> None:
     """
     Устанавливает refresh-токен в HttpOnly Secure cookie.
 

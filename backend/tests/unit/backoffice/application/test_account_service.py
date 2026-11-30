@@ -4,9 +4,9 @@ from app.backoffice.application.ports.account_repository import AccountListItem
 from app.backoffice.application.schemas.commands import (
     ApplyAccountChangedCommand,
     ApplyProfileChangedCommand,
-    ListAccountsCommand,
+    GetAccountsCommand,
 )
-from app.backoffice.application.schemas.results import ListAccountsResult
+from app.backoffice.application.schemas.results import GetAccountsResult
 from app.backoffice.application.services.account import AccountService
 from app.shared.enums import SortDirectionEnum
 from app.shared.pagination.offset import OffsetPage, OffsetPageQuery
@@ -50,7 +50,7 @@ async def test_apply_profile_changed_writes_profile_part_and_commits(
     fake_backoffice_uow.commit_mock.assert_awaited_once()
 
 
-async def test_list_accounts_passes_query_and_returns_page_without_commit(
+async def test_get_accounts_passes_query_and_returns_page_without_commit(
     account_service: AccountService,
     fake_account_repository: FakeAccountRepository,
     fake_backoffice_uow: FakeBackofficeUnitOfWork,
@@ -70,15 +70,15 @@ async def test_list_accounts_passes_query_and_returns_page_without_commit(
         terms_accepted_at=None,
     )
     fake_account_repository.accounts_page = OffsetPage(items=(account_item,), total=41)
-    command = ListAccountsCommand(
+    command = GetAccountsCommand(
         page=OffsetPageQuery(page=3, limit=20),
         filters=make_account_filters(email_contains="neo", role="admin", include_deleted=True),
         sort_direction=SortDirectionEnum.ASC,
     )
 
-    result = await account_service.list_accounts(command)
+    result = await account_service.get_accounts(command)
 
-    assert result == ListAccountsResult(items=(account_item,), total=41)
+    assert result == GetAccountsResult(items=(account_item,), total=41)
     assert fake_account_repository.page_queries == [
         AccountsPageQuery(page=command.page, filters=command.filters, sort_direction=SortDirectionEnum.ASC),
     ]

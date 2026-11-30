@@ -1,12 +1,12 @@
 from app.geo.application.ports.unit_of_work import GeoUnitOfWorkPort
-from app.geo.application.schemas.commands import GetCitiesByIdsCommand, ResolveCitiesCommand, SearchCitiesCommand
+from app.geo.application.schemas.commands import GetCitiesByIdsCommand, GetCityNamesCommand, SearchCitiesCommand
 from app.geo.application.schemas.results import (
-    CitiesByIdsResult,
     CityLocation,
+    CityName,
     CitySearchItem,
-    CitySearchResult,
-    ResolveCitiesResult,
-    ResolvedCity,
+    GetCitiesByIdsResult,
+    GetCityNamesResult,
+    SearchCitiesResult,
 )
 from app.shared.logging import get_logger
 from app.shared.types import DictStrAny
@@ -27,7 +27,7 @@ class CityService:
         self._uow = uow
         self._logged_unknown_city_ids_limit = logged_unknown_city_ids_limit
 
-    async def search_cities(self, command: SearchCitiesCommand) -> CitySearchResult:
+    async def search_cities(self, command: SearchCitiesCommand) -> SearchCitiesResult:
         """
         Ищет города под автокомплит по префиксу имени и резолвит их имена под язык запроса.
 
@@ -79,9 +79,9 @@ class CityService:
                 cities=tuple(cities_without_name),
             )
 
-        return CitySearchResult(tuple(items))
+        return SearchCitiesResult(tuple(items))
 
-    async def resolve_cities(self, command: ResolveCitiesCommand) -> ResolveCitiesResult:
+    async def get_city_names(self, command: GetCityNamesCommand) -> GetCityNamesResult:
         """
         Возвращает названия городов по их id на языке запроса; если перевода на этот язык нет,
         отдаётся английское название.
@@ -110,12 +110,12 @@ class CityService:
             )
 
         items = frozenset(
-            ResolvedCity(city_id=city_entity.city_id, name=city_entity.display_name(command.language))
+            CityName(city_id=city_entity.city_id, name=city_entity.display_name(command.language))
             for city_entity in cities
         )
-        return ResolveCitiesResult(items)
+        return GetCityNamesResult(items)
 
-    async def get_cities_by_ids(self, command: GetCitiesByIdsCommand) -> CitiesByIdsResult:
+    async def get_cities_by_ids(self, command: GetCitiesByIdsCommand) -> GetCitiesByIdsResult:
         """
         Отдаёт страну и координаты городов по их id.
 
@@ -143,4 +143,4 @@ class CityService:
             )
             for city_entity in cities
         )
-        return CitiesByIdsResult(items)
+        return GetCitiesByIdsResult(items)

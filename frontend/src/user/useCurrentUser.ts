@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { CurrentUserResponse } from "../api/sdk";
+import type { GetCurrentUserResponse } from "../api/sdk";
 
 /**
  * Current user profile state.
@@ -12,7 +12,7 @@ export type CurrentUserState =
   | { status: "anonymous" }
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; user: CurrentUserResponse };
+  | { status: "ready"; user: GetCurrentUserResponse };
 
 export const CurrentUserContext = createContext<CurrentUserState | null>(null);
 

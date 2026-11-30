@@ -2,7 +2,7 @@ import { Button, Loader, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { getCurrentAccountOptions, type CurrentUserResponse } from "../../api/sdk";
+import { getCurrentAccountOptions, type GetCurrentUserResponse } from "../../api/sdk";
 import { useAuth } from "../../auth/useAuth";
 import { AppHeader } from "../../components/AppHeader";
 import { AvatarSilhouette } from "../../components/AvatarSilhouette";
@@ -46,7 +46,7 @@ export function ProfilePage() {
 }
 
 interface ProfileContentProps {
-  user: CurrentUserResponse;
+  user: GetCurrentUserResponse;
 }
 
 /**

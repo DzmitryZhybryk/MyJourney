@@ -19,7 +19,7 @@ from typing import cast
 from unittest.mock import AsyncMock
 from uuid import UUID
 
-from app.journeys.application.ports.cities_client import CitiesClientPort, CityLocationResponse
+from app.journeys.application.ports.cities_client import CitiesClientPort, CityLocation, GetCityLocationsResponse
 from app.journeys.application.ports.journey_repository import (
     JourneyFilters,
     JourneyOrderScope,
@@ -199,10 +199,12 @@ class FakeJourneyUnitOfWork(JourneyUnitOfWorkPort):
 class FakeCitiesClient(CitiesClientPort):
     """Фейк клиента journeys → geo: хранит города справочника и записывает вызовы."""
 
-    def __init__(self, locations: Collection[CityLocationResponse] = ()) -> None:
+    def __init__(self, locations: Collection[CityLocation] = ()) -> None:
         self.locations = {location.city_id: location for location in locations}
         self.calls: list[tuple[UUID, ...]] = []
 
-    async def find_city_locations(self, city_ids: Collection[UUID]) -> frozenset[CityLocationResponse]:
+    async def get_city_locations(self, city_ids: Collection[UUID]) -> GetCityLocationsResponse:
         self.calls.append(tuple(city_ids))
-        return frozenset(location for city_id, location in self.locations.items() if city_id in city_ids)
+        return GetCityLocationsResponse(
+            frozenset(location for city_id, location in self.locations.items() if city_id in city_ids)
+        )

@@ -3,8 +3,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.auth.application.schemas.commands import FindAccountsByIdsCommand
-from app.auth.application.schemas.results import Account, AccountOptionsResult, CurrentAccountResult
+from app.auth.application.schemas.commands import GetAccountsByIdsCommand
+from app.auth.application.schemas.results import Account, GetAccountOptionsResult, GetCurrentAccountResult
 from app.auth.application.services.account import AccountService
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.exceptions import AccountNotFoundError
@@ -35,7 +35,7 @@ async def test_get_current_account_returns_login_identifiers(
 
     result = await account_service.get_current_account(user_credentials_entity.user_id)
 
-    assert result == CurrentAccountResult(
+    assert result == GetCurrentAccountResult(
         email="neo@example.com",
         username="neo",
         email_verified=expected_email_verified,
@@ -53,7 +53,7 @@ async def test_get_current_account_unknown_user_raises_account_not_found(
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_find_accounts_by_ids_returns_found_and_deleted_and_skips_unknown(
+async def test_get_accounts_by_ids_returns_found_and_deleted_and_skips_unknown(
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_auth_uow: FakeAuthUnitOfWork,
@@ -69,8 +69,8 @@ async def test_find_accounts_by_ids_returns_found_and_deleted_and_skips_unknown(
     for user_credentials_entity in (active_entity, deleted_entity, other_entity):
         await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
 
-    result = await account_service.find_accounts_by_ids(
-        FindAccountsByIdsCommand(user_ids=frozenset({active_entity.user_id, deleted_entity.user_id, uuid4()})),
+    result = await account_service.get_accounts_by_ids(
+        GetAccountsByIdsCommand(user_ids=frozenset({active_entity.user_id, deleted_entity.user_id, uuid4()})),
     )
 
     assert result.accounts == frozenset(
@@ -86,7 +86,7 @@ def test_get_account_options_returns_every_role_and_plan_in_declaration_order(ac
     """Все роли и тарифы в порядке объявления enum'ов."""
     result = account_service.get_account_options()
 
-    assert result == AccountOptionsResult(
+    assert result == GetAccountOptionsResult(
         roles=(UserRoleEnum.USER, UserRoleEnum.ADMIN),
         plans=(UserPlanEnum.FREE, UserPlanEnum.PREMIUM),
     )

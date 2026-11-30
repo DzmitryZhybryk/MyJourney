@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
-import { listAccountsOptions } from "../../api/sdk";
+import { getAccountsOptions } from "../../api/sdk";
 import { AccountsFilters } from "./AccountsFilters";
 import { AccountsTable } from "./AccountsTable";
 import {
@@ -11,7 +11,7 @@ import {
   NO_FILTERS,
   PAGE_SIZE,
   readAccountsSearch,
-  toListAccountsQuery,
+  toGetAccountsQuery,
   writeAccountsSearch,
   type AccountsFilters as Filters,
   type AccountsSearch,
@@ -30,7 +30,7 @@ export function AccountsPage() {
   const isFiltered = hasFilters(search);
   // The previous page stays on screen while the next one loads, instead of the table blinking out.
   const accounts = useQuery({
-    ...listAccountsOptions({ query: toListAccountsQuery(search) }),
+    ...getAccountsOptions({ query: toGetAccountsQuery(search) }),
     placeholderData: keepPreviousData,
   });
 

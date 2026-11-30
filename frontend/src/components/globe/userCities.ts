@@ -6,7 +6,7 @@
  * logout (`getJourneysGlobeOptions` + cache clearing in `AuthProvider`); only the pure
  * transformation stays here.
  */
-import type { JourneysGlobeResponse } from "../../api/sdk";
+import type { GetJourneysGlobeResponse } from "../../api/sdk";
 
 /** A visited city without a name: the globe requests names from geo separately. */
 export interface UserCityPoint {
@@ -23,6 +23,6 @@ export interface UserCityPoint {
  * an inline arrow would return a new array every render, and `react-globe.gl` compares
  * `htmlElementsData` by identity and would rebuild the whole label layer.
  */
-export function citiesFromJourneysGlobe(response: JourneysGlobeResponse): readonly UserCityPoint[] {
+export function citiesFromJourneysGlobe(response: GetJourneysGlobeResponse): readonly UserCityPoint[] {
   return response.cities.map((city) => ({ id: city.cityId, lat: city.latitude, lng: city.longitude }));
 }

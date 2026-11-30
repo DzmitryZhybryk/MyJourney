@@ -3,15 +3,15 @@ import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/r
 import {
   getCurrentUserQueryKey,
   updateCurrentUserMutation,
-  type CurrentUserResponse,
   type Options,
   type UpdateCurrentUserData,
   type UpdateCurrentUserError,
+  type UpdateCurrentUserResponse,
 } from "../../api/sdk";
 import { isSessionInvalid } from "../../user/sessionInvalid";
 
 export type ProfileUpdate = UseMutationResult<
-  CurrentUserResponse,
+  UpdateCurrentUserResponse,
   UpdateCurrentUserError,
   Options<UpdateCurrentUserData>
 >;

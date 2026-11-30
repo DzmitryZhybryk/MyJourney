@@ -4,9 +4,9 @@ from app.media.application.ports.media_config_repository import ImageKindRules, 
 from app.media.application.ports.unit_of_work import MediaUnitOfWorkPort
 from app.media.application.schemas.commands import SeedMediaConfigCommand, UpdateMediaConfigCommand
 from app.media.application.schemas.results import (
+    GetMediaConfigResult,
+    GetUploadRulesResult,
     ImageUploadRules,
-    MediaConfigResult,
-    UploadRulesResult,
     VideoUploadRules,
 )
 from app.media.domain.kind_specs import AVATAR_SPEC, JOURNEY_PHOTO_SPEC, ImageKindSpec
@@ -26,7 +26,7 @@ class MediaConfigService:
         """
         self._uow = uow
 
-    async def get_upload_rules(self) -> UploadRulesResult:
+    async def get_upload_rules(self) -> GetUploadRulesResult:
         """
         Отдаёт правила загрузки каждого вида файла по последней версии конфига.
 
@@ -46,7 +46,7 @@ class MediaConfigService:
             raise ConfigMissingError(domain="media")
 
         snapshot = stored_media_config.snapshot
-        return UploadRulesResult(
+        return GetUploadRulesResult(
             avatar=_image_upload_rules(kind_rules=snapshot.avatar, kind_spec=AVATAR_SPEC),
             journey_photo=_image_upload_rules(kind_rules=snapshot.journey_photo, kind_spec=JOURNEY_PHOTO_SPEC),
             journey_video=_video_upload_rules(snapshot.journey_video),
@@ -85,7 +85,7 @@ class MediaConfigService:
 
         logger.info("media.config_seeded", version=1)
 
-    async def get_media_config(self) -> MediaConfigResult:
+    async def get_media_config(self) -> GetMediaConfigResult:
         """
         Отдаёт последнюю версию конфига целиком: значения, номер версии, когда и кем записана.
 
@@ -104,7 +104,7 @@ class MediaConfigService:
         if stored_media_config is None:
             raise ConfigMissingError(domain="media")
 
-        return MediaConfigResult(
+        return GetMediaConfigResult(
             version=stored_media_config.version,
             snapshot=stored_media_config.snapshot,
             created_at=stored_media_config.created_at,

@@ -5,7 +5,7 @@ from app.geo.domain.enums import LanguageEnum
 
 __all__ = [
     "GetCitiesByIdsCommand",
-    "ResolveCitiesCommand",
+    "GetCityNamesCommand",
     "SearchCitiesCommand",
 ]
 
@@ -25,7 +25,7 @@ class SearchCitiesCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class ResolveCitiesCommand:
+class GetCityNamesCommand:
     """Запрос названий городов по их id на нужном языке."""
 
     city_ids: tuple[UUID, ...]

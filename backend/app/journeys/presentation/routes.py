@@ -7,8 +7,8 @@ from app.journeys.application.ports.journey_repository import JourneyFilters
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
     EstimateJourneyDistanceCommand,
+    GetJourneysCommand,
     GetMovementsMapCommand,
-    ListJourneysCommand,
     MoveJourneyCommand,
     UpdateJourneyCommand,
 )
@@ -17,28 +17,28 @@ from app.journeys.presentation.dependencies import journey_service_dependency
 from app.journeys.presentation.responses import (
     CREATE_JOURNEY_RESPONSES,
     DELETE_JOURNEY_RESPONSES,
-    JOURNEY_DISTANCE_RESPONSES,
-    JOURNEY_YEARS_RESPONSES,
-    JOURNEYS_FEED_RESPONSES,
-    JOURNEYS_GLOBE_RESPONSES,
-    JOURNEYS_MAP_RESPONSES,
+    ESTIMATE_JOURNEY_DISTANCE_RESPONSES,
+    GET_JOURNEY_YEARS_RESPONSES,
+    GET_JOURNEYS_GLOBE_RESPONSES,
+    GET_JOURNEYS_MAP_RESPONSES,
+    GET_JOURNEYS_RESPONSES,
+    GET_MOVEMENTS_MAP_RESPONSES,
     MOVE_JOURNEY_RESPONSES,
-    MOVEMENTS_MAP_RESPONSES,
     UPDATE_JOURNEY_RESPONSES,
 )
 from app.journeys.presentation.schemas import (
     CreateJourneyRequest,
-    JourneyDistanceRequest,
-    JourneyDistanceResponse,
-    JourneysFeedRequest,
-    JourneysFeedResponse,
-    JourneysGlobeResponse,
-    JourneysMapResponse,
-    JourneyYearsResponse,
+    EstimateJourneyDistanceRequest,
+    EstimateJourneyDistanceResponse,
+    GetJourneysGlobeResponse,
+    GetJourneysMapResponse,
+    GetJourneysRequest,
+    GetJourneysResponse,
+    GetJourneyYearsResponse,
+    GetMovementsMapRequest,
+    GetMovementsMapResponse,
     MoveJourneyRequest,
     MoveJourneyResponse,
-    MovementsMapFilterRequest,
-    MovementsMapResponse,
     UpdateJourneyRequest,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
@@ -124,35 +124,35 @@ async def move_journey(
 
 @journey_router.get(
     "/distance/",
-    response_model=JourneyDistanceResponse,
-    responses=JOURNEY_DISTANCE_RESPONSES,
+    response_model=EstimateJourneyDistanceResponse,
+    responses=ESTIMATE_JOURNEY_DISTANCE_RESPONSES,
     dependencies=[Depends(current_user_id_dependency)],
 )
 async def estimate_journey_distance(
     *,
-    query: Annotated[JourneyDistanceRequest, Query()],
+    query: Annotated[EstimateJourneyDistanceRequest, Query()],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> JourneyDistanceResponse:
+) -> EstimateJourneyDistanceResponse:
     command = EstimateJourneyDistanceCommand(
         origin_city_id=query.origin_city_id,
         destination_city_id=query.destination_city_id,
     )
     result = await journey_service.estimate_journey_distance(command)
-    return JourneyDistanceResponse.model_validate(result, from_attributes=True)
+    return EstimateJourneyDistanceResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(
     "/",
-    response_model=JourneysFeedResponse,
-    responses=JOURNEYS_FEED_RESPONSES,
+    response_model=GetJourneysResponse,
+    responses=GET_JOURNEYS_RESPONSES,
 )
-async def list_journeys(
+async def get_journeys(
     *,
-    query: Annotated[JourneysFeedRequest, Query()],
+    query: Annotated[GetJourneysRequest, Query()],
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> JourneysFeedResponse:
-    command = ListJourneysCommand(
+) -> GetJourneysResponse:
+    command = GetJourneysCommand(
         page=CursorPageQuery(cursor=query.cursor, limit=query.limit),
         filters=JourneyFilters(
             year_from=query.year_from,
@@ -160,63 +160,63 @@ async def list_journeys(
             transport_types=query.transport_type,
         ),
     )
-    result = await journey_service.list_journeys(user_id=user_id, command=command)
-    return JourneysFeedResponse.model_validate(result, from_attributes=True)
+    result = await journey_service.get_journeys(user_id=user_id, command=command)
+    return GetJourneysResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(
     "/years/",
-    response_model=JourneyYearsResponse,
-    responses=JOURNEY_YEARS_RESPONSES,
+    response_model=GetJourneyYearsResponse,
+    responses=GET_JOURNEY_YEARS_RESPONSES,
 )
 async def get_journey_years(
     *,
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> JourneyYearsResponse:
+) -> GetJourneyYearsResponse:
     result = await journey_service.get_journey_years(user_id)
-    return JourneyYearsResponse.model_validate(result, from_attributes=True)
+    return GetJourneyYearsResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(
     "/map/",
-    response_model=JourneysMapResponse,
-    responses=JOURNEYS_MAP_RESPONSES,
+    response_model=GetJourneysMapResponse,
+    responses=GET_JOURNEYS_MAP_RESPONSES,
 )
 async def get_journeys_map(
     *,
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> JourneysMapResponse:
+) -> GetJourneysMapResponse:
     result = await journey_service.get_journeys_map(user_id)
-    return JourneysMapResponse.model_validate(result, from_attributes=True)
+    return GetJourneysMapResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(
     "/globe/",
-    response_model=JourneysGlobeResponse,
-    responses=JOURNEYS_GLOBE_RESPONSES,
+    response_model=GetJourneysGlobeResponse,
+    responses=GET_JOURNEYS_GLOBE_RESPONSES,
 )
 async def get_journeys_globe(
     *,
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> JourneysGlobeResponse:
+) -> GetJourneysGlobeResponse:
     result = await journey_service.get_journeys_globe(user_id)
-    return JourneysGlobeResponse.model_validate(result, from_attributes=True)
+    return GetJourneysGlobeResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(
     "/movements/",
-    response_model=MovementsMapResponse,
-    responses=MOVEMENTS_MAP_RESPONSES,
+    response_model=GetMovementsMapResponse,
+    responses=GET_MOVEMENTS_MAP_RESPONSES,
 )
 async def get_movements_map(
     *,
-    filters: Annotated[MovementsMapFilterRequest, Query()],
+    filters: Annotated[GetMovementsMapRequest, Query()],
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> MovementsMapResponse:
+) -> GetMovementsMapResponse:
     command = GetMovementsMapCommand(filters.transport_type)
     result = await journey_service.get_movements_map(user_id=user_id, command=command)
-    return MovementsMapResponse.model_validate(result, from_attributes=True)
+    return GetMovementsMapResponse.model_validate(result, from_attributes=True)

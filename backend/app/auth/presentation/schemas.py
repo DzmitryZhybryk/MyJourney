@@ -59,14 +59,28 @@ class LoginRequest(CamelModel):
     password: Annotated[SecretStr, Field(min_length=1, max_length=50)]
 
 
-class TokenResponse(CamelModel):
+class AccessTokenFields(CamelModel):
+    """Access-токен сессии — общий для ответов регистрации, входа и обновления сессии."""
+
     model_config = ConfigDict(frozen=True)
 
     access_token: str
     token_type: str = "bearer"  # noqa: S105
 
 
-class CurrentAccountResponse(CamelModel):
+class RegisterResponse(AccessTokenFields):
+    """Access-токен нового пользователя; refresh-токен — в cookie."""
+
+
+class LoginResponse(AccessTokenFields):
+    """Access-токен открытой сессии; refresh-токен — в cookie."""
+
+
+class RefreshResponse(AccessTokenFields):
+    """Новый access-токен; новый refresh-токен — в cookie."""
+
+
+class GetCurrentAccountResponse(CamelModel):
     model_config = ConfigDict(frozen=True)
 
     email: str

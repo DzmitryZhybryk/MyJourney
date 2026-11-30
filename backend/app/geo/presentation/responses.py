@@ -27,7 +27,7 @@ SEARCH_CITIES_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-RESOLVE_CITIES_RESPONSES: Final[OpenAPIResponses] = {
+GET_CITY_NAMES_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,

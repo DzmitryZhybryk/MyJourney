@@ -8,16 +8,19 @@ from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 
 __all__ = [
     "Account",
-    "AccountOptionsResult",
-    "AccountsResult",
-    "CurrentAccountResult",
+    "GetAccountOptionsResult",
+    "GetAccountsByIdsResult",
+    "GetCurrentAccountResult",
     "IssuedRefreshToken",
-    "TokenPairResult",
+    "LoginResult",
+    "RefreshResult",
+    "RegisterResult",
+    "TokenPair",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class CurrentAccountResult:
+class GetCurrentAccountResult:
     email: str
     username: str
     email_verified: bool
@@ -31,14 +34,14 @@ class Account:
 
 
 @dataclass(frozen=True, slots=True)
-class AccountsResult:
+class GetAccountsByIdsResult:
     """Найденные учётные записи; id без записи в нём нет."""
 
     accounts: frozenset[Account]
 
 
 @dataclass(frozen=True, slots=True)
-class AccountOptionsResult:
+class GetAccountOptionsResult:
     """Все роли и тарифы учётной записи, в порядке объявления."""
 
     roles: tuple[UserRoleEnum, ...]
@@ -61,8 +64,29 @@ class IssuedRefreshToken(BaseModel):
     expires_at: dt.datetime
 
 
-class TokenPairResult(BaseModel):
+class TokenPair(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     access_token: SecretStr
     refresh_token: IssuedRefreshToken
+
+
+@dataclass(frozen=True, slots=True)
+class RegisterResult:
+    """Сессия нового пользователя."""
+
+    token_pair: TokenPair
+
+
+@dataclass(frozen=True, slots=True)
+class LoginResult:
+    """Сессия, открытая входом."""
+
+    token_pair: TokenPair
+
+
+@dataclass(frozen=True, slots=True)
+class RefreshResult:
+    """Сессия после ротации refresh-токена."""
+
+    token_pair: TokenPair

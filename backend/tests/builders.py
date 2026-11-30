@@ -14,7 +14,7 @@ from app.backoffice.application.ports.account_repository import AccountAuthPart,
 from app.geo.domain.entities import CityEntity
 from app.geo.domain.value_objects import LocalizedNames
 from app.geo.infra.datasets.manifest import DatasetFormatEnum, DatasetSpec
-from app.journeys.application.ports.cities_client import CityLocationResponse
+from app.journeys.application.ports.cities_client import CityLocation
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.domain.value_objects import GeoPoint
@@ -161,8 +161,8 @@ def make_geo_point(
     return GeoPoint(city_id=city_id, country_code=country_code, latitude=latitude, longitude=longitude)
 
 
-def make_city_location_response(point: GeoPoint = MOSCOW_POINT) -> CityLocationResponse:
-    return CityLocationResponse(
+def make_city_location(point: GeoPoint = MOSCOW_POINT) -> CityLocation:
+    return CityLocation(
         city_id=point.city_id,
         country_code=point.country_code,
         latitude=point.latitude,

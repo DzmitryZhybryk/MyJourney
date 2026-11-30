@@ -33,7 +33,7 @@ class EmailVerificationService:
         self._event_publisher = event_publisher
         self._config = config
 
-    async def request_email_verification(self, user_id: UUID) -> None:
+    async def send_email_verification(self, user_id: UUID) -> None:
         """
         Отправляет код подтверждения email: тот же, пока он жив, или новый.
 

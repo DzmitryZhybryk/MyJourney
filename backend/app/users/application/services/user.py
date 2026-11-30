@@ -3,7 +3,7 @@ from uuid import UUID
 from app.shared.events import EventPublisherPort, ProfileChangedEvent
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.schemas.commands import CreateUserCommand, UpdateCurrentUserCommand
-from app.users.application.schemas.results import CurrentUserResult
+from app.users.application.schemas.results import GetCurrentUserResult, UpdateCurrentUserResult
 from app.users.domain.entities import UserEntity
 from app.users.exceptions import UserNotFoundError
 
@@ -49,7 +49,7 @@ class UserService:
             ),
         )
 
-    async def get_current_user(self, user_id: UUID) -> CurrentUserResult:
+    async def get_current_user(self, user_id: UUID) -> GetCurrentUserResult:
         """
         Возвращает профиль текущего пользователя.
 
@@ -76,12 +76,12 @@ class UserService:
 
             user_entity.ensure_not_deleted()
 
-        return CurrentUserResult(
+        return GetCurrentUserResult(
             display_name=user_entity.display_name,
             marketing_emails_consent=user_entity.marketing_emails_consent,
         )
 
-    async def update_current_user(self, *, user_id: UUID, command: UpdateCurrentUserCommand) -> CurrentUserResult:
+    async def update_current_user(self, *, user_id: UUID, command: UpdateCurrentUserCommand) -> UpdateCurrentUserResult:
         """
         Меняет переданные поля профиля текущего пользователя.
 
@@ -122,7 +122,7 @@ class UserService:
             )
             await self._uow.commit()
 
-        return CurrentUserResult(
+        return UpdateCurrentUserResult(
             display_name=user_entity.display_name,
             marketing_emails_consent=user_entity.marketing_emails_consent,
         )

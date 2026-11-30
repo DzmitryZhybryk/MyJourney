@@ -4,14 +4,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, SecretStr
 
 __all__ = [
-    "FindAccountsByIdsCommand",
+    "GetAccountsByIdsCommand",
     "LoginCommand",
-    "RegistrationCommand",
+    "RegisterCommand",
     "VerifyEmailCommand",
 ]
 
 
-class RegistrationCommand(BaseModel):
+class RegisterCommand(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     username: str
@@ -36,7 +36,7 @@ class VerifyEmailCommand(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
-class FindAccountsByIdsCommand:
+class GetAccountsByIdsCommand:
     """Id учётных записей, которые нужно показать в админке."""
 
     user_ids: frozenset[UUID]

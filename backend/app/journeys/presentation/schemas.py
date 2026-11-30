@@ -91,11 +91,11 @@ class MoveJourneyResponse(CamelModel):
     traveled_year: int
 
 
-class JourneyDistanceRequest(OriginAndDestination):
+class EstimateJourneyDistanceRequest(OriginAndDestination):
     """Города концов маршрута (query-параметры)."""
 
 
-class JourneyDistanceResponse(CamelModel):
+class EstimateJourneyDistanceResponse(CamelModel):
     """Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."""
 
     model_config = ConfigDict(frozen=True)
@@ -103,7 +103,7 @@ class JourneyDistanceResponse(CamelModel):
     distance_km: int
 
 
-class JourneysFeedRequest(CursorPaginationFields):
+class GetJourneysRequest(CursorPaginationFields):
     """
     Страница ленты поездок и её фильтр (query-параметры).
 
@@ -153,11 +153,11 @@ class JourneyFeedEntry(CamelModel):
     distance_km: int
 
 
-class JourneysFeedResponse(CursorPageFields[JourneyFeedEntry]):
+class GetJourneysResponse(CursorPageFields[JourneyFeedEntry]):
     """Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя."""
 
 
-class JourneyYearsResponse(CamelModel):
+class GetJourneyYearsResponse(CamelModel):
     """Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты."""
 
     model_config = ConfigDict(frozen=True)
@@ -191,7 +191,7 @@ class MapCountry(CamelModel):
     cities: tuple[MapCity, ...]
 
 
-class JourneysMapResponse(CamelModel):
+class GetJourneysMapResponse(CamelModel):
     """
     Ответ карты путешествий: посещённые страны с городами и годами визитов.
 
@@ -213,7 +213,7 @@ class MapPoint(CamelModel):
     longitude: float
 
 
-class JourneysGlobeResponse(CamelModel):
+class GetJourneysGlobeResponse(CamelModel):
     """Ответ глобуса: города, где пользователь побывал, каждый ровно один раз."""
 
     model_config = ConfigDict(frozen=True)
@@ -221,7 +221,7 @@ class JourneysGlobeResponse(CamelModel):
     cities: tuple[MapPoint, ...]
 
 
-class MovementsMapFilterRequest(CamelModel):
+class GetMovementsMapRequest(CamelModel):
     """
     Фильтр карты перемещений (query-параметры).
 
@@ -242,7 +242,7 @@ class MovementConnection(CamelModel):
     years: tuple[int, ...]
 
 
-class MovementsMapResponse(CamelModel):
+class GetMovementsMapResponse(CamelModel):
     """
     Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»
     один раз, с годами поездок.

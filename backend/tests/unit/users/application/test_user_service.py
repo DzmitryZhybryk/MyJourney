@@ -5,7 +5,7 @@ import pytest
 
 from app.shared.events import ProfileChangedEvent
 from app.users.application.schemas.commands import CreateUserCommand, UpdateCurrentUserCommand
-from app.users.application.schemas.results import CurrentUserResult
+from app.users.application.schemas.results import GetCurrentUserResult, UpdateCurrentUserResult
 from app.users.application.services.user import UserService
 from app.users.exceptions import UserDeletedError, UserNotFoundError
 from tests.builders import make_user_entity
@@ -86,7 +86,7 @@ async def test_get_current_user_returns_profile(
 
     result = await user_service.get_current_user(user_entity.user_id)
 
-    assert result == CurrentUserResult(display_name="Alice D.", marketing_emails_consent=True)
+    assert result == GetCurrentUserResult(display_name="Alice D.", marketing_emails_consent=True)
 
 
 async def test_get_current_user_does_not_commit(
@@ -135,7 +135,7 @@ async def test_update_current_user_writes_commits_and_returns_profile(
         command=UpdateCurrentUserCommand(display_name="Alice D.", marketing_emails_consent=False),
     )
 
-    assert result == CurrentUserResult(display_name="Alice D.", marketing_emails_consent=False)
+    assert result == UpdateCurrentUserResult(display_name="Alice D.", marketing_emails_consent=False)
     assert fake_user_repository.updated_user_ids == [user_entity.user_id]
     fake_user_uow.commit_mock.assert_awaited_once()
 
@@ -180,7 +180,7 @@ async def test_update_current_user_keeps_fields_not_in_command(
         command=UpdateCurrentUserCommand(marketing_emails_consent=False),
     )
 
-    assert result == CurrentUserResult(display_name="alice", marketing_emails_consent=False)
+    assert result == UpdateCurrentUserResult(display_name="alice", marketing_emails_consent=False)
 
 
 async def test_update_current_user_unknown_id_raises_not_found(

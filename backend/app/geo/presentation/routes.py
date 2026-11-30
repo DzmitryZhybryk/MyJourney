@@ -3,17 +3,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from pydantic import StringConstraints
 
-from app.geo.application.schemas.commands import ResolveCitiesCommand, SearchCitiesCommand
+from app.geo.application.schemas.commands import GetCityNamesCommand, SearchCitiesCommand
 from app.geo.application.services.city import CityService
 from app.geo.domain.enums import LanguageEnum
 from app.geo.presentation.dependencies import city_service_dependency
-from app.geo.presentation.responses import RESOLVE_CITIES_RESPONSES, SEARCH_CITIES_RESPONSES
+from app.geo.presentation.responses import GET_CITY_NAMES_RESPONSES, SEARCH_CITIES_RESPONSES
 from app.geo.presentation.schemas import (
     CityName,
     CitySearchItem,
-    CitySearchResponse,
-    ResolveCitiesRequest,
-    ResolveCitiesResponse,
+    GetCityNamesRequest,
+    GetCityNamesResponse,
+    SearchCitiesResponse,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
 
@@ -22,7 +22,7 @@ geo_router = APIRouter()
 
 @geo_router.get(
     "/cities/search/",
-    response_model=CitySearchResponse,
+    response_model=SearchCitiesResponse,
     responses=SEARCH_CITIES_RESPONSES,
     dependencies=[Depends(current_user_id_dependency)],
 )
@@ -37,25 +37,25 @@ async def search_cities(
     ],
     language: Annotated[LanguageEnum, Query(description="Язык отображаемых имён.")],
     limit: Annotated[int, Query(ge=1, le=50, description="Максимум кандидатов в выдаче.")] = 10,
-) -> CitySearchResponse:
+) -> SearchCitiesResponse:
     command = SearchCitiesCommand(search_text=search_text, language=language, limit=limit)
     result = await city_service.search_cities(command)
     items = tuple(CitySearchItem.model_validate(item, from_attributes=True) for item in result.items)
-    return CitySearchResponse(items=items)
+    return SearchCitiesResponse(items=items)
 
 
 @geo_router.post(
     "/cities/resolve/",
-    response_model=ResolveCitiesResponse,
-    responses=RESOLVE_CITIES_RESPONSES,
+    response_model=GetCityNamesResponse,
+    responses=GET_CITY_NAMES_RESPONSES,
     dependencies=[Depends(current_user_id_dependency)],
 )
-async def resolve_cities(
+async def get_city_names(
     *,
-    body: ResolveCitiesRequest,
+    body: GetCityNamesRequest,
     city_service: Annotated[CityService, Depends(city_service_dependency)],
-) -> ResolveCitiesResponse:
-    command = ResolveCitiesCommand(city_ids=tuple(body.city_ids), language=body.language)
-    result = await city_service.resolve_cities(command)
+) -> GetCityNamesResponse:
+    command = GetCityNamesCommand(city_ids=tuple(body.city_ids), language=body.language)
+    result = await city_service.get_city_names(command)
     items = frozenset(CityName.model_validate(item, from_attributes=True) for item in result.items)
-    return ResolveCitiesResponse(items=items)
+    return GetCityNamesResponse(items=items)

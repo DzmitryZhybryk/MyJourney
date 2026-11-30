@@ -95,7 +95,7 @@ async def test_search_cities_too_short_query_returns_422(
     assert response.status_code == 422
 
 
-async def test_resolve_cities_returns_200_names_and_omits_unknown(
+async def test_get_city_names_returns_200_names_and_omits_unknown(
     client: AsyncClient,
     fake_city_repository: FakeCityRepository,
     mint_access_token: Callable[..., str],
@@ -114,7 +114,7 @@ async def test_resolve_cities_returns_200_names_and_omits_unknown(
     assert response.json() == {"items": [{"cityId": str(moscow.city_id), "name": "Москва"}]}
 
 
-async def test_resolve_cities_without_token_returns_401(client: AsyncClient) -> None:
+async def test_get_city_names_without_token_returns_401(client: AsyncClient) -> None:
     """401: запрос названий без Bearer-токена отклоняется."""
     response = await client.post(_RESOLVE_PATH, json={"cityIds": [str(uuid4())], "language": "en"})
 
@@ -122,7 +122,7 @@ async def test_resolve_cities_without_token_returns_401(client: AsyncClient) -> 
     assert response.json()["code"] == "auth.invalid_access_token"
 
 
-async def test_resolve_cities_empty_list_returns_422(
+async def test_get_city_names_empty_list_returns_422(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:
@@ -136,7 +136,7 @@ async def test_resolve_cities_empty_list_returns_422(
     assert response.status_code == 422
 
 
-async def test_resolve_cities_more_than_1000_ids_returns_422(
+async def test_get_city_names_more_than_1000_ids_returns_422(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:
@@ -150,7 +150,7 @@ async def test_resolve_cities_more_than_1000_ids_returns_422(
     assert response.status_code == 422
 
 
-async def test_resolve_cities_exactly_1000_ids_returns_200(
+async def test_get_city_names_exactly_1000_ids_returns_200(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:

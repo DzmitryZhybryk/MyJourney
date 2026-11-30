@@ -31,22 +31,22 @@ export const zAccountListEntry = z.object({
 });
 
 /**
- * AdminAccountsListResponse
- *
- * Страница списка аккаунтов и число всех аккаунтов под фильтром.
- */
-export const zAdminAccountsListResponse = z.object({
-  items: z.array(zAccountListEntry),
-  total: z.int()
-});
-
-/**
- * AdminAccountsResponse
+ * AdminGetAccountsByIdsResponse
  *
  * Найденные учётные записи; id без записи в ответе нет.
  */
-export const zAdminAccountsResponse = z.object({
+export const zAdminGetAccountsByIdsResponse = z.object({
   accounts: z.array(zAccountItem)
+});
+
+/**
+ * AdminGetAccountsResponse
+ *
+ * Страница списка аккаунтов и число всех аккаунтов под фильтром.
+ */
+export const zAdminGetAccountsResponse = z.object({
+  items: z.array(zAccountListEntry),
+  total: z.int()
 });
 
 /**
@@ -74,29 +74,49 @@ export const zCitySearchItem = z.object({
 });
 
 /**
- * CitySearchResponse
+ * EstimateJourneyDistanceResponse
  *
- * Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения).
+ * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
  */
-export const zCitySearchResponse = z.object({
-  items: z.array(zCitySearchItem)
+export const zEstimateJourneyDistanceResponse = z.object({
+  distanceKm: z.int()
 });
 
 /**
- * CurrentAccountResponse
+ * GetCityNamesResponse
+ *
+ * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
  */
-export const zCurrentAccountResponse = z.object({
+export const zGetCityNamesResponse = z.object({
+  items: z.array(zCityName)
+});
+
+/**
+ * GetCurrentAccountResponse
+ */
+export const zGetCurrentAccountResponse = z.object({
   email: z.string(),
   username: z.string(),
   emailVerified: z.boolean()
 });
 
 /**
- * CurrentUserResponse
+ * GetCurrentUserResponse
+ *
+ * Профиль текущего пользователя.
  */
-export const zCurrentUserResponse = z.object({
+export const zGetCurrentUserResponse = z.object({
   displayName: z.string(),
   marketingEmailsConsent: z.boolean()
+});
+
+/**
+ * GetJourneyYearsResponse
+ *
+ * Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты.
+ */
+export const zGetJourneyYearsResponse = z.object({
+  years: z.array(z.int())
 });
 
 /**
@@ -136,24 +156,6 @@ export const zJourneyCity = z.object({
 });
 
 /**
- * JourneyDistanceResponse
- *
- * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
- */
-export const zJourneyDistanceResponse = z.object({
-  distanceKm: z.int()
-});
-
-/**
- * JourneyYearsResponse
- *
- * Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты.
- */
-export const zJourneyYearsResponse = z.object({
-  years: z.array(z.int())
-});
-
-/**
  * LanguageEnum
  *
  * Язык отображаемого имени объекта газеттира.
@@ -165,10 +167,30 @@ export const zJourneyYearsResponse = z.object({
 export const zLanguageEnum = z.enum(['en', 'ru']);
 
 /**
+ * GetCityNamesRequest
+ *
+ * Запрос названий городов по их id на нужном языке.
+ */
+export const zGetCityNamesRequest = z.object({
+  cityIds: z.array(z.uuid()).check(z.minLength(1), z.maxLength(1000)),
+  language: zLanguageEnum
+});
+
+/**
  * LoginRequest
  */
 export const zLoginRequest = z.object({
   login: z.string().check(z.minLength(1), z.maxLength(254), z.regex(/^[^\x00-\x1F\x7F-\x9F]*$/))
+});
+
+/**
+ * LoginResponse
+ *
+ * Access-токен открытой сессии; refresh-токен — в cookie.
+ */
+export const zLoginResponse = z.object({
+  accessToken: z.string(),
+  tokenType: z._default(z.optional(z.string()), 'bearer')
 });
 
 /**
@@ -198,13 +220,13 @@ export const zMapCountry = z.object({
 });
 
 /**
- * JourneysMapResponse
+ * GetJourneysMapResponse
  *
  * Ответ карты путешествий: посещённые страны с городами и годами визитов.
  *
  * Каждый город встречается ровно один раз, в одной стране.
  */
-export const zJourneysMapResponse = z.object({
+export const zGetJourneysMapResponse = z.object({
   countries: z.array(zMapCountry)
 });
 
@@ -220,11 +242,11 @@ export const zMapPoint = z.object({
 });
 
 /**
- * JourneysGlobeResponse
+ * GetJourneysGlobeResponse
  *
  * Ответ глобуса: города, где пользователь побывал, каждый ровно один раз.
  */
-export const zJourneysGlobeResponse = z.object({
+export const zGetJourneysGlobeResponse = z.object({
   cities: z.array(zMapPoint)
 });
 
@@ -266,7 +288,7 @@ export const zMovementConnection = z.object({
 });
 
 /**
- * MovementsMapResponse
+ * GetMovementsMapResponse
  *
  * Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»
  * один раз, с годами поездок.
@@ -274,7 +296,7 @@ export const zMovementConnection = z.object({
  * ``firstYear`` / ``lastYear`` — годы первой и последней поездки без учёта транспорта;
  * ``null``, если поездок нет.
  */
-export const zMovementsMapResponse = z.object({
+export const zGetMovementsMapResponse = z.object({
   firstYear: z.nullable(z.int()),
   lastYear: z.nullable(z.int()),
   connections: z.array(zMovementConnection)
@@ -297,6 +319,16 @@ export const zErrorResponse = z.object({
 });
 
 /**
+ * RefreshResponse
+ *
+ * Новый access-токен; новый refresh-токен — в cookie.
+ */
+export const zRefreshResponse = z.object({
+  accessToken: z.string(),
+  tokenType: z._default(z.optional(z.string()), 'bearer')
+});
+
+/**
  * RegisterRequest
  */
 export const zRegisterRequest = z.object({
@@ -307,22 +339,13 @@ export const zRegisterRequest = z.object({
 });
 
 /**
- * ResolveCitiesRequest
+ * RegisterResponse
  *
- * Запрос названий городов по их id на нужном языке.
+ * Access-токен нового пользователя; refresh-токен — в cookie.
  */
-export const zResolveCitiesRequest = z.object({
-  cityIds: z.array(z.uuid()).check(z.minLength(1), z.maxLength(1000)),
-  language: zLanguageEnum
-});
-
-/**
- * ResolveCitiesResponse
- *
- * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
- */
-export const zResolveCitiesResponse = z.object({
-  items: z.array(zCityName)
+export const zRegisterResponse = z.object({
+  accessToken: z.string(),
+  tokenType: z._default(z.optional(z.string()), 'bearer')
 });
 
 /**
@@ -334,6 +357,15 @@ export const zSavedImageKindRules = z.object({
   maxSizeBytes: z.int(),
   formats: z.array(zImageFormatEnum),
   minSide: z.int()
+});
+
+/**
+ * SearchCitiesResponse
+ *
+ * Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения).
+ */
+export const zSearchCitiesResponse = z.object({
+  items: z.array(zCitySearchItem)
 });
 
 /**
@@ -363,14 +395,6 @@ export const zImageUploadRules = z.object({
  * SortDirectionEnum
  */
 export const zSortDirectionEnum = z.enum(['asc', 'desc']);
-
-/**
- * TokenResponse
- */
-export const zTokenResponse = z.object({
-  accessToken: z.string(),
-  tokenType: z._default(z.optional(z.string()), 'bearer')
-});
 
 /**
  * TransportTypeEnum
@@ -413,11 +437,11 @@ export const zJourneyFeedEntry = z.object({
 });
 
 /**
- * JourneysFeedResponse
+ * GetJourneysResponse
  *
  * Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя.
  */
-export const zJourneysFeedResponse = z.object({
+export const zGetJourneysResponse = z.object({
   items: z.array(zJourneyFeedEntry),
   nextCursor: z.nullable(z.string())
 });
@@ -430,6 +454,16 @@ export const zJourneysFeedResponse = z.object({
 export const zUpdateCurrentUserRequest = z.object({
   displayName: z.optional(z.string().check(z.minLength(1), z.maxLength(50), z.regex(/^[^\x00-\x1F\x7F-\x9F]*$/))),
   marketingEmailsConsent: z.optional(z.boolean())
+});
+
+/**
+ * UpdateCurrentUserResponse
+ *
+ * Профиль после правки.
+ */
+export const zUpdateCurrentUserResponse = z.object({
+  displayName: z.string(),
+  marketingEmailsConsent: z.boolean()
 });
 
 /**
@@ -459,11 +493,11 @@ export const zUserPlanEnum = z.enum(['free', 'premium']);
 export const zUserRoleEnum = z.enum(['user', 'admin']);
 
 /**
- * AdminAccountOptionsResponse
+ * AdminGetAccountOptionsResponse
  *
  * Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей.
  */
-export const zAdminAccountOptionsResponse = z.object({
+export const zAdminGetAccountOptionsResponse = z.object({
   roles: z.array(zUserRoleEnum),
   plans: z.array(zUserPlanEnum)
 });
@@ -504,11 +538,11 @@ export const zSavedMediaConfig = z.object({
 });
 
 /**
- * AdminMediaConfigResponse
+ * AdminGetMediaConfigResponse
  *
  * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
  */
-export const zAdminMediaConfigResponse = z.object({
+export const zAdminGetMediaConfigResponse = z.object({
   version: z.int(),
   snapshot: zSavedMediaConfig,
   createdAt: z.iso.datetime(),
@@ -557,11 +591,11 @@ export const zVideoUploadRules = z.object({
 });
 
 /**
- * UploadRulesResponse
+ * GetUploadRulesResponse
  *
  * Текущие правила загрузки: по полю на каждый вид файла.
  */
-export const zUploadRulesResponse = z.object({
+export const zGetUploadRulesResponse = z.object({
   avatar: zImageUploadRules,
   journeyPhoto: zImageUploadRules,
   journeyVideo: zVideoUploadRules
@@ -591,36 +625,36 @@ export const zRegisterBody = zRegisterRequestWritable;
 /**
  * Successful Response
  */
-export const zRegisterResponse = zTokenResponse;
+export const zRegisterResponseBody = zRegisterResponse;
 
 export const zLoginBody = zLoginRequestWritable;
 
 /**
  * Successful Response
  */
-export const zLoginResponse = zTokenResponse;
+export const zLoginResponseBody = zLoginResponse;
 
 /**
  * Successful Response
  */
-export const zLogoutResponse = z.void();
+export const zLogoutResponseBody = z.void();
 
 /**
  * Successful Response
  */
-export const zRefreshResponse = zTokenResponse;
+export const zRefreshResponseBody = zRefreshResponse;
 
 /**
  * Successful Response
  */
-export const zGetCurrentAccountResponse = zCurrentAccountResponse;
+export const zGetCurrentAccountResponseBody = zGetCurrentAccountResponse;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
 /**
  * Successful Response
  */
-export const zVerifyEmailResponse = z.void();
+export const zVerifyEmailResponseBody = z.void();
 
 export const zSearchCitiesQuery = z.object({
   searchText: z.string().check(z.minLength(2), z.maxLength(100)),
@@ -631,16 +665,16 @@ export const zSearchCitiesQuery = z.object({
 /**
  * Successful Response
  */
-export const zSearchCitiesResponse = zCitySearchResponse;
+export const zSearchCitiesResponseBody = zSearchCitiesResponse;
 
-export const zResolveCitiesBody = zResolveCitiesRequest;
+export const zGetCityNamesBody = zGetCityNamesRequest;
 
 /**
  * Successful Response
  */
-export const zResolveCitiesResponse2 = zResolveCitiesResponse;
+export const zGetCityNamesResponseBody = zGetCityNamesResponse;
 
-export const zListJourneysQuery = z.object({
+export const zGetJourneysQuery = z.object({
   cursor: z.nullish(z.string().check(z.maxLength(512))),
   limit: z._default(z.optional(z.int().check(z.gte(1), z.lte(100))), 50),
   yearFrom: z.nullish(z.int().check(z.gte(1))),
@@ -651,7 +685,7 @@ export const zListJourneysQuery = z.object({
 /**
  * Successful Response
  */
-export const zListJourneysResponse = zJourneysFeedResponse;
+export const zGetJourneysResponseBody = zGetJourneysResponse;
 
 export const zCreateJourneyBody = zCreateJourneyRequest;
 
@@ -662,7 +696,7 @@ export const zDeleteJourneyPath = z.object({
 /**
  * Successful Response
  */
-export const zDeleteJourneyResponse = z.void();
+export const zDeleteJourneyResponseBody = z.void();
 
 export const zUpdateJourneyBody = zUpdateJourneyRequest;
 
@@ -673,7 +707,7 @@ export const zUpdateJourneyPath = z.object({
 /**
  * Successful Response
  */
-export const zUpdateJourneyResponse = z.void();
+export const zUpdateJourneyResponseBody = z.void();
 
 export const zMoveJourneyBody = zMoveJourneyRequest;
 
@@ -684,7 +718,7 @@ export const zMoveJourneyPath = z.object({
 /**
  * Successful Response
  */
-export const zMoveJourneyResponse2 = zMoveJourneyResponse;
+export const zMoveJourneyResponseBody = zMoveJourneyResponse;
 
 export const zEstimateJourneyDistanceQuery = z.object({
   originCityId: z.uuid(),
@@ -694,22 +728,22 @@ export const zEstimateJourneyDistanceQuery = z.object({
 /**
  * Successful Response
  */
-export const zEstimateJourneyDistanceResponse = zJourneyDistanceResponse;
+export const zEstimateJourneyDistanceResponseBody = zEstimateJourneyDistanceResponse;
 
 /**
  * Successful Response
  */
-export const zGetJourneyYearsResponse = zJourneyYearsResponse;
+export const zGetJourneyYearsResponseBody = zGetJourneyYearsResponse;
 
 /**
  * Successful Response
  */
-export const zGetJourneysMapResponse = zJourneysMapResponse;
+export const zGetJourneysMapResponseBody = zGetJourneysMapResponse;
 
 /**
  * Successful Response
  */
-export const zGetJourneysGlobeResponse = zJourneysGlobeResponse;
+export const zGetJourneysGlobeResponseBody = zGetJourneysGlobeResponse;
 
 export const zGetMovementsMapQuery = z.object({
   transportType: z.nullish(z.array(zTransportTypeEnum))
@@ -718,40 +752,40 @@ export const zGetMovementsMapQuery = z.object({
 /**
  * Successful Response
  */
-export const zGetMovementsMapResponse = zMovementsMapResponse;
+export const zGetMovementsMapResponseBody = zGetMovementsMapResponse;
 
 /**
  * Successful Response
  */
-export const zGetUploadRulesResponse = zUploadRulesResponse;
+export const zGetUploadRulesResponseBody = zGetUploadRulesResponse;
 
 /**
  * Successful Response
  */
-export const zGetCurrentUserResponse = zCurrentUserResponse;
+export const zGetCurrentUserResponseBody = zGetCurrentUserResponse;
 
 export const zUpdateCurrentUserBody = zUpdateCurrentUserRequest;
 
 /**
  * Successful Response
  */
-export const zUpdateCurrentUserResponse = zCurrentUserResponse;
+export const zUpdateCurrentUserResponseBody = zUpdateCurrentUserResponse;
 
-export const zFindAccountsByIdsQuery = z.object({
+export const zGetAccountsByIdsQuery = z.object({
   ids: z.array(z.uuid()).check(z.minLength(1), z.maxLength(100))
 });
 
 /**
  * Successful Response
  */
-export const zFindAccountsByIdsResponse = zAdminAccountsResponse;
+export const zGetAccountsByIdsResponseBody = zAdminGetAccountsByIdsResponse;
 
 /**
  * Successful Response
  */
-export const zGetAccountOptionsResponse = zAdminAccountOptionsResponse;
+export const zGetAccountOptionsResponseBody = zAdminGetAccountOptionsResponse;
 
-export const zListAccountsQuery = z.object({
+export const zGetAccountsQuery = z.object({
   page: z._default(z.optional(z.int().check(z.gte(1), z.lte(10000))), 1),
   limit: z._default(z.optional(z.int().check(z.gte(1), z.lte(100))), 20),
   email: z.nullish(z.string().check(z.minLength(1), z.maxLength(254))),
@@ -765,16 +799,16 @@ export const zListAccountsQuery = z.object({
 /**
  * Successful Response
  */
-export const zListAccountsResponse = zAdminAccountsListResponse;
+export const zGetAccountsResponseBody = zAdminGetAccountsResponse;
 
 /**
  * Successful Response
  */
-export const zGetMediaConfigResponse = zAdminMediaConfigResponse;
+export const zGetMediaConfigResponseBody = zAdminGetMediaConfigResponse;
 
 export const zUpdateMediaConfigBody = zAdminUpdateMediaConfigRequest;
 
 /**
  * Successful Response
  */
-export const zUpdateMediaConfigResponse = z.void();
+export const zUpdateMediaConfigResponseBody = z.void();

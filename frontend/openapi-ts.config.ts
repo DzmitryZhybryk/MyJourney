@@ -5,7 +5,14 @@ export default defineConfig({
   output: "src/api/generated",
   plugins: [
     "@hey-api/client-fetch",
-    { name: "zod", compatibilityVersion: "mini" },
+    // Backend response schemas are named `<operationId>Response` (dto.md); the default
+    // per-operation alias has the same name and the generator suffixes it with `2`.
+    { name: "@hey-api/typescript", responses: { response: "{{name}}ResponseBody" } },
+    {
+      name: "zod",
+      compatibilityVersion: "mini",
+      responses: { name: "z{{name}}ResponseBody" },
+    },
     "@tanstack/react-query",
     {
       name: "@hey-api/sdk",

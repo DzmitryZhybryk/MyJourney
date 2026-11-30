@@ -12,9 +12,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.media.application.ports.media_config_repository import MediaConfigSnapshot as StoredSnapshot
-from app.media.application.schemas.results import MediaConfigResult
+from app.media.application.schemas.results import GetMediaConfigResult
 from app.media.presentation.admin.schemas import (
-    AdminMediaConfigResponse,
+    AdminGetMediaConfigResponse,
     AdminUpdateMediaConfigRequest,
     MediaConfigSnapshot,
 )
@@ -31,7 +31,7 @@ def test_config_defaults_file_passes_admin_request_schema() -> None:
     MediaConfigSnapshot.model_validate(stored_snapshot.model_dump(mode="json"))
 
 
-def test_update_media_config_request_valid_body_accepted(update_media_config_body: DictStrAny) -> None:
+def test_admin_update_media_config_request_valid_body_accepted(update_media_config_body: DictStrAny) -> None:
     """Тело со всеми видами и разумными значениями проходит схему."""
     request = AdminUpdateMediaConfigRequest.model_validate(update_media_config_body)
 
@@ -59,7 +59,7 @@ def test_update_media_config_request_valid_body_accepted(update_media_config_bod
         "image-format-for-video",
     ],
 )
-def test_update_media_config_request_out_of_limits_rejected(
+def test_admin_update_media_config_request_out_of_limits_rejected(
     update_media_config_body: DictStrAny, kind: str, field: str, value: object
 ) -> None:
     """Каждый предел правки проверяется схемой запроса."""
@@ -74,7 +74,7 @@ def test_update_media_config_request_out_of_limits_rejected(
     [(), ("snapshot",), ("snapshot", "avatar")],
     ids=["body", "snapshot", "kind"],
 )
-def test_update_media_config_request_extra_key_rejected(
+def test_admin_update_media_config_request_extra_key_rejected(
     update_media_config_body: DictStrAny, path: tuple[str, ...]
 ) -> None:
     """Лишний ключ на любом уровне — опечатка администратора, а не молча проигнорированное поле."""
@@ -87,7 +87,7 @@ def test_update_media_config_request_extra_key_rejected(
         AdminUpdateMediaConfigRequest.model_validate(update_media_config_body)
 
 
-def test_update_media_config_request_missing_kind_rejected(update_media_config_body: DictStrAny) -> None:
+def test_admin_update_media_config_request_missing_kind_rejected(update_media_config_body: DictStrAny) -> None:
     """Конфиг сохраняется только целиком: без одного вида запрос не проходит."""
     del update_media_config_body["snapshot"]["journeyVideo"]
 
@@ -95,16 +95,16 @@ def test_update_media_config_request_missing_kind_rejected(update_media_config_b
         AdminUpdateMediaConfigRequest.model_validate(update_media_config_body)
 
 
-def test_media_config_response_saved_value_below_edit_limits_rendered() -> None:
+def test_admin_get_media_config_response_saved_value_below_edit_limits_rendered() -> None:
     """Ответ отдаёт сохранённое как есть: пределы правки, ужесточённые позже, не превращают чтение в 500."""
-    result = MediaConfigResult(
+    result = GetMediaConfigResult(
         version=1,
         snapshot=make_media_config_snapshot(avatar_min_side=0),
         created_at=dt.datetime(2026, 11, 21, tzinfo=dt.UTC),
         created_by=None,
     )
 
-    response = AdminMediaConfigResponse.model_validate(result, from_attributes=True)
+    response = AdminGetMediaConfigResponse.model_validate(result, from_attributes=True)
 
     assert response.snapshot.avatar.min_side == 0
 

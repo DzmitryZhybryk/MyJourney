@@ -2,11 +2,11 @@ import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 
 import {
   getJourneysGlobeQueryKey,
+  getJourneysInfiniteQueryKey,
   getJourneysMapQueryKey,
   getJourneyYearsQueryKey,
   getMovementsMapQueryKey,
-  listJourneysInfiniteQueryKey,
-  type JourneysFeedResponse,
+  type GetJourneysResponse,
 } from "../../api/sdk";
 
 /*
@@ -35,7 +35,7 @@ export function invalidateJourneyFeed(
   queryClient: QueryClient,
   refetchType: "active" | "inactive" = "active",
 ): Promise<void> {
-  return queryClient.invalidateQueries({ queryKey: listJourneysInfiniteQueryKey(), refetchType });
+  return queryClient.invalidateQueries({ queryKey: getJourneysInfiniteQueryKey(), refetchType });
 }
 
 /**
@@ -45,8 +45,8 @@ export function invalidateJourneyFeed(
  * position number.
  */
 export function removeJourneyFromFeed(queryClient: QueryClient, journeyId: string): void {
-  queryClient.setQueriesData<InfiniteData<JourneysFeedResponse>>(
-    { queryKey: listJourneysInfiniteQueryKey() },
+  queryClient.setQueriesData<InfiniteData<GetJourneysResponse>>(
+    { queryKey: getJourneysInfiniteQueryKey() },
     (data) =>
       data && {
         ...data,

@@ -75,7 +75,7 @@ class SavedMediaConfig(CamelModel):
     journey_video: SavedVideoKindRules
 
 
-class AdminMediaConfigResponse(CamelModel):
+class AdminGetMediaConfigResponse(CamelModel):
     """Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя)."""
 
     model_config = ConfigDict(frozen=True)

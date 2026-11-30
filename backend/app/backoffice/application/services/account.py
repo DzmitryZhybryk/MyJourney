@@ -4,9 +4,9 @@ from app.backoffice.application.ports.unit_of_work import BackofficeUnitOfWorkPo
 from app.backoffice.application.schemas.commands import (
     ApplyAccountChangedCommand,
     ApplyProfileChangedCommand,
-    ListAccountsCommand,
+    GetAccountsCommand,
 )
-from app.backoffice.application.schemas.results import ListAccountsResult
+from app.backoffice.application.schemas.results import GetAccountsResult
 
 
 class AccountService:
@@ -48,7 +48,7 @@ class AccountService:
             )
             await self._uow.commit()
 
-    async def list_accounts(self, command: ListAccountsCommand) -> ListAccountsResult:
+    async def get_accounts(self, command: GetAccountsCommand) -> GetAccountsResult:
         """
         Отдаёт страницу списка аккаунтов под фильтром и число всех аккаунтов под ним.
 
@@ -69,4 +69,4 @@ class AccountService:
                 sort_direction=command.sort_direction,
             )
 
-        return ListAccountsResult(items=accounts_page.items, total=accounts_page.total)
+        return GetAccountsResult(items=accounts_page.items, total=accounts_page.total)

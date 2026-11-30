@@ -4,8 +4,8 @@ import * as z from 'zod/mini';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateJourneyData, CreateJourneyErrors, CreateJourneyResponses, DeleteJourneyData, DeleteJourneyErrors, DeleteJourneyResponses, EstimateJourneyDistanceData, EstimateJourneyDistanceErrors, EstimateJourneyDistanceResponses, FindAccountsByIdsData, FindAccountsByIdsErrors, FindAccountsByIdsResponses, GetAccountOptionsData, GetAccountOptionsErrors, GetAccountOptionsResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetJourneysGlobeData, GetJourneysGlobeErrors, GetJourneysGlobeResponses, GetJourneysMapData, GetJourneysMapErrors, GetJourneysMapResponses, GetJourneyYearsData, GetJourneyYearsErrors, GetJourneyYearsResponses, GetMediaConfigData, GetMediaConfigErrors, GetMediaConfigResponses, GetMovementsMapData, GetMovementsMapErrors, GetMovementsMapResponses, GetUploadRulesData, GetUploadRulesErrors, GetUploadRulesResponses, HealthzData, HealthzResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListJourneysData, ListJourneysErrors, ListJourneysResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MoveJourneyData, MoveJourneyErrors, MoveJourneyResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ResolveCitiesData, ResolveCitiesErrors, ResolveCitiesResponses, SearchCitiesData, SearchCitiesErrors, SearchCitiesResponses, SendEmailVerificationData, SendEmailVerificationErrors, SendEmailVerificationResponses, UpdateCurrentUserData, UpdateCurrentUserErrors, UpdateCurrentUserResponses, UpdateJourneyData, UpdateJourneyErrors, UpdateJourneyResponses, UpdateMediaConfigData, UpdateMediaConfigErrors, UpdateMediaConfigResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
-import { zCreateJourneyBody, zDeleteJourneyPath, zDeleteJourneyResponse, zEstimateJourneyDistanceQuery, zEstimateJourneyDistanceResponse, zFindAccountsByIdsQuery, zFindAccountsByIdsResponse, zGetAccountOptionsResponse, zGetCurrentAccountResponse, zGetCurrentUserResponse, zGetJourneysGlobeResponse, zGetJourneysMapResponse, zGetJourneyYearsResponse, zGetMediaConfigResponse, zGetMovementsMapQuery, zGetMovementsMapResponse, zGetUploadRulesResponse, zListAccountsQuery, zListAccountsResponse, zListJourneysQuery, zListJourneysResponse, zLoginBody, zLoginResponse, zLogoutResponse, zMoveJourneyBody, zMoveJourneyPath, zMoveJourneyResponse2, zRefreshResponse, zRegisterBody, zRegisterResponse, zResolveCitiesBody, zResolveCitiesResponse2, zSearchCitiesQuery, zSearchCitiesResponse, zUpdateCurrentUserBody, zUpdateCurrentUserResponse, zUpdateJourneyBody, zUpdateJourneyPath, zUpdateJourneyResponse, zUpdateMediaConfigBody, zUpdateMediaConfigResponse, zVerifyEmailBody, zVerifyEmailResponse } from './zod.gen';
+import type { CreateJourneyData, CreateJourneyErrors, CreateJourneyResponses, DeleteJourneyData, DeleteJourneyErrors, DeleteJourneyResponses, EstimateJourneyDistanceData, EstimateJourneyDistanceErrors, EstimateJourneyDistanceResponses, GetAccountOptionsData, GetAccountOptionsErrors, GetAccountOptionsResponses, GetAccountsByIdsData, GetAccountsByIdsErrors, GetAccountsByIdsResponses, GetAccountsData, GetAccountsErrors, GetAccountsResponses, GetCityNamesData, GetCityNamesErrors, GetCityNamesResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetJourneysData, GetJourneysErrors, GetJourneysGlobeData, GetJourneysGlobeErrors, GetJourneysGlobeResponses, GetJourneysMapData, GetJourneysMapErrors, GetJourneysMapResponses, GetJourneysResponses, GetJourneyYearsData, GetJourneyYearsErrors, GetJourneyYearsResponses, GetMediaConfigData, GetMediaConfigErrors, GetMediaConfigResponses, GetMovementsMapData, GetMovementsMapErrors, GetMovementsMapResponses, GetUploadRulesData, GetUploadRulesErrors, GetUploadRulesResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MoveJourneyData, MoveJourneyErrors, MoveJourneyResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SearchCitiesData, SearchCitiesErrors, SearchCitiesResponses, SendEmailVerificationData, SendEmailVerificationErrors, SendEmailVerificationResponses, UpdateCurrentUserData, UpdateCurrentUserErrors, UpdateCurrentUserResponses, UpdateJourneyData, UpdateJourneyErrors, UpdateJourneyResponses, UpdateMediaConfigData, UpdateMediaConfigErrors, UpdateMediaConfigResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import { zCreateJourneyBody, zDeleteJourneyPath, zDeleteJourneyResponseBody, zEstimateJourneyDistanceQuery, zEstimateJourneyDistanceResponseBody, zGetAccountOptionsResponseBody, zGetAccountsByIdsQuery, zGetAccountsByIdsResponseBody, zGetAccountsQuery, zGetAccountsResponseBody, zGetCityNamesBody, zGetCityNamesResponseBody, zGetCurrentAccountResponseBody, zGetCurrentUserResponseBody, zGetJourneysGlobeResponseBody, zGetJourneysMapResponseBody, zGetJourneysQuery, zGetJourneysResponseBody, zGetJourneyYearsResponseBody, zGetMediaConfigResponseBody, zGetMovementsMapQuery, zGetMovementsMapResponseBody, zGetUploadRulesResponseBody, zLoginBody, zLoginResponseBody, zLogoutResponseBody, zMoveJourneyBody, zMoveJourneyPath, zMoveJourneyResponseBody, zRefreshResponseBody, zRegisterBody, zRegisterResponseBody, zSearchCitiesQuery, zSearchCitiesResponseBody, zUpdateCurrentUserBody, zUpdateCurrentUserResponseBody, zUpdateJourneyBody, zUpdateJourneyPath, zUpdateJourneyResponseBody, zUpdateMediaConfigBody, zUpdateMediaConfigResponseBody, zVerifyEmailBody, zVerifyEmailResponseBody } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -55,7 +55,7 @@ export const register = <ThrowOnError extends boolean = false>(options: Options<
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zRegisterResponse.parseAsync(data),
+  responseValidator: async (data) => await zRegisterResponseBody.parseAsync(data),
   responseStyle: 'data',
   url: '/v1/auth/register/',
   ...options,
@@ -74,7 +74,7 @@ export const login = <ThrowOnError extends boolean = false>(options: Options<Log
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zLoginResponse.parseAsync(data),
+  responseValidator: async (data) => await zLoginResponseBody.parseAsync(data),
   responseStyle: 'data',
   url: '/v1/auth/login/',
   ...options,
@@ -93,7 +93,7 @@ export const logout = <ThrowOnError extends boolean = false>(options?: Options<L
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zLogoutResponse.parseAsync(data),
+  responseValidator: async (data) => await zLogoutResponseBody.parseAsync(data),
   responseStyle: 'data',
   url: '/v1/auth/logout/',
   ...options
@@ -108,7 +108,7 @@ export const refresh = <ThrowOnError extends boolean = false>(options?: Options<
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zRefreshResponse.parseAsync(data),
+  responseValidator: async (data) => await zRefreshResponseBody.parseAsync(data),
   responseStyle: 'data',
   url: '/v1/auth/refresh/',
   ...options
@@ -123,7 +123,7 @@ export const getCurrentAccount = <ThrowOnError extends boolean = false>(options?
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetCurrentAccountResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetCurrentAccountResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/auth/me/',
@@ -154,7 +154,7 @@ export const verifyEmail = <ThrowOnError extends boolean = false>(options: Optio
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zVerifyEmailResponse.parseAsync(data),
+  responseValidator: async (data) => await zVerifyEmailResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/auth/email/verify/',
@@ -174,7 +174,7 @@ export const searchCities = <ThrowOnError extends boolean = false>(options: Opti
     path: z.optional(z.never()),
     query: zSearchCitiesQuery
   }).parseAsync(data),
-  responseValidator: async (data) => await zSearchCitiesResponse.parseAsync(data),
+  responseValidator: async (data) => await zSearchCitiesResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/geo/cities/search/',
@@ -182,15 +182,15 @@ export const searchCities = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * Resolve Cities
+ * Get City Names
  */
-export const resolveCities = <ThrowOnError extends boolean = false>(options: Options<ResolveCitiesData, ThrowOnError>): RequestResult<ResolveCitiesResponses, ResolveCitiesErrors, ThrowOnError, 'data'> => (options.client ?? client).post<ResolveCitiesResponses, ResolveCitiesErrors, ThrowOnError, 'data'>({
+export const getCityNames = <ThrowOnError extends boolean = false>(options: Options<GetCityNamesData, ThrowOnError>): RequestResult<GetCityNamesResponses, GetCityNamesErrors, ThrowOnError, 'data'> => (options.client ?? client).post<GetCityNamesResponses, GetCityNamesErrors, ThrowOnError, 'data'>({
   requestValidator: async (data) => await z.object({
-    body: zResolveCitiesBody,
+    body: zGetCityNamesBody,
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zResolveCitiesResponse2.parseAsync(data),
+  responseValidator: async (data) => await zGetCityNamesResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/geo/cities/resolve/',
@@ -202,15 +202,15 @@ export const resolveCities = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * List Journeys
+ * Get Journeys
  */
-export const listJourneys = <ThrowOnError extends boolean = false>(options?: Options<ListJourneysData, ThrowOnError>): RequestResult<ListJourneysResponses, ListJourneysErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<ListJourneysResponses, ListJourneysErrors, ThrowOnError, 'data'>({
+export const getJourneys = <ThrowOnError extends boolean = false>(options?: Options<GetJourneysData, ThrowOnError>): RequestResult<GetJourneysResponses, GetJourneysErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<GetJourneysResponses, GetJourneysErrors, ThrowOnError, 'data'>({
   requestValidator: async (data) => await z.object({
     body: z.optional(z.never()),
     path: z.optional(z.never()),
-    query: z.optional(zListJourneysQuery)
+    query: z.optional(zGetJourneysQuery)
   }).parseAsync(data),
-  responseValidator: async (data) => await zListJourneysResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetJourneysResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/',
@@ -245,7 +245,7 @@ export const deleteJourney = <ThrowOnError extends boolean = false>(options: Opt
     path: zDeleteJourneyPath,
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zDeleteJourneyResponse.parseAsync(data),
+  responseValidator: async (data) => await zDeleteJourneyResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/{journey_id}/',
@@ -261,7 +261,7 @@ export const updateJourney = <ThrowOnError extends boolean = false>(options: Opt
     path: zUpdateJourneyPath,
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zUpdateJourneyResponse.parseAsync(data),
+  responseValidator: async (data) => await zUpdateJourneyResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/{journey_id}/',
@@ -281,7 +281,7 @@ export const moveJourney = <ThrowOnError extends boolean = false>(options: Optio
     path: zMoveJourneyPath,
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zMoveJourneyResponse2.parseAsync(data),
+  responseValidator: async (data) => await zMoveJourneyResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/{journey_id}/move/',
@@ -301,7 +301,7 @@ export const estimateJourneyDistance = <ThrowOnError extends boolean = false>(op
     path: z.optional(z.never()),
     query: zEstimateJourneyDistanceQuery
   }).parseAsync(data),
-  responseValidator: async (data) => await zEstimateJourneyDistanceResponse.parseAsync(data),
+  responseValidator: async (data) => await zEstimateJourneyDistanceResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/distance/',
@@ -317,7 +317,7 @@ export const getJourneyYears = <ThrowOnError extends boolean = false>(options?: 
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetJourneyYearsResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetJourneyYearsResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/years/',
@@ -333,7 +333,7 @@ export const getJourneysMap = <ThrowOnError extends boolean = false>(options?: O
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetJourneysMapResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetJourneysMapResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/map/',
@@ -349,7 +349,7 @@ export const getJourneysGlobe = <ThrowOnError extends boolean = false>(options?:
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetJourneysGlobeResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetJourneysGlobeResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/globe/',
@@ -365,7 +365,7 @@ export const getMovementsMap = <ThrowOnError extends boolean = false>(options?: 
     path: z.optional(z.never()),
     query: z.optional(zGetMovementsMapQuery)
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetMovementsMapResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetMovementsMapResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/journeys/movements/',
@@ -383,7 +383,7 @@ export const getUploadRules = <ThrowOnError extends boolean = false>(options?: O
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetUploadRulesResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetUploadRulesResponseBody.parseAsync(data),
   responseStyle: 'data',
   url: '/v1/media/config/',
   ...options
@@ -398,7 +398,7 @@ export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: O
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetCurrentUserResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetCurrentUserResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/users/me/',
@@ -414,7 +414,7 @@ export const updateCurrentUser = <ThrowOnError extends boolean = false>(options:
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zUpdateCurrentUserResponse.parseAsync(data),
+  responseValidator: async (data) => await zUpdateCurrentUserResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/users/me/',
@@ -426,17 +426,17 @@ export const updateCurrentUser = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Find Accounts By Ids
+ * Get Accounts By Ids
  *
  * Учётные записи по id, удалённые с `isDeleted: true`; id без записи пропускается. Право `auth.accounts.read`.
  */
-export const findAccountsByIds = <ThrowOnError extends boolean = false>(options: Options<FindAccountsByIdsData, ThrowOnError>): RequestResult<FindAccountsByIdsResponses, FindAccountsByIdsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<FindAccountsByIdsResponses, FindAccountsByIdsErrors, ThrowOnError, 'data'>({
+export const getAccountsByIds = <ThrowOnError extends boolean = false>(options: Options<GetAccountsByIdsData, ThrowOnError>): RequestResult<GetAccountsByIdsResponses, GetAccountsByIdsErrors, ThrowOnError, 'data'> => (options.client ?? client).get<GetAccountsByIdsResponses, GetAccountsByIdsErrors, ThrowOnError, 'data'>({
   requestValidator: async (data) => await z.object({
     body: z.optional(z.never()),
     path: z.optional(z.never()),
-    query: zFindAccountsByIdsQuery
+    query: zGetAccountsByIdsQuery
   }).parseAsync(data),
-  responseValidator: async (data) => await zFindAccountsByIdsResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetAccountsByIdsResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/admin/auth/accounts/',
@@ -454,7 +454,7 @@ export const getAccountOptions = <ThrowOnError extends boolean = false>(options?
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetAccountOptionsResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetAccountOptionsResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/admin/auth/account-options/',
@@ -462,17 +462,17 @@ export const getAccountOptions = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * List Accounts
+ * Get Accounts
  *
  * Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`.
  */
-export const listAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListAccountsData, ThrowOnError>): RequestResult<ListAccountsResponses, ListAccountsErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<ListAccountsResponses, ListAccountsErrors, ThrowOnError, 'data'>({
+export const getAccounts = <ThrowOnError extends boolean = false>(options?: Options<GetAccountsData, ThrowOnError>): RequestResult<GetAccountsResponses, GetAccountsErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<GetAccountsResponses, GetAccountsErrors, ThrowOnError, 'data'>({
   requestValidator: async (data) => await z.object({
     body: z.optional(z.never()),
     path: z.optional(z.never()),
-    query: z.optional(zListAccountsQuery)
+    query: z.optional(zGetAccountsQuery)
   }).parseAsync(data),
-  responseValidator: async (data) => await zListAccountsResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetAccountsResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/admin/backoffice/accounts/',
@@ -490,7 +490,7 @@ export const getMediaConfig = <ThrowOnError extends boolean = false>(options?: O
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zGetMediaConfigResponse.parseAsync(data),
+  responseValidator: async (data) => await zGetMediaConfigResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/admin/media/config/',
@@ -508,7 +508,7 @@ export const updateMediaConfig = <ThrowOnError extends boolean = false>(options:
     path: z.optional(z.never()),
     query: z.optional(z.never())
   }).parseAsync(data),
-  responseValidator: async (data) => await zUpdateMediaConfigResponse.parseAsync(data),
+  responseValidator: async (data) => await zUpdateMediaConfigResponseBody.parseAsync(data),
   responseStyle: 'data',
   security: [{ scheme: 'bearer', type: 'http' }],
   url: '/v1/admin/media/config/',

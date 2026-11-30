@@ -13,7 +13,7 @@
 
 ## Admin and public routes never share a schema
 - An admin route has its own `*Request`/`*Response` and its own use case `*Result`, even when today's
-  fields overlap with a public one (`MediaConfigResponse` vs `UploadRulesResponse`).
+  fields overlap with a public one (`AdminGetMediaConfigResponse` vs `GetUploadRulesResponse`).
 - Why: an admin response carries what the operator needs (version, author, timestamps, raw values); a
   shared schema leaks that to anonymous clients the day a field is added for the admin.
 - Source: #51, 2026-11-21

@@ -10,10 +10,10 @@ import {
   getUploadRulesOptions,
   getUploadRulesQueryKey,
   updateMediaConfigMutation,
-  type AdminMediaConfigResponse,
+  type AdminGetMediaConfigResponse,
+  type GetUploadRulesResponse,
   type MediaConfigSnapshot,
   type SideAxisEnum,
-  type UploadRulesResponse,
 } from "../../api/sdk";
 import { AccountLabel } from "../AccountLabel";
 import { useAccountsByIds } from "../useAccountsByIds";
@@ -79,8 +79,8 @@ export function MediaConfigPage() {
 }
 
 interface MediaConfigEditorProps {
-  config: AdminMediaConfigResponse;
-  uploadRules: UploadRulesResponse | undefined;
+  config: AdminGetMediaConfigResponse;
+  uploadRules: GetUploadRulesResponse | undefined;
   onNotice: (token: string | null) => void;
 }
 
@@ -182,7 +182,7 @@ function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorP
 }
 
 interface VersionFactsProps {
-  config: AdminMediaConfigResponse;
+  config: AdminGetMediaConfigResponse;
 }
 
 function VersionFacts({ config }: VersionFactsProps) {
