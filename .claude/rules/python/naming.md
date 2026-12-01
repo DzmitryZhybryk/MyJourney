@@ -13,8 +13,8 @@ paths:
 - A service module is named after its class without the `Service` suffix (`services/journey.py`
   → `JourneyService`).
 - A port module is named after the port without the `Port` suffix: `refresh_token_repository.py`,
-  `users_client.py`. The unit of work drops the domain prefix — `unit_of_work.py`, not
-  `auth_unit_of_work.py` — because the package path already carries the domain.
+  `users_client.py`. The unit of work and the event publisher drop the domain prefix —
+  `unit_of_work.py`, not `auth_unit_of_work.py` — because the package path already carries the domain.
 
 ## Ports, implementations and clients
 

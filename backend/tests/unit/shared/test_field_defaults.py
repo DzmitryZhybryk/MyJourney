@@ -1,10 +1,13 @@
 """
-Типы ищутся по раскладке слоёв (``layers.md``) и в пакете контрактов событий: тип вне них тест не увидит.
+Корни ищутся по раскладке слоёв (``layers.md``) и в пакете контрактов событий: корень вне них тест не увидит. От
+корня тест идёт к вложенным dataclass и pydantic-моделям, где бы они ни были объявлены: по аннотациям полей и по
+аргументам generic-баз (``OffsetPage[AccountListItem]``).
 """
 
 import dataclasses
-from collections.abc import Callable
-from types import ModuleType
+from collections.abc import Callable, Iterator
+from types import ModuleType, get_original_bases
+from typing import get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel
 
@@ -19,6 +22,47 @@ def _declared_types(modules: tuple[ModuleType, ...]) -> tuple[type, ...]:
         for cls in vars(module).values()
         if isinstance(cls, type) and cls.__module__ == module.__name__
     )
+
+
+def _is_dto(cls: type) -> bool:
+    return issubclass(cls, BaseModel) or dataclasses.is_dataclass(cls)
+
+
+def _annotation_parts(annotation: object) -> Iterator[object]:
+    """Аннотация, её generic-основа и всё внутри: ``tuple[X, ...]``, ``X | None``, ``OffsetPage[X]``."""
+    yield annotation
+    yield get_origin(annotation)
+    for argument in get_args(annotation):
+        yield from _annotation_parts(argument)
+
+
+def _nested_dtos(cls: type) -> tuple[type, ...]:
+    """Поля баз уже входят в поля наследника, поэтому от баз нужны только аргументы generic-параметров."""
+    annotations: list[object] = [argument for base in get_original_bases(cls) for argument in get_args(base)]
+    if issubclass(cls, BaseModel):
+        annotations += [field.annotation for field in cls.model_fields.values()]
+    elif dataclasses.is_dataclass(cls):
+        type_hints = get_type_hints(cls)
+        annotations += [type_hints[field.name] for field in dataclasses.fields(cls)]
+
+    return tuple(
+        part
+        for annotation in annotations
+        for part in _annotation_parts(annotation)
+        if isinstance(part, type) and _is_dto(part)
+    )
+
+
+def _reachable_dtos(roots: tuple[type, ...]) -> tuple[type, ...]:
+    reached: dict[type, None] = {}
+    pending = list(roots)
+    while pending:
+        cls = pending.pop()
+        if cls not in reached:
+            reached[cls] = None
+            pending.extend(_nested_dtos(cls))
+
+    return tuple(reached)
 
 
 def _fields_with_default(cls: type) -> tuple[str, ...]:
@@ -40,23 +84,25 @@ def test_result_fields_have_no_default(import_app_modules: Callable[[str], tuple
     """У ``*Result`` и вложенных в него типов нет значений по умолчанию: сборка без поля не проходит ``ty``."""
     result_types = _declared_types(import_app_modules("*/application/schemas/results.py"))
 
-    violations = [name for cls in result_types for name in _fields_with_default(cls)]
+    not_dtos = [cls.__qualname__ for cls in result_types if not _is_dto(cls)]
+    violations = [name for cls in _reachable_dtos(result_types) for name in _fields_with_default(cls)]
 
     assert result_types
+    assert not_dtos == []
     assert violations == []
 
 
 def test_integration_event_fields_have_no_default(
     import_app_modules: Callable[[str], tuple[ModuleType, ...]],
 ) -> None:
-    """Событие — снимок полного состояния: у его полей нет значений по умолчанию."""
+    """Событие — снимок полного состояния: у его полей и вложенных в них типов нет значений по умолчанию."""
     event_types = tuple(
         cls
         for cls in _declared_types(import_app_modules("shared/events/contracts/*.py"))
         if issubclass(cls, IntegrationEvent)
     )
 
-    violations = [name for cls in event_types for name in _fields_with_default(cls)]
+    violations = [name for cls in _reachable_dtos(event_types) for name in _fields_with_default(cls)]
 
     assert event_types
     assert violations == []

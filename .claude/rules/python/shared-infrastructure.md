@@ -58,9 +58,8 @@ maps it to text:
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
 - An event between modules goes through the domain's `<Domain>EventPublisherPort` before `commit()`:
-  `event_publisher.bind_to(uow.session).publish_<event>(entity)`. A use case never builds the event;
-  the port's `infra` implementation does. Every path that changes a published field publishes it; a
-  missed one leaves the subscriber silently stale. The entity carries `VersionedEntityMixin`: read
+  `event_publisher.bind_to(uow.session).publish_<event>(entity)`. Every path that changes a published
+  field publishes it; a missed one leaves the subscriber silently stale. The entity carries `VersionedEntityMixin`: read
   under a row lock, one `_bump_version()` per domain operation, written through
   `_execute_versioned_update`. Subscriptions live only in `app/composition/events.py`; a
   subscriber ignores a snapshot not newer than the one it stored.

@@ -1,15 +1,18 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
-а точка входа воркера — FastAPI и Starlette.
+а точка входа воркера — FastAPI и Starlette. ``application`` и ``domain`` не импортируют и пакет
+межмодульных событий.
 
-Эти библиотеки приходят не из кода слоёв, а транзитивно — через ``__init__`` shared-пакета,
-реэкспортирующего адаптер рядом с портом. tach такую цепочку не видит: ``app.shared`` для него
-один модуль. Проверка идёт в чистом интерпретаторе (``-I``), потому что в процессе pytest эти
-библиотеки уже загружены другими тестами; ``cwd`` — пустой каталог, чтобы настройки не прочитали
-``.env``. Список модулей строится по файлам, а не импортом пакетов: импорт пакета сам и есть
-проверяемое действие. Время ограничено потолком unit-уровня.
+tach ни того, ни другого не видит: ``app.shared`` для него один модуль, и слою, которому разрешён
+``shared``, разрешён весь пакет. Фреймворки приходят не из кода слоёв, а транзитивно — через
+``__init__`` shared-пакета, реэкспортирующего адаптер рядом с портом. Проверка идёт в чистом
+интерпретаторе (``-I``), потому что в процессе pytest эти библиотеки уже загружены другими тестами;
+``cwd`` — пустой каталог, чтобы настройки не прочитали ``.env``. Список модулей строится по файлам, а
+не импортом пакетов: импорт пакета сам и есть проверяемое действие. Время ограничено потолком
+unit-уровня. Импорты событий читаются из исходника, поэтому видны и те, что под ``TYPE_CHECKING``.
 """
 
+import ast
 import json
 import os
 import subprocess
@@ -25,6 +28,7 @@ _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[3]
 _FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette", "sqlalchemy")
 _LAYERS: Final[tuple[str, ...]] = ("application", "domain")
 _WEB_FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette")
+_EVENTS_PACKAGE: Final[str] = "app.shared.events"
 
 _CHILD_CODE: Final[str] = """
 import importlib
@@ -38,6 +42,22 @@ for module_name in sys.argv[3:]:
 
 print(json.dumps([name for name in frameworks if name in sys.modules]))
 """
+
+
+def _layer_files() -> tuple[Path, ...]:
+    return tuple(sorted(path for layer in _LAYERS for path in (_BACKEND_DIR / "app").glob(f"*/{layer}/**/*.py")))
+
+
+def _imported_names(path: Path) -> frozenset[str]:
+    """Импорты файла на любой глубине: модуль у ``import``, ``модуль.имя`` у ``from … import``."""
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            imported.update(f"{node.module}.{alias.name}" for alias in node.names)
+
+    return frozenset(imported)
 
 
 def _frameworks_loaded_by(module_names: list[str], frameworks: tuple[str, ...], cwd: Path) -> list[str]:
@@ -61,13 +81,26 @@ def test_application_and_domain_import_without_web_and_orm_frameworks(
     module_name_of: Callable[[Path], str],
 ) -> None:
     """Импорт всех модулей application/ и domain/ в чистом интерпретаторе не грузит FastAPI, Starlette, SQLAlchemy."""
-    module_names = sorted(
-        module_name_of(path) for layer in _LAYERS for path in (_BACKEND_DIR / "app").glob(f"*/{layer}/**/*.py")
-    )
+    module_names = sorted(module_name_of(path) for path in _layer_files())
 
     assert module_names, "не найдено ни одного модуля application/ или domain/ — сломан поиск файлов"
     loaded = _frameworks_loaded_by(module_names, _FRAMEWORKS, tmp_path)
     assert loaded == [], f"загружены фреймворки при импорте {len(module_names)} модулей"
+
+
+def test_application_and_domain_import_no_cross_module_events() -> None:
+    """Модули application/ и domain/ не импортируют пакет событий: событие из сущности собирает infra домена."""
+    paths = _layer_files()
+
+    violations = [
+        f"{path.relative_to(_BACKEND_DIR)}: {name}"
+        for path in paths
+        for name in sorted(_imported_names(path))
+        if name == _EVENTS_PACKAGE or name.startswith(f"{_EVENTS_PACKAGE}.")
+    ]
+
+    assert paths
+    assert violations == []
 
 
 # Чистый интерпретатор грузит воркер целиком, SQLAlchemy и aiobotocore включительно: ~0,9 с против лимита unit в 1 с.

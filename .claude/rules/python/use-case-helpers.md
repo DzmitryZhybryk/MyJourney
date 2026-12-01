@@ -37,6 +37,7 @@ Where the block goes — the first row that fits:
 
 | The block | Goes to |
 |---|---|
+| Builds an event for other modules | the domain's event publisher in `infra` |
 | Reads only the data of domain objects | a method of their type in `domain/` (`GeoPoint.distance_km_to`) |
 | Needs the service's dependencies; one service uses it | a private method of that service |
 | Has dependencies of its own; several services use it | a collaborator in `services/` (`layers.md`, `TokenIssuer`) |
