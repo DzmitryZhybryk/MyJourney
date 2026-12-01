@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { JourneysFeedResponse } from "../../../api/sdk";
+import type { GetJourneysResponse } from "../../../api/sdk";
 import { makeFeedJourney as journey } from "../../../test/feedJourney";
 import { feedQueryOptions, filterFeedPages, groupFeedByYear, isFeedFullyLoaded } from "./feedQuery";
 
@@ -34,11 +34,11 @@ describe("feedQueryOptions", () => {
 });
 
 describe("filterFeedPages", () => {
-  const pages: JourneysFeedResponse[] = [
+  const pages: GetJourneysResponse[] = [
     { items: [journey("a", 2021), { ...journey("b", 2021), transportType: "water" }], nextCursor: "c1" },
     { items: [journey("c", 2019), journey("d", 2017)], nextCursor: null },
   ];
-  const idsOf = (filtered: JourneysFeedResponse[]) => filtered.flatMap((page) => page.items.map((item) => item.journeyId));
+  const idsOf = (filtered: GetJourneysResponse[]) => filtered.flatMap((page) => page.items.map((item) => item.journeyId));
 
   it("оставляет строки диапазона лет включительно, в порядке ленты", () => {
     const filtered = filterFeedPages(pages, { yearRange: [2019, 2021], transportTypes: ["land", "air", "water"] });
@@ -73,7 +73,7 @@ describe("isFeedFullyLoaded", () => {
 
 describe("groupFeedByYear", () => {
   it("раскладывает строки по годам в порядке ленты, сохраняя порядок внутри года", () => {
-    const pages: JourneysFeedResponse[] = [
+    const pages: GetJourneysResponse[] = [
       { items: [journey("a", 2021), journey("b", 2021)], nextCursor: "c1" },
       { items: [journey("c", 2021), journey("d", 2019)], nextCursor: null },
     ];
@@ -85,7 +85,7 @@ describe("groupFeedByYear", () => {
   });
 
   it("поездка, попавшая в две порции, показывается один раз — там, где встретилась первой", () => {
-    const pages: JourneysFeedResponse[] = [
+    const pages: GetJourneysResponse[] = [
       { items: [journey("a", 2021), journey("b", 2021)], nextCursor: "c1" },
       { items: [journey("b", 2021), journey("c", 2019)], nextCursor: null },
     ];

@@ -8,9 +8,9 @@ from app.shared.pagination.cursor import CursorPageQuery
 
 __all__ = [
     "CreateJourneyCommand",
-    "EstimateJourneyDistanceCommand",
+    "GetJourneyDistanceCommand",
+    "GetJourneysCommand",
     "GetMovementsMapCommand",
-    "ListJourneysCommand",
     "MoveJourneyCommand",
     "UpdateJourneyCommand",
 ]
@@ -45,7 +45,7 @@ class MoveJourneyCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class EstimateJourneyDistanceCommand:
+class GetJourneyDistanceCommand:
     """Города концов маршрута, расстояние между которыми нужно посчитать."""
 
     origin_city_id: UUID
@@ -53,7 +53,7 @@ class EstimateJourneyDistanceCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class ListJourneysCommand:
+class GetJourneysCommand:
     """Какую страницу ленты поездок отдать и с каким фильтром."""
 
     page: CursorPageQuery

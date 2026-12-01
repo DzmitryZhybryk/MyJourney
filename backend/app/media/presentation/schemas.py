@@ -24,7 +24,7 @@ class VideoUploadRules(CamelModel):
     formats: frozenset[VideoFormatEnum]
 
 
-class UploadRulesResponse(CamelModel):
+class GetUploadRulesResponse(CamelModel):
     """Текущие правила загрузки: по полю на каждый вид файла."""
 
     model_config = ConfigDict(frozen=True)

@@ -22,7 +22,7 @@ from tests.fakes import AccountsPageQuery, FakeAccountRepository
 _PATH: Final[str] = "/v1/admin/backoffice/accounts/"
 
 
-async def test_list_accounts_admin_token_returns_200_page_in_camel_case_with_nulls(
+async def test_get_accounts_admin_token_returns_200_page_in_camel_case_with_nulls(
     client: AsyncClient,
     fake_account_repository: FakeAccountRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -71,7 +71,7 @@ async def test_list_accounts_admin_token_returns_200_page_in_camel_case_with_nul
     }
 
 
-async def test_list_accounts_without_params_asks_first_page_newest_first_without_deleted(
+async def test_get_accounts_without_params_asks_first_page_newest_first_without_deleted(
     client: AsyncClient,
     fake_account_repository: FakeAccountRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -90,7 +90,7 @@ async def test_list_accounts_without_params_asks_first_page_newest_first_without
     ]
 
 
-async def test_list_accounts_maps_every_query_param_into_the_query(
+async def test_get_accounts_maps_every_query_param_into_the_query(
     client: AsyncClient,
     fake_account_repository: FakeAccountRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -128,7 +128,7 @@ async def test_list_accounts_maps_every_query_param_into_the_query(
     ]
 
 
-async def test_list_accounts_user_token_returns_403(
+async def test_get_accounts_user_token_returns_403(
     client: AsyncClient,
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
@@ -140,7 +140,7 @@ async def test_list_accounts_user_token_returns_403(
     assert (response.status_code, response.json()["code"]) == (403, "permission_required")
 
 
-async def test_list_accounts_without_token_returns_401(client: AsyncClient) -> None:
+async def test_get_accounts_without_token_returns_401(client: AsyncClient) -> None:
     """401 без Bearer."""
     response = await client.get(_PATH)
 
@@ -160,7 +160,7 @@ async def test_list_accounts_without_token_returns_401(client: AsyncClient) -> N
         pytest.param({"sortDirection": "sideways"}, id="unknown-direction"),
     ],
 )
-async def test_list_accounts_invalid_params_returns_422(
+async def test_get_accounts_invalid_params_returns_422(
     client: AsyncClient,
     fake_account_repository: FakeAccountRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],

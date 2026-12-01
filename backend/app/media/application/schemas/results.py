@@ -5,11 +5,11 @@ from uuid import UUID
 from app.media.application.ports.media_config_repository import MediaConfigSnapshot
 from app.media.domain.enums import ImageFormatEnum, SideAxisEnum, VideoFormatEnum
 
-__all__ = ["ImageUploadRules", "MediaConfigResult", "UploadRulesResult", "VideoUploadRules"]
+__all__ = ["GetMediaConfigResult", "GetUploadRulesResult", "ImageUploadRules", "VideoUploadRules"]
 
 
 @dataclass(frozen=True, slots=True)
-class MediaConfigResult:
+class GetMediaConfigResult:
     """Версия конфига media для правки: сам конфиг, номер версии, когда и кем записана."""
 
     version: int
@@ -37,7 +37,7 @@ class VideoUploadRules:
 
 
 @dataclass(frozen=True, slots=True)
-class UploadRulesResult:
+class GetUploadRulesResult:
     """Правила загрузки по последней версии конфига: по полю на каждый вид файла."""
 
     avatar: ImageUploadRules

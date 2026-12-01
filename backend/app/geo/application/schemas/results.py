@@ -2,12 +2,12 @@ from dataclasses import dataclass
 from uuid import UUID
 
 __all__ = [
-    "CitiesByIdsResult",
     "CityLocation",
+    "CityName",
     "CitySearchItem",
-    "CitySearchResult",
-    "ResolveCitiesResult",
-    "ResolvedCity",
+    "GetCitiesByIdsResult",
+    "GetCityNamesResult",
+    "SearchCitiesResult",
 ]
 
 
@@ -24,14 +24,14 @@ class CitySearchItem:
 
 
 @dataclass(frozen=True, slots=True)
-class CitySearchResult:
+class SearchCitiesResult:
     """Результат поиска — упорядоченная выдача кандидатов."""
 
     items: tuple[CitySearchItem, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ResolvedCity:
+class CityName:
     """Название города на языке запроса."""
 
     city_id: UUID
@@ -39,10 +39,10 @@ class ResolvedCity:
 
 
 @dataclass(frozen=True, slots=True)
-class ResolveCitiesResult:
+class GetCityNamesResult:
     """Названия найденных городов."""
 
-    items: frozenset[ResolvedCity]
+    items: frozenset[CityName]
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +56,7 @@ class CityLocation:
 
 
 @dataclass(frozen=True, slots=True)
-class CitiesByIdsResult:
+class GetCitiesByIdsResult:
     """Найденные города; несуществующих id здесь нет."""
 
     items: frozenset[CityLocation]

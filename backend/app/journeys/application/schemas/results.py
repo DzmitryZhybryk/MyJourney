@@ -7,16 +7,16 @@ from app.journeys.domain.value_objects import GeoPoint
 from app.shared.pagination.cursor import CursorPage
 
 __all__ = [
-    "JourneyDistanceResult",
+    "GetJourneyDistanceResult",
+    "GetJourneyYearsResult",
+    "GetJourneysGlobeResult",
+    "GetJourneysMapResult",
+    "GetJourneysResult",
+    "GetMovementsMapResult",
     "JourneyFeedItem",
-    "JourneyYearsResult",
-    "JourneysGlobeResult",
-    "JourneysMapResult",
-    "ListJourneysResult",
     "MapCityVisit",
     "MapCountryVisits",
     "MoveJourneyResult",
-    "MovementsMapResult",
 ]
 
 
@@ -28,7 +28,7 @@ class MoveJourneyResult:
 
 
 @dataclass(frozen=True, slots=True)
-class JourneyDistanceResult:
+class GetJourneyDistanceResult:
     """Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."""
 
     distance_km: int
@@ -64,21 +64,21 @@ class MapCountryVisits:
 
 
 @dataclass(frozen=True, slots=True)
-class JourneysMapResult:
+class GetJourneysMapResult:
     """Агрегат карты путешествий: посещённые страны с городами и годами визитов."""
 
     countries: tuple[MapCountryVisits, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class JourneysGlobeResult:
+class GetJourneysGlobeResult:
     """Посещённые города для глобуса, каждый по одному разу."""
 
     cities: tuple[GeoPoint, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class MovementsMapResult:
+class GetMovementsMapResult:
     """
     Карта перемещений: маршруты поездок на выбранном транспорте, с годами поездок.
 
@@ -104,7 +104,7 @@ class JourneyFeedItem:
 
 
 @dataclass(frozen=True, slots=True)
-class ListJourneysResult(CursorPage[JourneyFeedItem]):
+class GetJourneysResult(CursorPage[JourneyFeedItem]):
     """
     Страница ленты поездок.
 
@@ -113,7 +113,7 @@ class ListJourneysResult(CursorPage[JourneyFeedItem]):
 
 
 @dataclass(frozen=True, slots=True)
-class JourneyYearsResult:
+class GetJourneyYearsResult:
     """Годы, в которые пользователь ездил, по возрастанию — без учёта фильтров ленты."""
 
     years: tuple[int, ...]

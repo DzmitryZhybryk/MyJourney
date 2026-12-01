@@ -49,7 +49,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "$ref": "#/components/schemas/RegisterResponse"
                 }
               }
             }
@@ -157,7 +157,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             }
@@ -247,7 +247,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "$ref": "#/components/schemas/RefreshResponse"
                 }
               }
             }
@@ -298,7 +298,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentAccountResponse"
+                  "$ref": "#/components/schemas/GetCurrentAccountResponse"
                 }
               }
             }
@@ -687,7 +687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CitySearchResponse"
+                  "$ref": "#/components/schemas/SearchCitiesResponse"
                 }
               }
             }
@@ -740,13 +740,13 @@
         "tags": [
           "geo"
         ],
-        "summary": "Resolve Cities",
-        "operationId": "resolve_cities",
+        "summary": "Get City Names",
+        "operationId": "get_city_names",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResolveCitiesRequest"
+                "$ref": "#/components/schemas/GetCityNamesRequest"
               }
             }
           },
@@ -758,7 +758,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResolveCitiesResponse"
+                  "$ref": "#/components/schemas/GetCityNamesResponse"
                 }
               }
             }
@@ -927,8 +927,8 @@
         "tags": [
           "journeys"
         ],
-        "summary": "List Journeys",
-        "operationId": "list_journeys",
+        "summary": "Get Journeys",
+        "operationId": "get_journeys",
         "security": [
           {
             "HTTPBearer": []
@@ -1025,7 +1025,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JourneysFeedResponse"
+                  "$ref": "#/components/schemas/GetJourneysResponse"
                 }
               }
             }
@@ -1443,8 +1443,8 @@
         "tags": [
           "journeys"
         ],
-        "summary": "Estimate Journey Distance",
-        "operationId": "estimate_journey_distance",
+        "summary": "Get Journey Distance",
+        "operationId": "get_journey_distance",
         "security": [
           {
             "HTTPBearer": []
@@ -1478,7 +1478,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JourneyDistanceResponse"
+                  "$ref": "#/components/schemas/GetJourneyDistanceResponse"
                 }
               }
             }
@@ -1567,7 +1567,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JourneyYearsResponse"
+                  "$ref": "#/components/schemas/GetJourneyYearsResponse"
                 }
               }
             }
@@ -1623,7 +1623,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JourneysMapResponse"
+                  "$ref": "#/components/schemas/GetJourneysMapResponse"
                 }
               }
             }
@@ -1679,7 +1679,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JourneysGlobeResponse"
+                  "$ref": "#/components/schemas/GetJourneysGlobeResponse"
                 }
               }
             }
@@ -1762,7 +1762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MovementsMapResponse"
+                  "$ref": "#/components/schemas/GetMovementsMapResponse"
                 }
               }
             }
@@ -1824,7 +1824,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UploadRulesResponse"
+                  "$ref": "#/components/schemas/GetUploadRulesResponse"
                 }
               }
             }
@@ -1860,7 +1860,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUserResponse"
+                  "$ref": "#/components/schemas/GetCurrentUserResponse"
                 }
               }
             }
@@ -1954,7 +1954,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUserResponse"
+                  "$ref": "#/components/schemas/UpdateCurrentUserResponse"
                 }
               }
             }
@@ -2042,9 +2042,9 @@
         "tags": [
           "admin: auth"
         ],
-        "summary": "Find Accounts By Ids",
+        "summary": "Get Accounts By Ids",
         "description": "Учётные записи по id, удалённые с `isDeleted: true`; id без записи пропускается. Право `auth.accounts.read`.",
-        "operationId": "find_accounts_by_ids",
+        "operationId": "get_accounts_by_ids",
         "security": [
           {
             "HTTPBearer": []
@@ -2074,7 +2074,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminAccountsResponse"
+                  "$ref": "#/components/schemas/AdminGetAccountsByIdsResponse"
                 }
               }
             }
@@ -2151,7 +2151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminAccountOptionsResponse"
+                  "$ref": "#/components/schemas/AdminGetAccountOptionsResponse"
                 }
               }
             }
@@ -2214,9 +2214,9 @@
         "tags": [
           "admin: backoffice"
         ],
-        "summary": "List Accounts",
+        "summary": "Get Accounts",
         "description": "Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`.",
-        "operationId": "list_accounts",
+        "operationId": "get_accounts",
         "security": [
           {
             "HTTPBearer": []
@@ -2343,7 +2343,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminAccountsListResponse"
+                  "$ref": "#/components/schemas/AdminGetAccountsResponse"
                 }
               }
             }
@@ -2420,7 +2420,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminMediaConfigResponse"
+                  "$ref": "#/components/schemas/AdminGetMediaConfigResponse"
                 }
               }
             }
@@ -2742,7 +2742,7 @@
         "title": "AccountListEntry",
         "description": "Аккаунт в списке; пустое поле — данные учётной записи или профиля ещё не дошли до списка."
       },
-      "AdminAccountOptionsResponse": {
+      "AdminGetAccountOptionsResponse": {
         "properties": {
           "roles": {
             "items": {
@@ -2764,10 +2764,28 @@
           "roles",
           "plans"
         ],
-        "title": "AdminAccountOptionsResponse",
+        "title": "AdminGetAccountOptionsResponse",
         "description": "Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей."
       },
-      "AdminAccountsListResponse": {
+      "AdminGetAccountsByIdsResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountItem"
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "title": "AdminGetAccountsByIdsResponse",
+        "description": "Найденные учётные записи; id без записи в ответе нет."
+      },
+      "AdminGetAccountsResponse": {
         "properties": {
           "items": {
             "items": {
@@ -2786,28 +2804,10 @@
           "items",
           "total"
         ],
-        "title": "AdminAccountsListResponse",
+        "title": "AdminGetAccountsResponse",
         "description": "Страница списка аккаунтов и число всех аккаунтов под фильтром."
       },
-      "AdminAccountsResponse": {
-        "properties": {
-          "accounts": {
-            "items": {
-              "$ref": "#/components/schemas/AccountItem"
-            },
-            "type": "array",
-            "uniqueItems": true,
-            "title": "Accounts"
-          }
-        },
-        "type": "object",
-        "required": [
-          "accounts"
-        ],
-        "title": "AdminAccountsResponse",
-        "description": "Найденные учётные записи; id без записи в ответе нет."
-      },
-      "AdminMediaConfigResponse": {
+      "AdminGetMediaConfigResponse": {
         "properties": {
           "version": {
             "type": "integer",
@@ -2841,7 +2841,7 @@
           "createdAt",
           "createdBy"
         ],
-        "title": "AdminMediaConfigResponse",
+        "title": "AdminGetMediaConfigResponse",
         "description": "Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя)."
       },
       "AdminUpdateMediaConfigRequest": {
@@ -2932,23 +2932,6 @@
         "title": "CitySearchItem",
         "description": "Один вариант в подсказках поиска; по ``cityId`` на город потом можно ссылаться."
       },
-      "CitySearchResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CitySearchItem"
-            },
-            "type": "array",
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "CitySearchResponse",
-        "description": "Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения)."
-      },
       "CreateJourneyRequest": {
         "properties": {
           "originCityId": {
@@ -2979,47 +2962,6 @@
         ],
         "title": "CreateJourneyRequest",
         "description": "Тело запроса создания поездки."
-      },
-      "CurrentAccountResponse": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "emailVerified": {
-            "type": "boolean",
-            "title": "Emailverified"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "username",
-          "emailVerified"
-        ],
-        "title": "CurrentAccountResponse"
-      },
-      "CurrentUserResponse": {
-        "properties": {
-          "displayName": {
-            "type": "string",
-            "title": "Displayname"
-          },
-          "marketingEmailsConsent": {
-            "type": "boolean",
-            "title": "Marketingemailsconsent"
-          }
-        },
-        "type": "object",
-        "required": [
-          "displayName",
-          "marketingEmailsConsent"
-        ],
-        "title": "CurrentUserResponse"
       },
       "ErrorResponse": {
         "properties": {
@@ -3071,6 +3013,246 @@
           "message": "Некорректный запрос",
           "timestamp": "2024-01-01T12:00:00Z"
         }
+      },
+      "GetCityNamesRequest": {
+        "properties": {
+          "cityIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Cityids"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cityIds",
+          "language"
+        ],
+        "title": "GetCityNamesRequest",
+        "description": "Запрос названий городов по их id на нужном языке."
+      },
+      "GetCityNamesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CityName"
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "GetCityNamesResponse",
+        "description": "Названия найденных городов; id, которых нет в газеттире, в ответ не попадают."
+      },
+      "GetCurrentAccountResponse": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "title": "Emailverified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "username",
+          "emailVerified"
+        ],
+        "title": "GetCurrentAccountResponse"
+      },
+      "GetCurrentUserResponse": {
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "marketingEmailsConsent": {
+            "type": "boolean",
+            "title": "Marketingemailsconsent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "displayName",
+          "marketingEmailsConsent"
+        ],
+        "title": "GetCurrentUserResponse",
+        "description": "Профиль текущего пользователя."
+      },
+      "GetJourneyDistanceResponse": {
+        "properties": {
+          "distanceKm": {
+            "type": "integer",
+            "title": "Distancekm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distanceKm"
+        ],
+        "title": "GetJourneyDistanceResponse",
+        "description": "Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."
+      },
+      "GetJourneyYearsResponse": {
+        "properties": {
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "years"
+        ],
+        "title": "GetJourneyYearsResponse",
+        "description": "Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты."
+      },
+      "GetJourneysGlobeResponse": {
+        "properties": {
+          "cities": {
+            "items": {
+              "$ref": "#/components/schemas/MapPoint"
+            },
+            "type": "array",
+            "title": "Cities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cities"
+        ],
+        "title": "GetJourneysGlobeResponse",
+        "description": "Ответ глобуса: города, где пользователь побывал, каждый ровно один раз."
+      },
+      "GetJourneysMapResponse": {
+        "properties": {
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/MapCountry"
+            },
+            "type": "array",
+            "title": "Countries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "countries"
+        ],
+        "title": "GetJourneysMapResponse",
+        "description": "Ответ карты путешествий: посещённые страны с городами и годами визитов.\n\nКаждый город встречается ровно один раз, в одной стране."
+      },
+      "GetJourneysResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyFeedEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "title": "GetJourneysResponse",
+        "description": "Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя."
+      },
+      "GetMovementsMapResponse": {
+        "properties": {
+          "firstYear": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstyear"
+          },
+          "lastYear": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastyear"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/MovementConnection"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "firstYear",
+          "lastYear",
+          "connections"
+        ],
+        "title": "GetMovementsMapResponse",
+        "description": "Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»\nодин раз, с годами поездок.\n\n``firstYear`` / ``lastYear`` — годы первой и последней поездки без учёта транспорта;\n``null``, если поездок нет."
+      },
+      "GetUploadRulesResponse": {
+        "properties": {
+          "avatar": {
+            "$ref": "#/components/schemas/ImageUploadRules"
+          },
+          "journeyPhoto": {
+            "$ref": "#/components/schemas/ImageUploadRules"
+          },
+          "journeyVideo": {
+            "$ref": "#/components/schemas/VideoUploadRules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "avatar",
+          "journeyPhoto",
+          "journeyVideo"
+        ],
+        "title": "GetUploadRulesResponse",
+        "description": "Текущие правила загрузки: по полю на каждый вид файла."
       },
       "ImageFormatEnum": {
         "type": "string",
@@ -3178,20 +3360,6 @@
         "title": "JourneyCity",
         "description": "Город поездки: его ``cityId``, страна и координаты, без названия."
       },
-      "JourneyDistanceResponse": {
-        "properties": {
-          "distanceKm": {
-            "type": "integer",
-            "title": "Distancekm"
-          }
-        },
-        "type": "object",
-        "required": [
-          "distanceKm"
-        ],
-        "title": "JourneyDistanceResponse",
-        "description": "Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."
-      },
       "JourneyFeedEntry": {
         "properties": {
           "journeyId": {
@@ -3229,86 +3397,6 @@
         "title": "JourneyFeedEntry",
         "description": "Поездка в ленте."
       },
-      "JourneyYearsResponse": {
-        "properties": {
-          "years": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Years"
-          }
-        },
-        "type": "object",
-        "required": [
-          "years"
-        ],
-        "title": "JourneyYearsResponse",
-        "description": "Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты."
-      },
-      "JourneysFeedResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/JourneyFeedEntry"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nextcursor"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "nextCursor"
-        ],
-        "title": "JourneysFeedResponse",
-        "description": "Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя."
-      },
-      "JourneysGlobeResponse": {
-        "properties": {
-          "cities": {
-            "items": {
-              "$ref": "#/components/schemas/MapPoint"
-            },
-            "type": "array",
-            "title": "Cities"
-          }
-        },
-        "type": "object",
-        "required": [
-          "cities"
-        ],
-        "title": "JourneysGlobeResponse",
-        "description": "Ответ глобуса: города, где пользователь побывал, каждый ровно один раз."
-      },
-      "JourneysMapResponse": {
-        "properties": {
-          "countries": {
-            "items": {
-              "$ref": "#/components/schemas/MapCountry"
-            },
-            "type": "array",
-            "title": "Countries"
-          }
-        },
-        "type": "object",
-        "required": [
-          "countries"
-        ],
-        "title": "JourneysMapResponse",
-        "description": "Ответ карты путешествий: посещённые страны с городами и годами визитов.\n\nКаждый город встречается ровно один раз, в одной стране."
-      },
       "LanguageEnum": {
         "type": "string",
         "enum": [
@@ -3342,6 +3430,25 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "LoginResponse": {
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "title": "Accesstoken"
+          },
+          "tokenType": {
+            "type": "string",
+            "title": "Tokentype",
+            "default": "bearer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accessToken"
+        ],
+        "title": "LoginResponse",
+        "description": "Access-токен открытой сессии; refresh-токен — в cookie."
       },
       "MapCity": {
         "properties": {
@@ -3512,47 +3619,6 @@
         "title": "MovementConnection",
         "description": "Стрелка на карте перемещений: откуда и куда пользователь ездил и в какие годы, по возрастанию."
       },
-      "MovementsMapResponse": {
-        "properties": {
-          "firstYear": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Firstyear"
-          },
-          "lastYear": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lastyear"
-          },
-          "connections": {
-            "items": {
-              "$ref": "#/components/schemas/MovementConnection"
-            },
-            "type": "array",
-            "title": "Connections"
-          }
-        },
-        "type": "object",
-        "required": [
-          "firstYear",
-          "lastYear",
-          "connections"
-        ],
-        "title": "MovementsMapResponse",
-        "description": "Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»\nодин раз, с годами поездок.\n\n``firstYear`` / ``lastYear`` — годы первой и последней поездки без учёта транспорта;\n``null``, если поездок нет."
-      },
       "OptionalDict": {
         "anyOf": [
           {
@@ -3563,6 +3629,25 @@
             "type": "null"
           }
         ]
+      },
+      "RefreshResponse": {
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "title": "Accesstoken"
+          },
+          "tokenType": {
+            "type": "string",
+            "title": "Tokentype",
+            "default": "bearer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accessToken"
+        ],
+        "title": "RefreshResponse",
+        "description": "Новый access-токен; новый refresh-токен — в cookie."
       },
       "RegisterRequest": {
         "properties": {
@@ -3606,47 +3691,24 @@
         ],
         "title": "RegisterRequest"
       },
-      "ResolveCitiesRequest": {
+      "RegisterResponse": {
         "properties": {
-          "cityIds": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Cityids"
+          "accessToken": {
+            "type": "string",
+            "title": "Accesstoken"
           },
-          "language": {
-            "$ref": "#/components/schemas/LanguageEnum"
+          "tokenType": {
+            "type": "string",
+            "title": "Tokentype",
+            "default": "bearer"
           }
         },
         "type": "object",
         "required": [
-          "cityIds",
-          "language"
+          "accessToken"
         ],
-        "title": "ResolveCitiesRequest",
-        "description": "Запрос названий городов по их id на нужном языке."
-      },
-      "ResolveCitiesResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CityName"
-            },
-            "type": "array",
-            "uniqueItems": true,
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "ResolveCitiesResponse",
-        "description": "Названия найденных городов; id, которых нет в газеттире, в ответ не попадают."
+        "title": "RegisterResponse",
+        "description": "Access-токен нового пользователя; refresh-токен — в cookie."
       },
       "SavedImageKindRules": {
         "properties": {
@@ -3720,6 +3782,23 @@
         "title": "SavedVideoKindRules",
         "description": "Сохранённые правила вида-видео: только форма, без пределов формы правки."
       },
+      "SearchCitiesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CitySearchItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SearchCitiesResponse",
+        "description": "Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения)."
+      },
       "SideAxisEnum": {
         "type": "string",
         "enum": [
@@ -3736,24 +3815,6 @@
           "desc"
         ],
         "title": "SortDirectionEnum"
-      },
-      "TokenResponse": {
-        "properties": {
-          "accessToken": {
-            "type": "string",
-            "title": "Accesstoken"
-          },
-          "tokenType": {
-            "type": "string",
-            "title": "Tokentype",
-            "default": "bearer"
-          }
-        },
-        "type": "object",
-        "required": [
-          "accessToken"
-        ],
-        "title": "TokenResponse"
       },
       "TransportTypeEnum": {
         "type": "string",
@@ -3782,6 +3843,25 @@
         "type": "object",
         "title": "UpdateCurrentUserRequest",
         "description": "Поля профиля, которые меняются. Отсутствующее поле не меняется; ``null`` — 422."
+      },
+      "UpdateCurrentUserResponse": {
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "marketingEmailsConsent": {
+            "type": "boolean",
+            "title": "Marketingemailsconsent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "displayName",
+          "marketingEmailsConsent"
+        ],
+        "title": "UpdateCurrentUserResponse",
+        "description": "Профиль после правки."
       },
       "UpdateJourneyRequest": {
         "properties": {
@@ -3813,27 +3893,6 @@
         ],
         "title": "UpdateJourneyRequest",
         "description": "Тело запроса правки поездки: новые значения всех полей."
-      },
-      "UploadRulesResponse": {
-        "properties": {
-          "avatar": {
-            "$ref": "#/components/schemas/ImageUploadRules"
-          },
-          "journeyPhoto": {
-            "$ref": "#/components/schemas/ImageUploadRules"
-          },
-          "journeyVideo": {
-            "$ref": "#/components/schemas/VideoUploadRules"
-          }
-        },
-        "type": "object",
-        "required": [
-          "avatar",
-          "journeyPhoto",
-          "journeyVideo"
-        ],
-        "title": "UploadRulesResponse",
-        "description": "Текущие правила загрузки: по полю на каждый вид файла."
       },
       "UserPlanEnum": {
         "type": "string",

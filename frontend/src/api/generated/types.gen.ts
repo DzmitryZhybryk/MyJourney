@@ -75,11 +75,11 @@ export type AccountListEntry = {
 };
 
 /**
- * AdminAccountOptionsResponse
+ * AdminGetAccountOptionsResponse
  *
  * Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей.
  */
-export type AdminAccountOptionsResponse = {
+export type AdminGetAccountOptionsResponse = {
   /**
    * Roles
    */
@@ -91,11 +91,23 @@ export type AdminAccountOptionsResponse = {
 };
 
 /**
- * AdminAccountsListResponse
+ * AdminGetAccountsByIdsResponse
+ *
+ * Найденные учётные записи; id без записи в ответе нет.
+ */
+export type AdminGetAccountsByIdsResponse = {
+  /**
+   * Accounts
+   */
+  accounts: Array<AccountItem>;
+};
+
+/**
+ * AdminGetAccountsResponse
  *
  * Страница списка аккаунтов и число всех аккаунтов под фильтром.
  */
-export type AdminAccountsListResponse = {
+export type AdminGetAccountsResponse = {
   /**
    * Items
    */
@@ -107,23 +119,11 @@ export type AdminAccountsListResponse = {
 };
 
 /**
- * AdminAccountsResponse
- *
- * Найденные учётные записи; id без записи в ответе нет.
- */
-export type AdminAccountsResponse = {
-  /**
-   * Accounts
-   */
-  accounts: Array<AccountItem>;
-};
-
-/**
- * AdminMediaConfigResponse
+ * AdminGetMediaConfigResponse
  *
  * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
  */
-export type AdminMediaConfigResponse = {
+export type AdminGetMediaConfigResponse = {
   /**
    * Version
    */
@@ -203,18 +203,6 @@ export type CitySearchItem = {
 };
 
 /**
- * CitySearchResponse
- *
- * Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения).
- */
-export type CitySearchResponse = {
-  /**
-   * Items
-   */
-  items: Array<CitySearchItem>;
-};
-
-/**
  * CreateJourneyRequest
  *
  * Тело запроса создания поездки.
@@ -233,38 +221,6 @@ export type CreateJourneyRequest = {
    * Traveledyear
    */
   traveledYear: number;
-};
-
-/**
- * CurrentAccountResponse
- */
-export type CurrentAccountResponse = {
-  /**
-   * Email
-   */
-  email: string;
-  /**
-   * Username
-   */
-  username: string;
-  /**
-   * Emailverified
-   */
-  emailVerified: boolean;
-};
-
-/**
- * CurrentUserResponse
- */
-export type CurrentUserResponse = {
-  /**
-   * Displayname
-   */
-  displayName: string;
-  /**
-   * Marketingemailsconsent
-   */
-  marketingEmailsConsent: boolean;
 };
 
 /**
@@ -297,6 +253,166 @@ export type ErrorResponse = {
    * Временная метка возникновения ошибки (UTC)
    */
   timestamp?: string;
+};
+
+/**
+ * GetCityNamesRequest
+ *
+ * Запрос названий городов по их id на нужном языке.
+ */
+export type GetCityNamesRequest = {
+  /**
+   * Cityids
+   */
+  cityIds: Array<string>;
+  language: LanguageEnum;
+};
+
+/**
+ * GetCityNamesResponse
+ *
+ * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
+ */
+export type GetCityNamesResponse = {
+  /**
+   * Items
+   */
+  items: Array<CityName>;
+};
+
+/**
+ * GetCurrentAccountResponse
+ */
+export type GetCurrentAccountResponse = {
+  /**
+   * Email
+   */
+  email: string;
+  /**
+   * Username
+   */
+  username: string;
+  /**
+   * Emailverified
+   */
+  emailVerified: boolean;
+};
+
+/**
+ * GetCurrentUserResponse
+ *
+ * Профиль текущего пользователя.
+ */
+export type GetCurrentUserResponse = {
+  /**
+   * Displayname
+   */
+  displayName: string;
+  /**
+   * Marketingemailsconsent
+   */
+  marketingEmailsConsent: boolean;
+};
+
+/**
+ * GetJourneyDistanceResponse
+ *
+ * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
+ */
+export type GetJourneyDistanceResponse = {
+  /**
+   * Distancekm
+   */
+  distanceKm: number;
+};
+
+/**
+ * GetJourneyYearsResponse
+ *
+ * Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты.
+ */
+export type GetJourneyYearsResponse = {
+  /**
+   * Years
+   */
+  years: Array<number>;
+};
+
+/**
+ * GetJourneysGlobeResponse
+ *
+ * Ответ глобуса: города, где пользователь побывал, каждый ровно один раз.
+ */
+export type GetJourneysGlobeResponse = {
+  /**
+   * Cities
+   */
+  cities: Array<MapPoint>;
+};
+
+/**
+ * GetJourneysMapResponse
+ *
+ * Ответ карты путешествий: посещённые страны с городами и годами визитов.
+ *
+ * Каждый город встречается ровно один раз, в одной стране.
+ */
+export type GetJourneysMapResponse = {
+  /**
+   * Countries
+   */
+  countries: Array<MapCountry>;
+};
+
+/**
+ * GetJourneysResponse
+ *
+ * Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя.
+ */
+export type GetJourneysResponse = {
+  /**
+   * Items
+   */
+  items: Array<JourneyFeedEntry>;
+  /**
+   * Nextcursor
+   */
+  nextCursor: string | null;
+};
+
+/**
+ * GetMovementsMapResponse
+ *
+ * Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»
+ * один раз, с годами поездок.
+ *
+ * ``firstYear`` / ``lastYear`` — годы первой и последней поездки без учёта транспорта;
+ * ``null``, если поездок нет.
+ */
+export type GetMovementsMapResponse = {
+  /**
+   * Firstyear
+   */
+  firstYear: number | null;
+  /**
+   * Lastyear
+   */
+  lastYear: number | null;
+  /**
+   * Connections
+   */
+  connections: Array<MovementConnection>;
+};
+
+/**
+ * GetUploadRulesResponse
+ *
+ * Текущие правила загрузки: по полю на каждый вид файла.
+ */
+export type GetUploadRulesResponse = {
+  avatar: ImageUploadRules;
+  journeyPhoto: ImageUploadRules;
+  journeyVideo: VideoUploadRules;
 };
 
 /**
@@ -372,18 +488,6 @@ export type JourneyCity = {
 };
 
 /**
- * JourneyDistanceResponse
- *
- * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
- */
-export type JourneyDistanceResponse = {
-  /**
-   * Distancekm
-   */
-  distanceKm: number;
-};
-
-/**
  * JourneyFeedEntry
  *
  * Поездка в ленте.
@@ -407,60 +511,6 @@ export type JourneyFeedEntry = {
 };
 
 /**
- * JourneyYearsResponse
- *
- * Годы, в которые пользователь ездил, по возрастанию, без повторов — без учёта фильтров ленты.
- */
-export type JourneyYearsResponse = {
-  /**
-   * Years
-   */
-  years: Array<number>;
-};
-
-/**
- * JourneysFeedResponse
- *
- * Страница ленты поездок: свежий год сверху, внутри года — порядок пользователя.
- */
-export type JourneysFeedResponse = {
-  /**
-   * Items
-   */
-  items: Array<JourneyFeedEntry>;
-  /**
-   * Nextcursor
-   */
-  nextCursor: string | null;
-};
-
-/**
- * JourneysGlobeResponse
- *
- * Ответ глобуса: города, где пользователь побывал, каждый ровно один раз.
- */
-export type JourneysGlobeResponse = {
-  /**
-   * Cities
-   */
-  cities: Array<MapPoint>;
-};
-
-/**
- * JourneysMapResponse
- *
- * Ответ карты путешествий: посещённые страны с городами и годами визитов.
- *
- * Каждый город встречается ровно один раз, в одной стране.
- */
-export type JourneysMapResponse = {
-  /**
-   * Countries
-   */
-  countries: Array<MapCountry>;
-};
-
-/**
  * LanguageEnum
  *
  * Язык отображаемого имени объекта газеттира.
@@ -479,6 +529,22 @@ export type LoginRequest = {
    * Login
    */
   login: string;
+};
+
+/**
+ * LoginResponse
+ *
+ * Access-токен открытой сессии; refresh-токен — в cookie.
+ */
+export type LoginResponse = {
+  /**
+   * Accesstoken
+   */
+  accessToken: string;
+  /**
+   * Tokentype
+   */
+  tokenType?: string;
 };
 
 /**
@@ -602,33 +668,25 @@ export type MovementConnection = {
   years: Array<number>;
 };
 
-/**
- * MovementsMapResponse
- *
- * Ответ карты перемещений: маршруты поездок на выбранном транспорте, каждый «откуда → куда»
- * один раз, с годами поездок.
- *
- * ``firstYear`` / ``lastYear`` — годы первой и последней поездки без учёта транспорта;
- * ``null``, если поездок нет.
- */
-export type MovementsMapResponse = {
-  /**
-   * Firstyear
-   */
-  firstYear: number | null;
-  /**
-   * Lastyear
-   */
-  lastYear: number | null;
-  /**
-   * Connections
-   */
-  connections: Array<MovementConnection>;
-};
-
 export type OptionalDict = {
   [key: string]: unknown;
 } | null;
+
+/**
+ * RefreshResponse
+ *
+ * Новый access-токен; новый refresh-токен — в cookie.
+ */
+export type RefreshResponse = {
+  /**
+   * Accesstoken
+   */
+  accessToken: string;
+  /**
+   * Tokentype
+   */
+  tokenType?: string;
+};
 
 /**
  * RegisterRequest
@@ -653,28 +711,19 @@ export type RegisterRequest = {
 };
 
 /**
- * ResolveCitiesRequest
+ * RegisterResponse
  *
- * Запрос названий городов по их id на нужном языке.
+ * Access-токен нового пользователя; refresh-токен — в cookie.
  */
-export type ResolveCitiesRequest = {
+export type RegisterResponse = {
   /**
-   * Cityids
+   * Accesstoken
    */
-  cityIds: Array<string>;
-  language: LanguageEnum;
-};
-
-/**
- * ResolveCitiesResponse
- *
- * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
- */
-export type ResolveCitiesResponse = {
+  accessToken: string;
   /**
-   * Items
+   * Tokentype
    */
-  items: Array<CityName>;
+  tokenType?: string;
 };
 
 /**
@@ -725,6 +774,18 @@ export type SavedVideoKindRules = {
 };
 
 /**
+ * SearchCitiesResponse
+ *
+ * Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения).
+ */
+export type SearchCitiesResponse = {
+  /**
+   * Items
+   */
+  items: Array<CitySearchItem>;
+};
+
+/**
  * SideAxisEnum
  *
  * Какую сторону картинки сравнивают с минимальным размером вида.
@@ -739,20 +800,6 @@ export type SideAxisEnum = 'short' | 'long';
  * SortDirectionEnum
  */
 export type SortDirectionEnum = 'asc' | 'desc';
-
-/**
- * TokenResponse
- */
-export type TokenResponse = {
-  /**
-   * Accesstoken
-   */
-  accessToken: string;
-  /**
-   * Tokentype
-   */
-  tokenType?: string;
-};
 
 /**
  * TransportTypeEnum
@@ -781,6 +828,22 @@ export type UpdateCurrentUserRequest = {
 };
 
 /**
+ * UpdateCurrentUserResponse
+ *
+ * Профиль после правки.
+ */
+export type UpdateCurrentUserResponse = {
+  /**
+   * Displayname
+   */
+  displayName: string;
+  /**
+   * Marketingemailsconsent
+   */
+  marketingEmailsConsent: boolean;
+};
+
+/**
  * UpdateJourneyRequest
  *
  * Тело запроса правки поездки: новые значения всех полей.
@@ -799,17 +862,6 @@ export type UpdateJourneyRequest = {
    * Traveledyear
    */
   traveledYear: number;
-};
-
-/**
- * UploadRulesResponse
- *
- * Текущие правила загрузки: по полю на каждый вид файла.
- */
-export type UploadRulesResponse = {
-  avatar: ImageUploadRules;
-  journeyPhoto: ImageUploadRules;
-  journeyVideo: VideoUploadRules;
 };
 
 /**
@@ -961,10 +1013,10 @@ export type RegisterResponses = {
   /**
    * Successful Response
    */
-  201: TokenResponse;
+  201: RegisterResponse;
 };
 
-export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
+export type RegisterResponseBody = RegisterResponses[keyof RegisterResponses];
 
 export type LoginData = {
   body: LoginRequestWritable;
@@ -994,10 +1046,10 @@ export type LoginResponses = {
   /**
    * Successful Response
    */
-  200: TokenResponse;
+  200: LoginResponse;
 };
 
-export type LoginResponse = LoginResponses[keyof LoginResponses];
+export type LoginResponseBody = LoginResponses[keyof LoginResponses];
 
 export type LogoutData = {
   body?: never;
@@ -1022,7 +1074,7 @@ export type LogoutResponses = {
   204: void;
 };
 
-export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+export type LogoutResponseBody = LogoutResponses[keyof LogoutResponses];
 
 export type RefreshData = {
   body?: never;
@@ -1048,10 +1100,10 @@ export type RefreshResponses = {
   /**
    * Successful Response
    */
-  200: TokenResponse;
+  200: RefreshResponse;
 };
 
-export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+export type RefreshResponseBody = RefreshResponses[keyof RefreshResponses];
 
 export type GetCurrentAccountData = {
   body?: never;
@@ -1077,10 +1129,10 @@ export type GetCurrentAccountResponses = {
   /**
    * Successful Response
    */
-  200: CurrentAccountResponse;
+  200: GetCurrentAccountResponse;
 };
 
-export type GetCurrentAccountResponse = GetCurrentAccountResponses[keyof GetCurrentAccountResponses];
+export type GetCurrentAccountResponseBody = GetCurrentAccountResponses[keyof GetCurrentAccountResponses];
 
 export type SendEmailVerificationData = {
   body?: never;
@@ -1168,7 +1220,7 @@ export type VerifyEmailResponses = {
   204: void;
 };
 
-export type VerifyEmailResponse = VerifyEmailResponses[keyof VerifyEmailResponses];
+export type VerifyEmailResponseBody = VerifyEmailResponses[keyof VerifyEmailResponses];
 
 export type SearchCitiesData = {
   body?: never;
@@ -1215,19 +1267,19 @@ export type SearchCitiesResponses = {
   /**
    * Successful Response
    */
-  200: CitySearchResponse;
+  200: SearchCitiesResponse;
 };
 
-export type SearchCitiesResponse = SearchCitiesResponses[keyof SearchCitiesResponses];
+export type SearchCitiesResponseBody = SearchCitiesResponses[keyof SearchCitiesResponses];
 
-export type ResolveCitiesData = {
-  body: ResolveCitiesRequest;
+export type GetCityNamesData = {
+  body: GetCityNamesRequest;
   path?: never;
   query?: never;
   url: '/v1/geo/cities/resolve/';
 };
 
-export type ResolveCitiesErrors = {
+export type GetCityNamesErrors = {
   /**
    * Невалидный или истёкший access-токен
    */
@@ -1242,18 +1294,18 @@ export type ResolveCitiesErrors = {
   500: ErrorResponse;
 };
 
-export type ResolveCitiesError = ResolveCitiesErrors[keyof ResolveCitiesErrors];
+export type GetCityNamesError = GetCityNamesErrors[keyof GetCityNamesErrors];
 
-export type ResolveCitiesResponses = {
+export type GetCityNamesResponses = {
   /**
    * Successful Response
    */
-  200: ResolveCitiesResponse;
+  200: GetCityNamesResponse;
 };
 
-export type ResolveCitiesResponse2 = ResolveCitiesResponses[keyof ResolveCitiesResponses];
+export type GetCityNamesResponseBody = GetCityNamesResponses[keyof GetCityNamesResponses];
 
-export type ListJourneysData = {
+export type GetJourneysData = {
   body?: never;
   path?: never;
   query?: {
@@ -1281,7 +1333,7 @@ export type ListJourneysData = {
   url: '/v1/journeys/';
 };
 
-export type ListJourneysErrors = {
+export type GetJourneysErrors = {
   /**
    * Ошибка запроса ленты
    */
@@ -1300,16 +1352,16 @@ export type ListJourneysErrors = {
   500: ErrorResponse;
 };
 
-export type ListJourneysError = ListJourneysErrors[keyof ListJourneysErrors];
+export type GetJourneysError = GetJourneysErrors[keyof GetJourneysErrors];
 
-export type ListJourneysResponses = {
+export type GetJourneysResponses = {
   /**
    * Successful Response
    */
-  200: JourneysFeedResponse;
+  200: GetJourneysResponse;
 };
 
-export type ListJourneysResponse = ListJourneysResponses[keyof ListJourneysResponses];
+export type GetJourneysResponseBody = GetJourneysResponses[keyof GetJourneysResponses];
 
 export type CreateJourneyData = {
   body: CreateJourneyRequest;
@@ -1386,7 +1438,7 @@ export type DeleteJourneyResponses = {
   204: void;
 };
 
-export type DeleteJourneyResponse = DeleteJourneyResponses[keyof DeleteJourneyResponses];
+export type DeleteJourneyResponseBody = DeleteJourneyResponses[keyof DeleteJourneyResponses];
 
 export type UpdateJourneyData = {
   body: UpdateJourneyRequest;
@@ -1432,7 +1484,7 @@ export type UpdateJourneyResponses = {
   204: void;
 };
 
-export type UpdateJourneyResponse = UpdateJourneyResponses[keyof UpdateJourneyResponses];
+export type UpdateJourneyResponseBody = UpdateJourneyResponses[keyof UpdateJourneyResponses];
 
 export type MoveJourneyData = {
   body: MoveJourneyRequest;
@@ -1478,9 +1530,9 @@ export type MoveJourneyResponses = {
   200: MoveJourneyResponse;
 };
 
-export type MoveJourneyResponse2 = MoveJourneyResponses[keyof MoveJourneyResponses];
+export type MoveJourneyResponseBody = MoveJourneyResponses[keyof MoveJourneyResponses];
 
-export type EstimateJourneyDistanceData = {
+export type GetJourneyDistanceData = {
   body?: never;
   path?: never;
   query: {
@@ -1496,7 +1548,7 @@ export type EstimateJourneyDistanceData = {
   url: '/v1/journeys/distance/';
 };
 
-export type EstimateJourneyDistanceErrors = {
+export type GetJourneyDistanceErrors = {
   /**
    * Ошибка в городах маршрута
    */
@@ -1515,16 +1567,16 @@ export type EstimateJourneyDistanceErrors = {
   500: ErrorResponse;
 };
 
-export type EstimateJourneyDistanceError = EstimateJourneyDistanceErrors[keyof EstimateJourneyDistanceErrors];
+export type GetJourneyDistanceError = GetJourneyDistanceErrors[keyof GetJourneyDistanceErrors];
 
-export type EstimateJourneyDistanceResponses = {
+export type GetJourneyDistanceResponses = {
   /**
    * Successful Response
    */
-  200: JourneyDistanceResponse;
+  200: GetJourneyDistanceResponse;
 };
 
-export type EstimateJourneyDistanceResponse = EstimateJourneyDistanceResponses[keyof EstimateJourneyDistanceResponses];
+export type GetJourneyDistanceResponseBody = GetJourneyDistanceResponses[keyof GetJourneyDistanceResponses];
 
 export type GetJourneyYearsData = {
   body?: never;
@@ -1550,10 +1602,10 @@ export type GetJourneyYearsResponses = {
   /**
    * Successful Response
    */
-  200: JourneyYearsResponse;
+  200: GetJourneyYearsResponse;
 };
 
-export type GetJourneyYearsResponse = GetJourneyYearsResponses[keyof GetJourneyYearsResponses];
+export type GetJourneyYearsResponseBody = GetJourneyYearsResponses[keyof GetJourneyYearsResponses];
 
 export type GetJourneysMapData = {
   body?: never;
@@ -1579,10 +1631,10 @@ export type GetJourneysMapResponses = {
   /**
    * Successful Response
    */
-  200: JourneysMapResponse;
+  200: GetJourneysMapResponse;
 };
 
-export type GetJourneysMapResponse = GetJourneysMapResponses[keyof GetJourneysMapResponses];
+export type GetJourneysMapResponseBody = GetJourneysMapResponses[keyof GetJourneysMapResponses];
 
 export type GetJourneysGlobeData = {
   body?: never;
@@ -1608,10 +1660,10 @@ export type GetJourneysGlobeResponses = {
   /**
    * Successful Response
    */
-  200: JourneysGlobeResponse;
+  200: GetJourneysGlobeResponse;
 };
 
-export type GetJourneysGlobeResponse = GetJourneysGlobeResponses[keyof GetJourneysGlobeResponses];
+export type GetJourneysGlobeResponseBody = GetJourneysGlobeResponses[keyof GetJourneysGlobeResponses];
 
 export type GetMovementsMapData = {
   body?: never;
@@ -1646,10 +1698,10 @@ export type GetMovementsMapResponses = {
   /**
    * Successful Response
    */
-  200: MovementsMapResponse;
+  200: GetMovementsMapResponse;
 };
 
-export type GetMovementsMapResponse = GetMovementsMapResponses[keyof GetMovementsMapResponses];
+export type GetMovementsMapResponseBody = GetMovementsMapResponses[keyof GetMovementsMapResponses];
 
 export type GetUploadRulesData = {
   body?: never;
@@ -1671,10 +1723,10 @@ export type GetUploadRulesResponses = {
   /**
    * Successful Response
    */
-  200: UploadRulesResponse;
+  200: GetUploadRulesResponse;
 };
 
-export type GetUploadRulesResponse = GetUploadRulesResponses[keyof GetUploadRulesResponses];
+export type GetUploadRulesResponseBody = GetUploadRulesResponses[keyof GetUploadRulesResponses];
 
 export type GetCurrentUserData = {
   body?: never;
@@ -1708,10 +1760,10 @@ export type GetCurrentUserResponses = {
   /**
    * Successful Response
    */
-  200: CurrentUserResponse;
+  200: GetCurrentUserResponse;
 };
 
-export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+export type GetCurrentUserResponseBody = GetCurrentUserResponses[keyof GetCurrentUserResponses];
 
 export type UpdateCurrentUserData = {
   body: UpdateCurrentUserRequest;
@@ -1749,12 +1801,12 @@ export type UpdateCurrentUserResponses = {
   /**
    * Successful Response
    */
-  200: CurrentUserResponse;
+  200: UpdateCurrentUserResponse;
 };
 
-export type UpdateCurrentUserResponse = UpdateCurrentUserResponses[keyof UpdateCurrentUserResponses];
+export type UpdateCurrentUserResponseBody = UpdateCurrentUserResponses[keyof UpdateCurrentUserResponses];
 
-export type FindAccountsByIdsData = {
+export type GetAccountsByIdsData = {
   body?: never;
   path?: never;
   query: {
@@ -1766,7 +1818,7 @@ export type FindAccountsByIdsData = {
   url: '/v1/admin/auth/accounts/';
 };
 
-export type FindAccountsByIdsErrors = {
+export type GetAccountsByIdsErrors = {
   /**
    * Невалидный или истёкший access-токен
    */
@@ -1785,16 +1837,16 @@ export type FindAccountsByIdsErrors = {
   500: ErrorResponse;
 };
 
-export type FindAccountsByIdsError = FindAccountsByIdsErrors[keyof FindAccountsByIdsErrors];
+export type GetAccountsByIdsError = GetAccountsByIdsErrors[keyof GetAccountsByIdsErrors];
 
-export type FindAccountsByIdsResponses = {
+export type GetAccountsByIdsResponses = {
   /**
    * Successful Response
    */
-  200: AdminAccountsResponse;
+  200: AdminGetAccountsByIdsResponse;
 };
 
-export type FindAccountsByIdsResponse = FindAccountsByIdsResponses[keyof FindAccountsByIdsResponses];
+export type GetAccountsByIdsResponseBody = GetAccountsByIdsResponses[keyof GetAccountsByIdsResponses];
 
 export type GetAccountOptionsData = {
   body?: never;
@@ -1824,12 +1876,12 @@ export type GetAccountOptionsResponses = {
   /**
    * Successful Response
    */
-  200: AdminAccountOptionsResponse;
+  200: AdminGetAccountOptionsResponse;
 };
 
-export type GetAccountOptionsResponse = GetAccountOptionsResponses[keyof GetAccountOptionsResponses];
+export type GetAccountOptionsResponseBody = GetAccountOptionsResponses[keyof GetAccountOptionsResponses];
 
-export type ListAccountsData = {
+export type GetAccountsData = {
   body?: never;
   path?: never;
   query?: {
@@ -1866,7 +1918,7 @@ export type ListAccountsData = {
   url: '/v1/admin/backoffice/accounts/';
 };
 
-export type ListAccountsErrors = {
+export type GetAccountsErrors = {
   /**
    * Невалидный или истёкший access-токен
    */
@@ -1885,16 +1937,16 @@ export type ListAccountsErrors = {
   500: ErrorResponse;
 };
 
-export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
+export type GetAccountsError = GetAccountsErrors[keyof GetAccountsErrors];
 
-export type ListAccountsResponses = {
+export type GetAccountsResponses = {
   /**
    * Successful Response
    */
-  200: AdminAccountsListResponse;
+  200: AdminGetAccountsResponse;
 };
 
-export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
+export type GetAccountsResponseBody = GetAccountsResponses[keyof GetAccountsResponses];
 
 export type GetMediaConfigData = {
   body?: never;
@@ -1924,10 +1976,10 @@ export type GetMediaConfigResponses = {
   /**
    * Successful Response
    */
-  200: AdminMediaConfigResponse;
+  200: AdminGetMediaConfigResponse;
 };
 
-export type GetMediaConfigResponse = GetMediaConfigResponses[keyof GetMediaConfigResponses];
+export type GetMediaConfigResponseBody = GetMediaConfigResponses[keyof GetMediaConfigResponses];
 
 export type UpdateMediaConfigData = {
   body: AdminUpdateMediaConfigRequest;
@@ -1968,4 +2020,4 @@ export type UpdateMediaConfigResponses = {
   204: void;
 };
 
-export type UpdateMediaConfigResponse = UpdateMediaConfigResponses[keyof UpdateMediaConfigResponses];
+export type UpdateMediaConfigResponseBody = UpdateMediaConfigResponses[keyof UpdateMediaConfigResponses];

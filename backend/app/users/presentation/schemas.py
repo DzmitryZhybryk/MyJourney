@@ -6,11 +6,21 @@ from pydantic.experimental.missing_sentinel import MISSING
 from app.shared.schemas.base import CamelModel
 
 
-class CurrentUserResponse(CamelModel):
+class ProfileFields(CamelModel):
+    """Профиль пользователя — общий для ответов чтения и правки."""
+
     model_config = ConfigDict(frozen=True)
 
     display_name: str
     marketing_emails_consent: bool
+
+
+class GetCurrentUserResponse(ProfileFields):
+    """Профиль текущего пользователя."""
+
+
+class UpdateCurrentUserResponse(ProfileFields):
+    """Профиль после правки."""
 
 
 class UpdateCurrentUserRequest(CamelModel):

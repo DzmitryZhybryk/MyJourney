@@ -58,7 +58,7 @@ CREATE_JOURNEY_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-JOURNEYS_FEED_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEYS_RESPONSES: Final[OpenAPIResponses] = {
     400: {
         "description": "Ошибка запроса ленты",
         "model": ErrorResponse,
@@ -97,7 +97,7 @@ JOURNEYS_FEED_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-JOURNEY_YEARS_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEY_YEARS_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,
@@ -118,7 +118,7 @@ JOURNEY_YEARS_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-JOURNEYS_MAP_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEYS_MAP_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,
@@ -139,7 +139,7 @@ JOURNEYS_MAP_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-JOURNEYS_GLOBE_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEYS_GLOBE_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,
@@ -160,7 +160,7 @@ JOURNEYS_GLOBE_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-MOVEMENTS_MAP_RESPONSES: Final[OpenAPIResponses] = {
+GET_MOVEMENTS_MAP_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,
@@ -236,7 +236,7 @@ MOVE_JOURNEY_RESPONSES: Final[OpenAPIResponses] = {
     404: _JOURNEY_NOT_FOUND,
 }
 
-JOURNEY_DISTANCE_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEY_DISTANCE_RESPONSES: Final[OpenAPIResponses] = {
     **_AUTHENTICATED_RESPONSES,
     400: {
         "description": "Ошибка в городах маршрута",

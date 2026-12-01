@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError } from "./errors";
 import { createQueryClient, shouldRetry } from "./queryClient";
-import { zFindAccountsByIdsQuery } from "./sdk";
+import { zGetAccountsByIdsQuery } from "./sdk";
 
 /** An `ApiError` with the given status; code and text do not matter for the retry policy. */
 function apiError(status: number): ApiError {
@@ -26,7 +26,7 @@ describe("shouldRetry", () => {
 
   it("не повторяет запрос, который схема отклонила ещё на клиенте", () => {
     const tooManyIds = Array.from({ length: 101 }, () => crypto.randomUUID());
-    const { error } = zFindAccountsByIdsQuery.safeParse({ ids: tooManyIds });
+    const { error } = zGetAccountsByIdsQuery.safeParse({ ids: tooManyIds });
 
     expect(error).toBeDefined();
     expect(shouldRetry(0, error as Error)).toBe(false);

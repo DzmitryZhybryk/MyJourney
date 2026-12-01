@@ -5,7 +5,7 @@ import { useOutletContext } from "react-router";
 import { Button, Loader, Text } from "@mantine/core";
 
 import { cityLabel, useCityNames } from "../../api/cityNames";
-import { zTransportTypeEnum, type MovementsMapResponse, type TransportTypeEnum } from "../../api/sdk";
+import { zTransportTypeEnum, type GetMovementsMapResponse, type TransportTypeEnum } from "../../api/sdk";
 import type { MapCountry } from "../../components/WorldMap";
 import { WORLD_VIEW_BOX, type ViewBox } from "../../components/worldProjection";
 import { GeoNamesAttribution } from "./GeoNamesAttribution";
@@ -36,7 +36,7 @@ interface MovementsData {
  *
  * Module-level (not an inline arrow): Query memoizes the `select` result by function reference.
  */
-function toMovementsData(response: MovementsMapResponse): MovementsData {
+function toMovementsData(response: GetMovementsMapResponse): MovementsData {
   return {
     firstYear: response.firstYear,
     lastYear: response.lastYear,

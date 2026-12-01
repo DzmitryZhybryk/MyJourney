@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import SecretStr
 
-from app.auth.application.schemas.commands import LoginCommand, RegistrationCommand
+from app.auth.application.schemas.commands import LoginCommand, RegisterCommand
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.auth import AuthService
 from app.auth.application.services.token_issuer import TokenIssuer
@@ -45,14 +45,14 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
     """Хеш пароля, учётка, профиль в users, refresh — одним коммитом, затем запрос подтверждения email."""
-    command = RegistrationCommand(
+    command = RegisterCommand(
         username="neo",
         email="neo@example.com",
         password=SecretStr("pw"),
         marketing_emails_consent=True,
     )
 
-    pair = await auth_service.register(command=command, client_metadata=_CLIENT_METADATA)
+    result = await auth_service.register(command=command, client_metadata=_CLIENT_METADATA)
 
     assert len(fake_user_credentials_repository.by_user_id) == 1
     stored = next(iter(fake_user_credentials_repository.by_user_id.values()))
@@ -67,7 +67,7 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
     assert created.marketing_emails_consent is True
     assert created.terms_accepted_at == stored.created_at
 
-    stored_hash = deterministic_hasher.digest(pair.refresh_token.secret.get_secret_value())
+    stored_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
     assert stored_hash in fake_refresh_token_repository.by_hash
 
     fake_auth_uow.commit_mock.assert_awaited_once()
@@ -81,7 +81,7 @@ async def test_register_publishes_account_changed_with_first_version(
     fake_event_publisher: FakeEventPublisher,
 ) -> None:
     """В сессии UoW публикуется снимок новой учётной записи с версией 1."""
-    command = RegistrationCommand(
+    command = RegisterCommand(
         username="neo",
         email="neo@example.com",
         password=SecretStr("pw"),
@@ -119,7 +119,7 @@ async def test_register_taken_email_raises_email_already_exists(
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(email="neo@example.com", username="existing"),
     )
-    command = RegistrationCommand(
+    command = RegisterCommand(
         username="neo",
         email=email,
         password=SecretStr("pw"),
@@ -142,7 +142,7 @@ async def test_register_users_creation_failure_does_not_commit(
 ) -> None:
     """Сбой создания профиля в users пробрасывается; ни коммита, ни запроса подтверждения."""
     fake_users_client.error = RuntimeError("users service down")
-    command = RegistrationCommand(
+    command = RegisterCommand(
         username="neo",
         email="neo@example.com",
         password=SecretStr("pw"),
@@ -167,7 +167,7 @@ async def test_register_taken_username_raises_username_already_exists(
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(email="taken@example.com", username="neo"),
     )
-    command = RegistrationCommand(
+    command = RegisterCommand(
         username=username,
         email="new@example.com",
         password=SecretStr("pw"),
@@ -201,12 +201,12 @@ async def test_login_with_email_returns_token_pair(
         ),
     )
 
-    pair = await auth_service.login(
+    result = await auth_service.login(
         command=LoginCommand(login=login, password=SecretStr("pw")),
         client_metadata=_CLIENT_METADATA,
     )
 
-    assert pair.access_token.get_secret_value()
+    assert result.token_pair.access_token.get_secret_value()
     assert len(fake_refresh_token_repository.by_hash) == 1
     fake_auth_uow.commit_mock.assert_awaited_once()
 
@@ -228,12 +228,12 @@ async def test_login_with_username_returns_token_pair(
         ),
     )
 
-    pair = await auth_service.login(
+    result = await auth_service.login(
         command=LoginCommand(login=login, password=SecretStr("pw")),
         client_metadata=_CLIENT_METADATA,
     )
 
-    assert pair.access_token.get_secret_value()
+    assert result.token_pair.access_token.get_secret_value()
     assert len(fake_refresh_token_repository.by_hash) == 1
 
 
@@ -356,10 +356,10 @@ async def test_refresh_rotates_token_and_returns_new_pair(
     )
     await fake_refresh_token_repository.insert_refresh_token(old_token)
 
-    pair = await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+    result = await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
     assert old_token.is_revoked
-    new_hash = deterministic_hasher.digest(pair.refresh_token.secret.get_secret_value())
+    new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
     assert new_hash != old_token.token_hash
     assert new_hash in fake_refresh_token_repository.by_hash
     assert not fake_refresh_token_repository.by_hash[new_hash].is_revoked

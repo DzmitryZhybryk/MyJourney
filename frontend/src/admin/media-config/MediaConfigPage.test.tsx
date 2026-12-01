@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { type AdminUpdateMediaConfigRequest, findAccountsByIdsQueryKey } from "../../api/sdk";
+import { type AdminUpdateMediaConfigRequest, getAccountsByIdsQueryKey } from "../../api/sdk";
 import { server, TEST_ADMIN_ACCOUNT, TEST_MEDIA_CONFIG } from "../../test/handlers";
 import {
   createTestQueryClient,
@@ -159,7 +159,7 @@ describe("MediaConfigPage", () => {
     const queryClient = createTestQueryClient();
     renderPage(queryClient);
 
-    const accountsKey = findAccountsByIdsQueryKey({ query: { ids: [TEST_ADMIN_ACCOUNT.id] } });
+    const accountsKey = getAccountsByIdsQueryKey({ query: { ids: [TEST_ADMIN_ACCOUNT.id] } });
     await waitFor(() => expect(queryClient.getQueryState(accountsKey)?.status).toBe("error"));
     expect(screen.getByText(TEST_ADMIN_ACCOUNT.id)).toBeInTheDocument();
     expect(screen.queryByText("Deleted account")).toBeNull();

@@ -417,7 +417,7 @@ async def test_journey_routes_without_token_return_401(client: AsyncClient, meth
     assert response.json()["code"] == "auth.invalid_access_token"
 
 
-async def test_list_journeys_returns_200_feed_page_in_camel_case_with_cursor(
+async def test_get_journeys_returns_200_feed_page_in_camel_case_with_cursor(
     client: AsyncClient,
     fake_journey_repository: FakeJourneyRepository,
     mint_access_token: Callable[..., str],
@@ -457,7 +457,7 @@ async def test_list_journeys_returns_200_feed_page_in_camel_case_with_cursor(
     assert second.json()["nextCursor"] is None
 
 
-async def test_list_journeys_year_and_transport_filters_returns_200_filtered(
+async def test_get_journeys_year_and_transport_filters_returns_200_filtered(
     client: AsyncClient,
     fake_journey_repository: FakeJourneyRepository,
     mint_access_token: Callable[..., str],
@@ -488,7 +488,7 @@ async def test_list_journeys_year_and_transport_filters_returns_200_filtered(
         ({"cursor": "not-a-cursor"}, "invalid_cursor"),
     ],
 )
-async def test_list_journeys_bad_query_returns_400(
+async def test_get_journeys_bad_query_returns_400(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
     params: dict[str, Any],
@@ -524,7 +524,7 @@ async def test_get_journey_years_returns_200_years_ascending(
     assert response.json() == {"years": [2019, 2021]}
 
 
-async def test_estimate_journey_distance_returns_200_great_circle_km(
+async def test_get_journey_distance_returns_200_great_circle_km(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:
@@ -546,7 +546,7 @@ async def test_estimate_journey_distance_returns_200_great_circle_km(
         (False, _ROUTE, "journeys.unknown_city"),
     ],
 )
-async def test_estimate_journey_distance_rejected_returns_400(
+async def test_get_journey_distance_rejected_returns_400(
     client: AsyncClient,
     fake_cities_client: FakeCitiesClient,
     mint_access_token: Callable[..., str],

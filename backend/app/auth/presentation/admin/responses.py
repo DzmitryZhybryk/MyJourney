@@ -6,7 +6,7 @@ from app.shared.exceptions.schemas import ErrorResponse
 from app.shared.infra.jwt import InvalidAccessTokenError, PermissionRequiredError
 from app.shared.types import OpenAPIResponses
 
-ACCOUNT_OPTIONS_RESPONSES: Final[OpenAPIResponses] = {
+GET_ACCOUNT_OPTIONS_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,
@@ -36,7 +36,7 @@ ACCOUNT_OPTIONS_RESPONSES: Final[OpenAPIResponses] = {
     },
 }
 
-FIND_ACCOUNTS_BY_IDS_RESPONSES: Final[OpenAPIResponses] = {
+GET_ACCOUNTS_BY_IDS_RESPONSES: Final[OpenAPIResponses] = {
     401: {
         "description": "Невалидный или истёкший access-токен",
         "model": ErrorResponse,

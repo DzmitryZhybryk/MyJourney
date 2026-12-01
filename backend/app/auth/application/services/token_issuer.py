@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import SecretStr
 
 from app.auth.application.schemas.metadata import ClientMetadata
-from app.auth.application.schemas.results import IssuedRefreshToken, TokenPairResult
+from app.auth.application.schemas.results import IssuedRefreshToken, TokenPair
 from app.auth.domain.entities import RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.permissions import expand_permissions
 from app.shared.infra.crypto import DeterministicHasherPort
@@ -94,9 +94,9 @@ class TokenIssuer:
         user_credentials_entity: UserCredentialsEntity,
         refresh_secret: str,
         refresh_token_entity: RefreshTokenEntity,
-    ) -> TokenPairResult:
+    ) -> TokenPair:
         """
-        Собирает ``TokenPairResult`` из credentials и пары plaintext/entity.
+        Собирает ``TokenPair`` из credentials и пары plaintext/entity.
 
         Scenarios:
             - регистрация
@@ -123,7 +123,7 @@ class TokenIssuer:
                 email_verified=user_credentials_entity.is_email_verified,
             ),
         )
-        return TokenPairResult(
+        return TokenPair(
             access_token=SecretStr(access_token),
             refresh_token=IssuedRefreshToken(
                 secret=SecretStr(refresh_secret),

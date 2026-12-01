@@ -17,7 +17,7 @@
 
 ## A journey stores a city as `city_id` plus country and coordinates from geo, never the name
 - The client sends only city ids. journeys asks geo once, before its own transaction, for the
-  country and coordinates of each city (`CitiesClientPort.find_city_locations`) and matches the
+  country and coordinates of each city (`CitiesClientPort.get_city_locations`) and matches the
   answer by `city_id`, never by position. geo knows nothing about its consumers.
 - The frontend gets names from geo (`/v1/geo/cities/resolve/`) in the UI language.
 - Why: journeys must not know about languages, and storing every language in a journey does not

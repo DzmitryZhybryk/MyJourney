@@ -177,7 +177,7 @@ class FakeEmailVerificationService(EmailVerificationService):
     """
     Подменяет реальный ``EmailVerificationService`` в тестах ``AuthService``.
 
-    ``__init__`` без зависимостей; ``request_email_verification`` лишь записывает
+    ``__init__`` без зависимостей; ``send_email_verification`` лишь записывает
     ``user_id`` в ``requested_user_ids`` — register-флоу проверяет, что верификация
     была запрошена, не дёргая настоящий сервис.
     """
@@ -185,5 +185,5 @@ class FakeEmailVerificationService(EmailVerificationService):
     def __init__(self) -> None:
         self.requested_user_ids: list[UUID] = []
 
-    async def request_email_verification(self, user_id: UUID) -> None:
+    async def send_email_verification(self, user_id: UUID) -> None:
         self.requested_user_ids.append(user_id)

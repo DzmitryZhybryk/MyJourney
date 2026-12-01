@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Loader, Text } from "@mantine/core";
 
 import { cityLabel, useCityNames } from "../../api/cityNames";
-import { getJourneysMapOptions, type JourneysMapResponse } from "../../api/sdk";
+import { getJourneysMapOptions, type GetJourneysMapResponse } from "../../api/sdk";
 import type { MapCountry } from "../../components/WorldMap";
 import { GeoNamesAttribution } from "./GeoNamesAttribution";
 import { JourneysLegendCard } from "./JourneysLegendCard";
@@ -26,7 +26,7 @@ const NO_COUNTRIES: readonly MapCountry[] = [];
  *
  * Module-level (not an inline arrow): Query memoizes the `select` result by function reference.
  */
-function toMapCountries(response: JourneysMapResponse): readonly MapCountry[] {
+function toMapCountries(response: GetJourneysMapResponse): readonly MapCountry[] {
   return response.countries.map((country) => ({
     id: country.countryCode,
     status: "visited",

@@ -3,22 +3,25 @@ import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/r
 import {
   getCurrentUserQueryKey,
   updateCurrentUserMutation,
-  type CurrentUserResponse,
+  type GetCurrentUserResponse,
   type Options,
   type UpdateCurrentUserData,
   type UpdateCurrentUserError,
+  type UpdateCurrentUserResponse,
 } from "../../api/sdk";
 import { isSessionInvalid } from "../../user/sessionInvalid";
 
 export type ProfileUpdate = UseMutationResult<
-  CurrentUserResponse,
+  UpdateCurrentUserResponse,
   UpdateCurrentUserError,
   Options<UpdateCurrentUserData>
 >;
 
 /**
- * PATCH of the profile. The response is the whole profile, so it replaces the cached `/me` and the
- * greeting and header follow without a second request. A gone account refetches `/me`: the
+ * PATCH of the profile. Its response carries every field of `/me`, so it replaces the cached `/me`
+ * and the greeting and header follow without a second request. The two are separate schemas, and the
+ * cache key carries no type: the explicit type argument turns a field only `/me` has into a compile
+ * error here instead of a field missing from the cache. A gone account refetches `/me`: the
  * current-user provider then sees the same code and logs out.
  */
 export function useProfileUpdate(): ProfileUpdate {
@@ -31,7 +34,7 @@ export function useProfileUpdate(): ProfileUpdate {
     // the cache is the newest profile; in parallel an older response could land last.
     scope: { id: "profile-update" },
     onSuccess: (profile) => {
-      queryClient.setQueryData(getCurrentUserQueryKey(), profile);
+      queryClient.setQueryData<GetCurrentUserResponse>(getCurrentUserQueryKey(), profile);
     },
     onError: (error) => {
       if (isSessionInvalid(error)) {

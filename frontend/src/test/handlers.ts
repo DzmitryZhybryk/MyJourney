@@ -14,20 +14,21 @@ import { setupServer } from "msw/node";
 
 import type {
   AccountItem,
-  AdminAccountsListResponse,
-  AdminMediaConfigResponse,
+  AdminGetAccountsResponse,
+  AdminGetMediaConfigResponse,
   CitySearchItem,
-  CurrentAccountResponse,
-  CurrentUserResponse,
+  GetCurrentAccountResponse,
+  GetCurrentUserResponse,
+  GetMovementsMapResponse,
+  GetUploadRulesResponse,
   JourneyFeedEntry,
-  MovementsMapResponse,
-  UploadRulesResponse,
+  UpdateCurrentUserRequest,
 } from "../api/sdk";
 
 const MEGABYTE = 1024 * 1024;
 
 /** Media config version 1, as the deploy seed writes it (no author). */
-export const TEST_MEDIA_CONFIG: AdminMediaConfigResponse = {
+export const TEST_MEDIA_CONFIG: AdminGetMediaConfigResponse = {
   version: 1,
   createdAt: "2026-11-19T11:00:00Z",
   createdBy: null,
@@ -49,7 +50,7 @@ export const TEST_ADMIN_ACCOUNT: AccountItem = {
  * One page of the admin account list: a full row, and a deleted row whose profile has not reached the
  * read model yet (profile fields null).
  */
-export const TEST_ACCOUNTS_PAGE: AdminAccountsListResponse = {
+export const TEST_ACCOUNTS_PAGE: AdminGetAccountsResponse = {
   items: [
     {
       userId: "33333333-3333-4333-8333-333333333333",
@@ -82,7 +83,7 @@ export const TEST_ACCOUNTS_PAGE: AdminAccountsListResponse = {
 };
 
 /** Public upload rules matching `TEST_MEDIA_CONFIG`, with the side axis from backend code. */
-export const TEST_UPLOAD_RULES: UploadRulesResponse = {
+export const TEST_UPLOAD_RULES: GetUploadRulesResponse = {
   avatar: { ...TEST_MEDIA_CONFIG.snapshot.avatar, minSideAxis: "short" },
   journeyPhoto: { ...TEST_MEDIA_CONFIG.snapshot.journeyPhoto, minSideAxis: "long" },
   journeyVideo: TEST_MEDIA_CONFIG.snapshot.journeyVideo,
@@ -163,13 +164,13 @@ export const TEST_ACCESS_TOKEN = makeAccessToken();
  * Current user profile (`/v1/users/me/`). A test with another name or an error overrides the
  * response via `server.use(...)`.
  */
-export const TEST_CURRENT_USER: CurrentUserResponse = {
+export const TEST_CURRENT_USER: GetCurrentUserResponse = {
   displayName: "traveler",
   marketingEmailsConsent: false,
 };
 
 /** Current account (`/v1/auth/me/`): login data shown in the header menu and on the profile page. */
-export const TEST_CURRENT_ACCOUNT: CurrentAccountResponse = {
+export const TEST_CURRENT_ACCOUNT: GetCurrentAccountResponse = {
   email: "traveler@example.com",
   username: "traveler_42",
   emailVerified: true,
@@ -187,7 +188,7 @@ const [MOSCOW_POINT, LONDON_POINT, PARIS_POINT] = GEO_CITIES.map(({ cityId, lati
  * Movements map without a transport filter: Moscow -> London in 2019 and 2021, back in 2020 (one
  * arc, arrows at both ends) and London -> Paris in 2022: journeys from 2019 to 2022.
  */
-export const MOVEMENTS_RESPONSE: MovementsMapResponse = {
+export const MOVEMENTS_RESPONSE: GetMovementsMapResponse = {
   firstYear: 2019,
   lastYear: 2022,
   connections: [
@@ -314,7 +315,7 @@ export const handlers = [
   http.get("/v1/users/me/", () => HttpResponse.json(TEST_CURRENT_USER)),
   // Profile edit, like the backend: fields absent from the body keep their value.
   http.patch("/v1/users/me/", async ({ request }) => {
-    const body = (await request.json()) as Partial<CurrentUserResponse>;
+    const body = (await request.json()) as UpdateCurrentUserRequest;
     return HttpResponse.json({ ...TEST_CURRENT_USER, ...body });
   }),
   http.get("/v1/auth/me/", () => HttpResponse.json(TEST_CURRENT_ACCOUNT)),

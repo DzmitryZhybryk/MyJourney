@@ -1,9 +1,9 @@
 import {
-  listJourneysInfiniteOptions,
+  getJourneysInfiniteOptions,
   zTransportTypeEnum,
+  type GetJourneysData,
+  type GetJourneysResponse,
   type JourneyFeedEntry,
-  type JourneysFeedResponse,
-  type ListJourneysData,
   type TransportTypeEnum,
 } from "../../../api/sdk";
 import type { YearRange } from "./yearRange";
@@ -53,7 +53,7 @@ export interface FeedYearGroup {
  * request is cancelled (Query cancels a request nobody awaits anymore since `queryFn` took the signal).
  */
 export function feedQueryOptions({ yearRange, transportTypes }: FeedFilters) {
-  const query: NonNullable<ListJourneysData["query"]> = {};
+  const query: NonNullable<GetJourneysData["query"]> = {};
   if (yearRange) {
     [query.yearFrom, query.yearTo] = yearRange;
   }
@@ -63,9 +63,9 @@ export function feedQueryOptions({ yearRange, transportTypes }: FeedFilters) {
   }
 
   const options = {
-    ...listJourneysInfiniteOptions({ query }),
+    ...getJourneysInfiniteOptions({ query }),
     initialPageParam: {},
-    getNextPageParam: (lastPage: JourneysFeedResponse) => lastPage.nextCursor ?? undefined,
+    getNextPageParam: (lastPage: GetJourneysResponse) => lastPage.nextCursor ?? undefined,
     staleTime: Infinity,
   };
   const fetchPage = options.queryFn;
@@ -94,9 +94,9 @@ export function feedQueryOptions({ yearRange, transportTypes }: FeedFilters) {
  * cursors, so there is nothing to load more with; it lives until the answer.
  */
 export function filterFeedPages(
-  pages: readonly JourneysFeedResponse[],
+  pages: readonly GetJourneysResponse[],
   { yearRange, transportTypes }: FeedFilters,
-): JourneysFeedResponse[] {
+): GetJourneysResponse[] {
   const isShown = (journey: JourneyFeedEntry) =>
     transportTypes.includes(journey.transportType) &&
     (!yearRange || (journey.traveledYear >= yearRange[0] && journey.traveledYear <= yearRange[1]));
@@ -108,7 +108,7 @@ export function filterFeedPages(
  * Whether the feed is loaded to the end: then a client-side selection from it equals the server's
  * answer. `pages` is `undefined` if the feed is not in the cache; returns `true` if there are no more pages.
  */
-export function isFeedFullyLoaded(pages: readonly JourneysFeedResponse[] | undefined): boolean {
+export function isFeedFullyLoaded(pages: readonly GetJourneysResponse[] | undefined): boolean {
   const lastPage = pages?.at(-1);
   return lastPage !== undefined && !lastPage.nextCursor;
 }
@@ -119,7 +119,7 @@ export function isFeedFullyLoaded(pages: readonly JourneysFeedResponse[] | undef
  * A journey that landed in two pages (rows shifted between requests) is shown once, where it was
  * first met. Years go in order of first appearance, i.e. as in the feed.
  */
-export function groupFeedByYear(pages: readonly JourneysFeedResponse[]): readonly FeedYearGroup[] {
+export function groupFeedByYear(pages: readonly GetJourneysResponse[]): readonly FeedYearGroup[] {
   const seen = new Set<string>();
   const groups = new Map<number, JourneyFeedEntry[]>();
   for (const journey of pages.flatMap((page) => page.items)) {

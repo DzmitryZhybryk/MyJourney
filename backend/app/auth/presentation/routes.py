@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import SecretStr
 
-from app.auth.application.schemas.commands import LoginCommand, RegistrationCommand, VerifyEmailCommand
+from app.auth.application.schemas.commands import LoginCommand, RegisterCommand, VerifyEmailCommand
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
@@ -28,10 +28,12 @@ from app.auth.presentation.responses import (
     VERIFY_EMAIL_RESPONSES,
 )
 from app.auth.presentation.schemas import (
-    CurrentAccountResponse,
+    GetCurrentAccountResponse,
     LoginRequest,
+    LoginResponse,
+    RefreshResponse,
     RegisterRequest,
-    TokenResponse,
+    RegisterResponse,
     VerifyEmailRequest,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
@@ -42,7 +44,7 @@ auth_router = APIRouter()
 @auth_router.post(
     "/register/",
     status_code=status.HTTP_201_CREATED,
-    response_model=TokenResponse,
+    response_model=RegisterResponse,
     responses=REGISTER_RESPONSES,
 )
 async def register(
@@ -51,22 +53,22 @@ async def register(
     body: RegisterRequest,
     client_metadata: Annotated[ClientMetadata, Depends(client_metadata_dependency)],
     auth_service: Annotated[AuthService, Depends(auth_service_dependency)],
-) -> TokenResponse:
-    command = RegistrationCommand(
+) -> RegisterResponse:
+    command = RegisterCommand(
         username=body.username,
         email=body.email,
         password=body.password,
         marketing_emails_consent=body.marketing_emails_consent,
     )
-    token_pair = await auth_service.register(command=command, client_metadata=client_metadata)
-    set_refresh_token_cookie(response=response, token_pair=token_pair)
-    return TokenResponse(access_token=token_pair.access_token.get_secret_value())
+    result = await auth_service.register(command=command, client_metadata=client_metadata)
+    set_refresh_token_cookie(response=response, token_pair=result.token_pair)
+    return RegisterResponse(access_token=result.token_pair.access_token.get_secret_value())
 
 
 @auth_router.post(
     "/login/",
     status_code=status.HTTP_200_OK,
-    response_model=TokenResponse,
+    response_model=LoginResponse,
     responses=LOGIN_RESPONSES,
 )
 async def login(
@@ -75,11 +77,11 @@ async def login(
     body: LoginRequest,
     client_metadata: Annotated[ClientMetadata, Depends(client_metadata_dependency)],
     auth_service: Annotated[AuthService, Depends(auth_service_dependency)],
-) -> TokenResponse:
+) -> LoginResponse:
     command = LoginCommand(login=body.login, password=body.password)
-    token_pair = await auth_service.login(command=command, client_metadata=client_metadata)
-    set_refresh_token_cookie(response=response, token_pair=token_pair)
-    return TokenResponse(access_token=token_pair.access_token.get_secret_value())
+    result = await auth_service.login(command=command, client_metadata=client_metadata)
+    set_refresh_token_cookie(response=response, token_pair=result.token_pair)
+    return LoginResponse(access_token=result.token_pair.access_token.get_secret_value())
 
 
 @auth_router.post(
@@ -100,7 +102,7 @@ async def logout(
 @auth_router.post(
     "/refresh/",
     status_code=status.HTTP_200_OK,
-    response_model=TokenResponse,
+    response_model=RefreshResponse,
     responses=REFRESH_RESPONSES,
 )
 async def refresh(
@@ -109,24 +111,24 @@ async def refresh(
     refresh_secret: Annotated[str, Depends(required_refresh_secret_dependency)],
     client_metadata: Annotated[ClientMetadata, Depends(client_metadata_dependency)],
     auth_service: Annotated[AuthService, Depends(auth_service_dependency)],
-) -> TokenResponse:
-    token_pair = await auth_service.refresh(refresh_secret=refresh_secret, client_metadata=client_metadata)
-    set_refresh_token_cookie(response=response, token_pair=token_pair)
-    return TokenResponse(access_token=token_pair.access_token.get_secret_value())
+) -> RefreshResponse:
+    result = await auth_service.refresh(refresh_secret=refresh_secret, client_metadata=client_metadata)
+    set_refresh_token_cookie(response=response, token_pair=result.token_pair)
+    return RefreshResponse(access_token=result.token_pair.access_token.get_secret_value())
 
 
 @auth_router.get(
     "/me/",
-    response_model=CurrentAccountResponse,
+    response_model=GetCurrentAccountResponse,
     responses=GET_CURRENT_ACCOUNT_RESPONSES,
 )
 async def get_current_account(
     *,
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     account_service: Annotated[AccountService, Depends(account_service_dependency)],
-) -> CurrentAccountResponse:
+) -> GetCurrentAccountResponse:
     result = await account_service.get_current_account(user_id)
-    return CurrentAccountResponse.model_validate(result, from_attributes=True)
+    return GetCurrentAccountResponse.model_validate(result, from_attributes=True)
 
 
 @auth_router.post(
@@ -139,7 +141,7 @@ async def send_email_verification(
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     email_verification_service: Annotated[EmailVerificationService, Depends(email_verification_service_dependency)],
 ) -> Response:
-    await email_verification_service.request_email_verification(user_id)
+    await email_verification_service.send_email_verification(user_id)
     # Явно пустое тело: 202 = «принято в асинхронную обработку» (письмо ставится в
     # очередь воркеру), клиенту нечего возвращать. Без этого FastAPI сериализовал бы
     # None в JSON `null` — не пустой, но и бессмысленный payload.

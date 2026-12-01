@@ -20,7 +20,7 @@ class CitySearchItem(CamelModel):
     population: int | None
 
 
-class CitySearchResponse(CamelModel):
+class SearchCitiesResponse(CamelModel):
     """Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения)."""
 
     model_config = ConfigDict(frozen=True)
@@ -28,7 +28,7 @@ class CitySearchResponse(CamelModel):
     items: tuple[CitySearchItem, ...]
 
 
-class ResolveCitiesRequest(CamelModel):
+class GetCityNamesRequest(CamelModel):
     """Запрос названий городов по их id на нужном языке."""
 
     city_ids: Annotated[list[UUID], Field(min_length=1, max_length=1000)]
@@ -44,7 +44,7 @@ class CityName(CamelModel):
     name: str
 
 
-class ResolveCitiesResponse(CamelModel):
+class GetCityNamesResponse(CamelModel):
     """Названия найденных городов; id, которых нет в газеттире, в ответ не попадают."""
 
     model_config = ConfigDict(frozen=True)

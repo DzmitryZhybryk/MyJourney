@@ -9,9 +9,7 @@ paths:
 `shared/` is sliced by **vertical**: each technical integration is a self-contained package with its
 lifecycle, clients, protocols and helpers. Before writing DB access, an HTTP client, email,
 background tasks, events between modules, JWT, hashing, pagination, manual ordering, logging, tracing or an exception base,
-look in `shared/` and reuse what is there. Layer rules — `layers.md`; component vs `@cache`
-factory — `component-lifecycle.md`; what a package's `__init__` exports and how to import from
-it — `imports.md`.
+look in `shared/` and reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
   a pool-owning component to copy from — `infra/db/postgres/component.py`.

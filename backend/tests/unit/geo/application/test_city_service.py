@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from structlog.testing import capture_logs
 
-from app.geo.application.schemas.commands import GetCitiesByIdsCommand, ResolveCitiesCommand, SearchCitiesCommand
+from app.geo.application.schemas.commands import GetCitiesByIdsCommand, GetCityNamesCommand, SearchCitiesCommand
 from app.geo.application.schemas.results import CityLocation
 from app.geo.application.services.city import CityService
 from app.geo.domain.enums import LanguageEnum
@@ -61,7 +61,7 @@ async def test_search_cities_resolves_names_under_language_and_flags_missing(
     )
 
 
-async def test_resolve_cities_returns_names_in_requested_language_with_en_fallback(
+async def test_get_city_names_returns_names_in_requested_language_with_en_fallback(
     city_service: CityService,
     fake_city_repository: FakeCityRepository,
     fake_geo_uow: FakeGeoUnitOfWork,
@@ -71,15 +71,15 @@ async def test_resolve_cities_returns_names_in_requested_language_with_en_fallba
     mostar = make_city(en="Mostar", ru=None, country_code="BA")
     fake_city_repository.cities.extend([moscow, mostar])
 
-    result = await city_service.resolve_cities(
-        ResolveCitiesCommand(city_ids=(moscow.city_id, mostar.city_id), language=LanguageEnum.RU),
+    result = await city_service.get_city_names(
+        GetCityNamesCommand(city_ids=(moscow.city_id, mostar.city_id), language=LanguageEnum.RU),
     )
 
     assert {item.city_id: item.name for item in result.items} == {moscow.city_id: "Москва", mostar.city_id: "Mostar"}
     assert fake_geo_uow.transactions_started == 1
 
 
-async def test_resolve_cities_omits_unknown_ids_and_warns(
+async def test_get_city_names_omits_unknown_ids_and_warns(
     city_service: CityService,
     fake_city_repository: FakeCityRepository,
 ) -> None:
@@ -89,8 +89,8 @@ async def test_resolve_cities_omits_unknown_ids_and_warns(
     unknown_id = uuid4()
 
     with capture_logs() as logs:
-        result = await city_service.resolve_cities(
-            ResolveCitiesCommand(city_ids=(moscow.city_id, unknown_id), language=LanguageEnum.EN),
+        result = await city_service.get_city_names(
+            GetCityNamesCommand(city_ids=(moscow.city_id, unknown_id), language=LanguageEnum.EN),
         )
 
     assert [item.city_id for item in result.items] == [moscow.city_id]
@@ -100,19 +100,19 @@ async def test_resolve_cities_omits_unknown_ids_and_warns(
     assert warning["city_ids"] == [unknown_id]
 
 
-async def test_resolve_cities_many_unknown_logs_count_and_sample(city_service: CityService) -> None:
+async def test_get_city_names_many_unknown_logs_count_and_sample(city_service: CityService) -> None:
     """При множестве неизвестных id в лог идут их число и первые 10, а не весь список."""
     unknown_ids = [uuid4() for _ in range(25)]
 
     with capture_logs() as logs:
-        await city_service.resolve_cities(ResolveCitiesCommand(city_ids=tuple(unknown_ids), language=LanguageEnum.EN))
+        await city_service.get_city_names(GetCityNamesCommand(city_ids=tuple(unknown_ids), language=LanguageEnum.EN))
 
     [warning] = [log for log in logs if log["event"] == "geo.city_ids_unknown"]
     assert warning["count"] == 25
     assert warning["city_ids"] == sorted(unknown_ids)[:10]
 
 
-async def test_resolve_cities_all_known_does_not_warn(
+async def test_get_city_names_all_known_does_not_warn(
     city_service: CityService,
     fake_city_repository: FakeCityRepository,
 ) -> None:
@@ -121,7 +121,7 @@ async def test_resolve_cities_all_known_does_not_warn(
     fake_city_repository.cities.append(moscow)
 
     with capture_logs() as logs:
-        await city_service.resolve_cities(ResolveCitiesCommand(city_ids=(moscow.city_id,), language=LanguageEnum.EN))
+        await city_service.get_city_names(GetCityNamesCommand(city_ids=(moscow.city_id,), language=LanguageEnum.EN))
 
     assert [log for log in logs if log["event"] == "geo.city_ids_unknown"] == []
 

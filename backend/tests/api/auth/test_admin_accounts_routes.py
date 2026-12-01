@@ -17,7 +17,7 @@ _PATH: Final[str] = "/v1/admin/auth/accounts/"
 _OPTIONS_PATH: Final[str] = "/v1/admin/auth/account-options/"
 
 
-async def test_find_accounts_by_ids_admin_token_returns_200_email_and_deleted_flag(
+async def test_get_accounts_by_ids_admin_token_returns_200_email_and_deleted_flag(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
@@ -47,7 +47,7 @@ async def test_find_accounts_by_ids_admin_token_returns_200_email_and_deleted_fl
     ]
 
 
-async def test_find_accounts_by_ids_user_token_returns_403(
+async def test_get_accounts_by_ids_user_token_returns_403(
     client: AsyncClient,
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
@@ -59,7 +59,7 @@ async def test_find_accounts_by_ids_user_token_returns_403(
     assert (response.status_code, response.json()["code"]) == (403, "permission_required")
 
 
-async def test_find_accounts_by_ids_without_token_returns_401(client: AsyncClient) -> None:
+async def test_get_accounts_by_ids_without_token_returns_401(client: AsyncClient) -> None:
     """401 без Bearer."""
     response = await client.get(_PATH, params={"ids": [str(uuid4())]})
 
@@ -74,7 +74,7 @@ async def test_find_accounts_by_ids_without_token_returns_401(client: AsyncClien
         pytest.param(["not-a-uuid"], id="malformed"),
     ],
 )
-async def test_find_accounts_by_ids_invalid_ids_returns_422(
+async def test_get_accounts_by_ids_invalid_ids_returns_422(
     client: AsyncClient,
     issue_access_token: Callable[[UserCredentialsEntity], str],
     ids: list[str],

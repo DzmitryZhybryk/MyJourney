@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createJourney, deleteJourney, estimateJourneyDistance, findAccountsByIds, getAccountOptions, getCurrentAccount, getCurrentUser, getJourneysGlobe, getJourneysMap, getJourneyYears, getMediaConfig, getMovementsMap, getUploadRules, healthz, listAccounts, listJourneys, login, logout, moveJourney, type Options, refresh, register, resolveCities, searchCities, sendEmailVerification, updateCurrentUser, updateJourney, updateMediaConfig, verifyEmail } from '../sdk.gen';
-import type { CreateJourneyData, CreateJourneyError, DeleteJourneyData, DeleteJourneyError, DeleteJourneyResponse, EstimateJourneyDistanceData, EstimateJourneyDistanceError, EstimateJourneyDistanceResponse, FindAccountsByIdsData, FindAccountsByIdsError, FindAccountsByIdsResponse, GetAccountOptionsData, GetAccountOptionsError, GetAccountOptionsResponse, GetCurrentAccountData, GetCurrentAccountError, GetCurrentAccountResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetJourneysGlobeData, GetJourneysGlobeError, GetJourneysGlobeResponse, GetJourneysMapData, GetJourneysMapError, GetJourneysMapResponse, GetJourneyYearsData, GetJourneyYearsError, GetJourneyYearsResponse, GetMediaConfigData, GetMediaConfigError, GetMediaConfigResponse, GetMovementsMapData, GetMovementsMapError, GetMovementsMapResponse, GetUploadRulesData, GetUploadRulesError, GetUploadRulesResponse, HealthzData, ListAccountsData, ListAccountsError, ListAccountsResponse, ListJourneysData, ListJourneysError, ListJourneysResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MoveJourneyData, MoveJourneyError, MoveJourneyResponse2, RefreshData, RefreshError, RefreshResponse, RegisterData, RegisterError, RegisterResponse, ResolveCitiesData, ResolveCitiesError, ResolveCitiesResponse2, SearchCitiesData, SearchCitiesError, SearchCitiesResponse, SendEmailVerificationData, SendEmailVerificationError, UpdateCurrentUserData, UpdateCurrentUserError, UpdateCurrentUserResponse, UpdateJourneyData, UpdateJourneyError, UpdateJourneyResponse, UpdateMediaConfigData, UpdateMediaConfigError, UpdateMediaConfigResponse, VerifyEmailData, VerifyEmailError, VerifyEmailResponse } from '../types.gen';
+import { createJourney, deleteJourney, getAccountOptions, getAccounts, getAccountsByIds, getCityNames, getCurrentAccount, getCurrentUser, getJourneyDistance, getJourneys, getJourneysGlobe, getJourneysMap, getJourneyYears, getMediaConfig, getMovementsMap, getUploadRules, healthz, login, logout, moveJourney, type Options, refresh, register, searchCities, sendEmailVerification, updateCurrentUser, updateJourney, updateMediaConfig, verifyEmail } from '../sdk.gen';
+import type { CreateJourneyData, CreateJourneyError, DeleteJourneyData, DeleteJourneyError, DeleteJourneyResponseBody, GetAccountOptionsData, GetAccountOptionsError, GetAccountOptionsResponseBody, GetAccountsByIdsData, GetAccountsByIdsError, GetAccountsByIdsResponseBody, GetAccountsData, GetAccountsError, GetAccountsResponseBody, GetCityNamesData, GetCityNamesError, GetCityNamesResponseBody, GetCurrentAccountData, GetCurrentAccountError, GetCurrentAccountResponseBody, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponseBody, GetJourneyDistanceData, GetJourneyDistanceError, GetJourneyDistanceResponseBody, GetJourneysData, GetJourneysError, GetJourneysGlobeData, GetJourneysGlobeError, GetJourneysGlobeResponseBody, GetJourneysMapData, GetJourneysMapError, GetJourneysMapResponseBody, GetJourneysResponseBody, GetJourneyYearsData, GetJourneyYearsError, GetJourneyYearsResponseBody, GetMediaConfigData, GetMediaConfigError, GetMediaConfigResponseBody, GetMovementsMapData, GetMovementsMapError, GetMovementsMapResponseBody, GetUploadRulesData, GetUploadRulesError, GetUploadRulesResponseBody, HealthzData, LoginData, LoginError, LoginResponseBody, LogoutData, LogoutError, LogoutResponseBody, MoveJourneyData, MoveJourneyError, MoveJourneyResponseBody, RefreshData, RefreshError, RefreshResponseBody, RegisterData, RegisterError, RegisterResponseBody, SearchCitiesData, SearchCitiesError, SearchCitiesResponseBody, SendEmailVerificationData, SendEmailVerificationError, UpdateCurrentUserData, UpdateCurrentUserError, UpdateCurrentUserResponseBody, UpdateJourneyData, UpdateJourneyError, UpdateJourneyResponseBody, UpdateMediaConfigData, UpdateMediaConfigError, UpdateMediaConfigResponseBody, VerifyEmailData, VerifyEmailError, VerifyEmailResponseBody } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -68,8 +68,8 @@ export const healthzOptions = (options?: Options<HealthzData>) => queryOptions<u
 /**
  * Register
  */
-export const registerMutation = (options?: Partial<Options<RegisterData>>): UseMutationOptions<RegisterResponse, RegisterError, Options<RegisterData>> => {
-  const mutationOptions: UseMutationOptions<RegisterResponse, RegisterError, Options<RegisterData>> = {
+export const registerMutation = (options?: Partial<Options<RegisterData>>): UseMutationOptions<RegisterResponseBody, RegisterError, Options<RegisterData>> => {
+  const mutationOptions: UseMutationOptions<RegisterResponseBody, RegisterError, Options<RegisterData>> = {
     mutationFn: async (fnOptions) => await register({
       ...options,
       ...fnOptions,
@@ -82,8 +82,8 @@ export const registerMutation = (options?: Partial<Options<RegisterData>>): UseM
 /**
  * Login
  */
-export const loginMutation = (options?: Partial<Options<LoginData>>): UseMutationOptions<LoginResponse, LoginError, Options<LoginData>> => {
-  const mutationOptions: UseMutationOptions<LoginResponse, LoginError, Options<LoginData>> = {
+export const loginMutation = (options?: Partial<Options<LoginData>>): UseMutationOptions<LoginResponseBody, LoginError, Options<LoginData>> => {
+  const mutationOptions: UseMutationOptions<LoginResponseBody, LoginError, Options<LoginData>> = {
     mutationFn: async (fnOptions) => await login({
       ...options,
       ...fnOptions,
@@ -96,8 +96,8 @@ export const loginMutation = (options?: Partial<Options<LoginData>>): UseMutatio
 /**
  * Logout
  */
-export const logoutMutation = (options?: Partial<Options<LogoutData>>): UseMutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> => {
-  const mutationOptions: UseMutationOptions<LogoutResponse, LogoutError, Options<LogoutData>> = {
+export const logoutMutation = (options?: Partial<Options<LogoutData>>): UseMutationOptions<LogoutResponseBody, LogoutError, Options<LogoutData>> => {
+  const mutationOptions: UseMutationOptions<LogoutResponseBody, LogoutError, Options<LogoutData>> = {
     mutationFn: async (fnOptions) => await logout({
       ...options,
       ...fnOptions,
@@ -110,8 +110,8 @@ export const logoutMutation = (options?: Partial<Options<LogoutData>>): UseMutat
 /**
  * Refresh
  */
-export const refreshMutation = (options?: Partial<Options<RefreshData>>): UseMutationOptions<RefreshResponse, RefreshError, Options<RefreshData>> => {
-  const mutationOptions: UseMutationOptions<RefreshResponse, RefreshError, Options<RefreshData>> = {
+export const refreshMutation = (options?: Partial<Options<RefreshData>>): UseMutationOptions<RefreshResponseBody, RefreshError, Options<RefreshData>> => {
+  const mutationOptions: UseMutationOptions<RefreshResponseBody, RefreshError, Options<RefreshData>> = {
     mutationFn: async (fnOptions) => await refresh({
       ...options,
       ...fnOptions,
@@ -126,7 +126,7 @@ export const getCurrentAccountQueryKey = (options?: Options<GetCurrentAccountDat
 /**
  * Get Current Account
  */
-export const getCurrentAccountOptions = (options?: Options<GetCurrentAccountData>) => queryOptions<GetCurrentAccountResponse, GetCurrentAccountError, GetCurrentAccountResponse, ReturnType<typeof getCurrentAccountQueryKey>>({
+export const getCurrentAccountOptions = (options?: Options<GetCurrentAccountData>) => queryOptions<GetCurrentAccountResponseBody, GetCurrentAccountError, GetCurrentAccountResponseBody, ReturnType<typeof getCurrentAccountQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getCurrentAccount({
     ...options,
     ...queryKey[0],
@@ -153,8 +153,8 @@ export const sendEmailVerificationMutation = (options?: Partial<Options<SendEmai
 /**
  * Verify Email
  */
-export const verifyEmailMutation = (options?: Partial<Options<VerifyEmailData>>): UseMutationOptions<VerifyEmailResponse, VerifyEmailError, Options<VerifyEmailData>> => {
-  const mutationOptions: UseMutationOptions<VerifyEmailResponse, VerifyEmailError, Options<VerifyEmailData>> = {
+export const verifyEmailMutation = (options?: Partial<Options<VerifyEmailData>>): UseMutationOptions<VerifyEmailResponseBody, VerifyEmailError, Options<VerifyEmailData>> => {
+  const mutationOptions: UseMutationOptions<VerifyEmailResponseBody, VerifyEmailError, Options<VerifyEmailData>> = {
     mutationFn: async (fnOptions) => await verifyEmail({
       ...options,
       ...fnOptions,
@@ -169,7 +169,7 @@ export const searchCitiesQueryKey = (options: Options<SearchCitiesData>) => crea
 /**
  * Search Cities
  */
-export const searchCitiesOptions = (options: Options<SearchCitiesData>) => queryOptions<SearchCitiesResponse, SearchCitiesError, SearchCitiesResponse, ReturnType<typeof searchCitiesQueryKey>>({
+export const searchCitiesOptions = (options: Options<SearchCitiesData>) => queryOptions<SearchCitiesResponseBody, SearchCitiesError, SearchCitiesResponseBody, ReturnType<typeof searchCitiesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await searchCities({
     ...options,
     ...queryKey[0],
@@ -180,11 +180,11 @@ export const searchCitiesOptions = (options: Options<SearchCitiesData>) => query
 });
 
 /**
- * Resolve Cities
+ * Get City Names
  */
-export const resolveCitiesMutation = (options?: Partial<Options<ResolveCitiesData>>): UseMutationOptions<ResolveCitiesResponse2, ResolveCitiesError, Options<ResolveCitiesData>> => {
-  const mutationOptions: UseMutationOptions<ResolveCitiesResponse2, ResolveCitiesError, Options<ResolveCitiesData>> = {
-    mutationFn: async (fnOptions) => await resolveCities({
+export const getCityNamesMutation = (options?: Partial<Options<GetCityNamesData>>): UseMutationOptions<GetCityNamesResponseBody, GetCityNamesError, Options<GetCityNamesData>> => {
+  const mutationOptions: UseMutationOptions<GetCityNamesResponseBody, GetCityNamesError, Options<GetCityNamesData>> = {
+    mutationFn: async (fnOptions) => await getCityNames({
       ...options,
       ...fnOptions,
       throwOnError: true
@@ -193,19 +193,19 @@ export const resolveCitiesMutation = (options?: Partial<Options<ResolveCitiesDat
   return mutationOptions;
 };
 
-export const listJourneysQueryKey = (options?: Options<ListJourneysData>) => createQueryKey('listJourneys', options);
+export const getJourneysQueryKey = (options?: Options<GetJourneysData>) => createQueryKey('getJourneys', options);
 
 /**
- * List Journeys
+ * Get Journeys
  */
-export const listJourneysOptions = (options?: Options<ListJourneysData>) => queryOptions<ListJourneysResponse, ListJourneysError, ListJourneysResponse, ReturnType<typeof listJourneysQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => await listJourneys({
+export const getJourneysOptions = (options?: Options<GetJourneysData>) => queryOptions<GetJourneysResponseBody, GetJourneysError, GetJourneysResponseBody, ReturnType<typeof getJourneysQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => await getJourneys({
     ...options,
     ...queryKey[0],
     signal,
     throwOnError: true
   }),
-  queryKey: listJourneysQueryKey(options)
+  queryKey: getJourneysQueryKey(options)
 });
 
 const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
@@ -237,31 +237,31 @@ const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'hea
   return params as unknown as typeof page;
 };
 
-export const listJourneysInfiniteQueryKey = (options?: Options<ListJourneysData>): QueryKey<Options<ListJourneysData>> => createQueryKey('listJourneys', options, true);
+export const getJourneysInfiniteQueryKey = (options?: Options<GetJourneysData>): QueryKey<Options<GetJourneysData>> => createQueryKey('getJourneys', options, true);
 
 /**
- * List Journeys
+ * Get Journeys
  */
-export const listJourneysInfiniteOptions = (options?: Options<ListJourneysData>) => {
-  const opts = infiniteQueryOptions<ListJourneysResponse, ListJourneysError, InfiniteData<ListJourneysResponse>, QueryKey<Options<ListJourneysData>>, string | null | Pick<QueryKey<Options<ListJourneysData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+export const getJourneysInfiniteOptions = (options?: Options<GetJourneysData>) => {
+  const opts = infiniteQueryOptions<GetJourneysResponseBody, GetJourneysError, InfiniteData<GetJourneysResponseBody>, QueryKey<Options<GetJourneysData>>, string | null | Pick<QueryKey<Options<GetJourneysData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
   // @ts-ignore
   {
     queryFn: async ({ pageParam, queryKey, signal }) => {
       // @ts-ignore
-      const page: Pick<QueryKey<Options<ListJourneysData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+      const page: Pick<QueryKey<Options<GetJourneysData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
         query: {
           cursor: pageParam
         }
       };
       const params = createInfiniteParams(queryKey, page);
-      return await listJourneys({
+      return await getJourneys({
         ...options,
         ...params,
         signal,
         throwOnError: true
       });
     },
-    queryKey: listJourneysInfiniteQueryKey(options)
+    queryKey: getJourneysInfiniteQueryKey(options)
   });
   return opts as Omit<typeof opts, 'initialData'>;
 };
@@ -283,8 +283,8 @@ export const createJourneyMutation = (options?: Partial<Options<CreateJourneyDat
 /**
  * Delete Journey
  */
-export const deleteJourneyMutation = (options?: Partial<Options<DeleteJourneyData>>): UseMutationOptions<DeleteJourneyResponse, DeleteJourneyError, Options<DeleteJourneyData>> => {
-  const mutationOptions: UseMutationOptions<DeleteJourneyResponse, DeleteJourneyError, Options<DeleteJourneyData>> = {
+export const deleteJourneyMutation = (options?: Partial<Options<DeleteJourneyData>>): UseMutationOptions<DeleteJourneyResponseBody, DeleteJourneyError, Options<DeleteJourneyData>> => {
+  const mutationOptions: UseMutationOptions<DeleteJourneyResponseBody, DeleteJourneyError, Options<DeleteJourneyData>> = {
     mutationFn: async (fnOptions) => await deleteJourney({
       ...options,
       ...fnOptions,
@@ -297,8 +297,8 @@ export const deleteJourneyMutation = (options?: Partial<Options<DeleteJourneyDat
 /**
  * Update Journey
  */
-export const updateJourneyMutation = (options?: Partial<Options<UpdateJourneyData>>): UseMutationOptions<UpdateJourneyResponse, UpdateJourneyError, Options<UpdateJourneyData>> => {
-  const mutationOptions: UseMutationOptions<UpdateJourneyResponse, UpdateJourneyError, Options<UpdateJourneyData>> = {
+export const updateJourneyMutation = (options?: Partial<Options<UpdateJourneyData>>): UseMutationOptions<UpdateJourneyResponseBody, UpdateJourneyError, Options<UpdateJourneyData>> => {
+  const mutationOptions: UseMutationOptions<UpdateJourneyResponseBody, UpdateJourneyError, Options<UpdateJourneyData>> = {
     mutationFn: async (fnOptions) => await updateJourney({
       ...options,
       ...fnOptions,
@@ -311,8 +311,8 @@ export const updateJourneyMutation = (options?: Partial<Options<UpdateJourneyDat
 /**
  * Move Journey
  */
-export const moveJourneyMutation = (options?: Partial<Options<MoveJourneyData>>): UseMutationOptions<MoveJourneyResponse2, MoveJourneyError, Options<MoveJourneyData>> => {
-  const mutationOptions: UseMutationOptions<MoveJourneyResponse2, MoveJourneyError, Options<MoveJourneyData>> = {
+export const moveJourneyMutation = (options?: Partial<Options<MoveJourneyData>>): UseMutationOptions<MoveJourneyResponseBody, MoveJourneyError, Options<MoveJourneyData>> => {
+  const mutationOptions: UseMutationOptions<MoveJourneyResponseBody, MoveJourneyError, Options<MoveJourneyData>> = {
     mutationFn: async (fnOptions) => await moveJourney({
       ...options,
       ...fnOptions,
@@ -322,19 +322,19 @@ export const moveJourneyMutation = (options?: Partial<Options<MoveJourneyData>>)
   return mutationOptions;
 };
 
-export const estimateJourneyDistanceQueryKey = (options: Options<EstimateJourneyDistanceData>) => createQueryKey('estimateJourneyDistance', options);
+export const getJourneyDistanceQueryKey = (options: Options<GetJourneyDistanceData>) => createQueryKey('getJourneyDistance', options);
 
 /**
- * Estimate Journey Distance
+ * Get Journey Distance
  */
-export const estimateJourneyDistanceOptions = (options: Options<EstimateJourneyDistanceData>) => queryOptions<EstimateJourneyDistanceResponse, EstimateJourneyDistanceError, EstimateJourneyDistanceResponse, ReturnType<typeof estimateJourneyDistanceQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => await estimateJourneyDistance({
+export const getJourneyDistanceOptions = (options: Options<GetJourneyDistanceData>) => queryOptions<GetJourneyDistanceResponseBody, GetJourneyDistanceError, GetJourneyDistanceResponseBody, ReturnType<typeof getJourneyDistanceQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => await getJourneyDistance({
     ...options,
     ...queryKey[0],
     signal,
     throwOnError: true
   }),
-  queryKey: estimateJourneyDistanceQueryKey(options)
+  queryKey: getJourneyDistanceQueryKey(options)
 });
 
 export const getJourneyYearsQueryKey = (options?: Options<GetJourneyYearsData>) => createQueryKey('getJourneyYears', options);
@@ -342,7 +342,7 @@ export const getJourneyYearsQueryKey = (options?: Options<GetJourneyYearsData>) 
 /**
  * Get Journey Years
  */
-export const getJourneyYearsOptions = (options?: Options<GetJourneyYearsData>) => queryOptions<GetJourneyYearsResponse, GetJourneyYearsError, GetJourneyYearsResponse, ReturnType<typeof getJourneyYearsQueryKey>>({
+export const getJourneyYearsOptions = (options?: Options<GetJourneyYearsData>) => queryOptions<GetJourneyYearsResponseBody, GetJourneyYearsError, GetJourneyYearsResponseBody, ReturnType<typeof getJourneyYearsQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getJourneyYears({
     ...options,
     ...queryKey[0],
@@ -357,7 +357,7 @@ export const getJourneysMapQueryKey = (options?: Options<GetJourneysMapData>) =>
 /**
  * Get Journeys Map
  */
-export const getJourneysMapOptions = (options?: Options<GetJourneysMapData>) => queryOptions<GetJourneysMapResponse, GetJourneysMapError, GetJourneysMapResponse, ReturnType<typeof getJourneysMapQueryKey>>({
+export const getJourneysMapOptions = (options?: Options<GetJourneysMapData>) => queryOptions<GetJourneysMapResponseBody, GetJourneysMapError, GetJourneysMapResponseBody, ReturnType<typeof getJourneysMapQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getJourneysMap({
     ...options,
     ...queryKey[0],
@@ -372,7 +372,7 @@ export const getJourneysGlobeQueryKey = (options?: Options<GetJourneysGlobeData>
 /**
  * Get Journeys Globe
  */
-export const getJourneysGlobeOptions = (options?: Options<GetJourneysGlobeData>) => queryOptions<GetJourneysGlobeResponse, GetJourneysGlobeError, GetJourneysGlobeResponse, ReturnType<typeof getJourneysGlobeQueryKey>>({
+export const getJourneysGlobeOptions = (options?: Options<GetJourneysGlobeData>) => queryOptions<GetJourneysGlobeResponseBody, GetJourneysGlobeError, GetJourneysGlobeResponseBody, ReturnType<typeof getJourneysGlobeQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getJourneysGlobe({
     ...options,
     ...queryKey[0],
@@ -387,7 +387,7 @@ export const getMovementsMapQueryKey = (options?: Options<GetMovementsMapData>) 
 /**
  * Get Movements Map
  */
-export const getMovementsMapOptions = (options?: Options<GetMovementsMapData>) => queryOptions<GetMovementsMapResponse, GetMovementsMapError, GetMovementsMapResponse, ReturnType<typeof getMovementsMapQueryKey>>({
+export const getMovementsMapOptions = (options?: Options<GetMovementsMapData>) => queryOptions<GetMovementsMapResponseBody, GetMovementsMapError, GetMovementsMapResponseBody, ReturnType<typeof getMovementsMapQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getMovementsMap({
     ...options,
     ...queryKey[0],
@@ -404,7 +404,7 @@ export const getUploadRulesQueryKey = (options?: Options<GetUploadRulesData>) =>
  *
  * Текущие правила загрузки каждого вида файла: размер, форматы, минимальная сторона. Без авторизации.
  */
-export const getUploadRulesOptions = (options?: Options<GetUploadRulesData>) => queryOptions<GetUploadRulesResponse, GetUploadRulesError, GetUploadRulesResponse, ReturnType<typeof getUploadRulesQueryKey>>({
+export const getUploadRulesOptions = (options?: Options<GetUploadRulesData>) => queryOptions<GetUploadRulesResponseBody, GetUploadRulesError, GetUploadRulesResponseBody, ReturnType<typeof getUploadRulesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getUploadRules({
     ...options,
     ...queryKey[0],
@@ -419,7 +419,7 @@ export const getCurrentUserQueryKey = (options?: Options<GetCurrentUserData>) =>
 /**
  * Get Current User
  */
-export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => queryOptions<GetCurrentUserResponse, GetCurrentUserError, GetCurrentUserResponse, ReturnType<typeof getCurrentUserQueryKey>>({
+export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => queryOptions<GetCurrentUserResponseBody, GetCurrentUserError, GetCurrentUserResponseBody, ReturnType<typeof getCurrentUserQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getCurrentUser({
     ...options,
     ...queryKey[0],
@@ -432,8 +432,8 @@ export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => 
 /**
  * Update Current User
  */
-export const updateCurrentUserMutation = (options?: Partial<Options<UpdateCurrentUserData>>): UseMutationOptions<UpdateCurrentUserResponse, UpdateCurrentUserError, Options<UpdateCurrentUserData>> => {
-  const mutationOptions: UseMutationOptions<UpdateCurrentUserResponse, UpdateCurrentUserError, Options<UpdateCurrentUserData>> = {
+export const updateCurrentUserMutation = (options?: Partial<Options<UpdateCurrentUserData>>): UseMutationOptions<UpdateCurrentUserResponseBody, UpdateCurrentUserError, Options<UpdateCurrentUserData>> => {
+  const mutationOptions: UseMutationOptions<UpdateCurrentUserResponseBody, UpdateCurrentUserError, Options<UpdateCurrentUserData>> = {
     mutationFn: async (fnOptions) => await updateCurrentUser({
       ...options,
       ...fnOptions,
@@ -443,21 +443,21 @@ export const updateCurrentUserMutation = (options?: Partial<Options<UpdateCurren
   return mutationOptions;
 };
 
-export const findAccountsByIdsQueryKey = (options: Options<FindAccountsByIdsData>) => createQueryKey('findAccountsByIds', options);
+export const getAccountsByIdsQueryKey = (options: Options<GetAccountsByIdsData>) => createQueryKey('getAccountsByIds', options);
 
 /**
- * Find Accounts By Ids
+ * Get Accounts By Ids
  *
  * Учётные записи по id, удалённые с `isDeleted: true`; id без записи пропускается. Право `auth.accounts.read`.
  */
-export const findAccountsByIdsOptions = (options: Options<FindAccountsByIdsData>) => queryOptions<FindAccountsByIdsResponse, FindAccountsByIdsError, FindAccountsByIdsResponse, ReturnType<typeof findAccountsByIdsQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => await findAccountsByIds({
+export const getAccountsByIdsOptions = (options: Options<GetAccountsByIdsData>) => queryOptions<GetAccountsByIdsResponseBody, GetAccountsByIdsError, GetAccountsByIdsResponseBody, ReturnType<typeof getAccountsByIdsQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => await getAccountsByIds({
     ...options,
     ...queryKey[0],
     signal,
     throwOnError: true
   }),
-  queryKey: findAccountsByIdsQueryKey(options)
+  queryKey: getAccountsByIdsQueryKey(options)
 });
 
 export const getAccountOptionsQueryKey = (options?: Options<GetAccountOptionsData>) => createQueryKey('getAccountOptions', options);
@@ -467,7 +467,7 @@ export const getAccountOptionsQueryKey = (options?: Options<GetAccountOptionsDat
  *
  * Все роли и тарифы учётной записи в порядке объявления. Право `auth.accounts.read`.
  */
-export const getAccountOptionsOptions = (options?: Options<GetAccountOptionsData>) => queryOptions<GetAccountOptionsResponse, GetAccountOptionsError, GetAccountOptionsResponse, ReturnType<typeof getAccountOptionsQueryKey>>({
+export const getAccountOptionsOptions = (options?: Options<GetAccountOptionsData>) => queryOptions<GetAccountOptionsResponseBody, GetAccountOptionsError, GetAccountOptionsResponseBody, ReturnType<typeof getAccountOptionsQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getAccountOptions({
     ...options,
     ...queryKey[0],
@@ -477,50 +477,50 @@ export const getAccountOptionsOptions = (options?: Options<GetAccountOptionsData
   queryKey: getAccountOptionsQueryKey(options)
 });
 
-export const listAccountsQueryKey = (options?: Options<ListAccountsData>) => createQueryKey('listAccounts', options);
+export const getAccountsQueryKey = (options?: Options<GetAccountsData>) => createQueryKey('getAccounts', options);
 
 /**
- * List Accounts
+ * Get Accounts
  *
  * Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`.
  */
-export const listAccountsOptions = (options?: Options<ListAccountsData>) => queryOptions<ListAccountsResponse, ListAccountsError, ListAccountsResponse, ReturnType<typeof listAccountsQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => await listAccounts({
+export const getAccountsOptions = (options?: Options<GetAccountsData>) => queryOptions<GetAccountsResponseBody, GetAccountsError, GetAccountsResponseBody, ReturnType<typeof getAccountsQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => await getAccounts({
     ...options,
     ...queryKey[0],
     signal,
     throwOnError: true
   }),
-  queryKey: listAccountsQueryKey(options)
+  queryKey: getAccountsQueryKey(options)
 });
 
-export const listAccountsInfiniteQueryKey = (options?: Options<ListAccountsData>): QueryKey<Options<ListAccountsData>> => createQueryKey('listAccounts', options, true);
+export const getAccountsInfiniteQueryKey = (options?: Options<GetAccountsData>): QueryKey<Options<GetAccountsData>> => createQueryKey('getAccounts', options, true);
 
 /**
- * List Accounts
+ * Get Accounts
  *
  * Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`.
  */
-export const listAccountsInfiniteOptions = (options?: Options<ListAccountsData>) => {
-  const opts = infiniteQueryOptions<ListAccountsResponse, ListAccountsError, InfiniteData<ListAccountsResponse>, QueryKey<Options<ListAccountsData>>, number | Pick<QueryKey<Options<ListAccountsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+export const getAccountsInfiniteOptions = (options?: Options<GetAccountsData>) => {
+  const opts = infiniteQueryOptions<GetAccountsResponseBody, GetAccountsError, InfiniteData<GetAccountsResponseBody>, QueryKey<Options<GetAccountsData>>, number | Pick<QueryKey<Options<GetAccountsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
   // @ts-ignore
   {
     queryFn: async ({ pageParam, queryKey, signal }) => {
       // @ts-ignore
-      const page: Pick<QueryKey<Options<ListAccountsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+      const page: Pick<QueryKey<Options<GetAccountsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
         query: {
           page: pageParam
         }
       };
       const params = createInfiniteParams(queryKey, page);
-      return await listAccounts({
+      return await getAccounts({
         ...options,
         ...params,
         signal,
         throwOnError: true
       });
     },
-    queryKey: listAccountsInfiniteQueryKey(options)
+    queryKey: getAccountsInfiniteQueryKey(options)
   });
   return opts as Omit<typeof opts, 'initialData'>;
 };
@@ -532,7 +532,7 @@ export const getMediaConfigQueryKey = (options?: Options<GetMediaConfigData>) =>
  *
  * Последняя версия конфига для правки. Нужно право `media.config.edit`.
  */
-export const getMediaConfigOptions = (options?: Options<GetMediaConfigData>) => queryOptions<GetMediaConfigResponse, GetMediaConfigError, GetMediaConfigResponse, ReturnType<typeof getMediaConfigQueryKey>>({
+export const getMediaConfigOptions = (options?: Options<GetMediaConfigData>) => queryOptions<GetMediaConfigResponseBody, GetMediaConfigError, GetMediaConfigResponseBody, ReturnType<typeof getMediaConfigQueryKey>>({
   queryFn: async ({ queryKey, signal }) => await getMediaConfig({
     ...options,
     ...queryKey[0],
@@ -547,8 +547,8 @@ export const getMediaConfigOptions = (options?: Options<GetMediaConfigData>) => 
  *
  * Записывает конфиг новой версией. `editedVersion` не последняя — 409. Нужно право `media.config.edit`.
  */
-export const updateMediaConfigMutation = (options?: Partial<Options<UpdateMediaConfigData>>): UseMutationOptions<UpdateMediaConfigResponse, UpdateMediaConfigError, Options<UpdateMediaConfigData>> => {
-  const mutationOptions: UseMutationOptions<UpdateMediaConfigResponse, UpdateMediaConfigError, Options<UpdateMediaConfigData>> = {
+export const updateMediaConfigMutation = (options?: Partial<Options<UpdateMediaConfigData>>): UseMutationOptions<UpdateMediaConfigResponseBody, UpdateMediaConfigError, Options<UpdateMediaConfigData>> => {
+  const mutationOptions: UseMutationOptions<UpdateMediaConfigResponseBody, UpdateMediaConfigError, Options<UpdateMediaConfigData>> = {
     mutationFn: async (fnOptions) => await updateMediaConfig({
       ...options,
       ...fnOptions,

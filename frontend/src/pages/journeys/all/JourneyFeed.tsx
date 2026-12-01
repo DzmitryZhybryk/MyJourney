@@ -19,7 +19,7 @@ import { Link } from "react-router";
 
 import { cityLabel, useCityNames } from "../../../api/cityNames";
 import { resolveErrorToken } from "../../../api/errors";
-import type { JourneyFeedEntry, JourneysFeedResponse, TransportTypeEnum } from "../../../api/sdk";
+import type { GetJourneysResponse, JourneyFeedEntry, TransportTypeEnum } from "../../../api/sdk";
 import {
   feedSortingStrategy,
   moveJourneyInPages,
@@ -100,7 +100,7 @@ export function JourneyFeed({
   // The Query cache delivers the reorder to the feed one render later, while dnd-kit drops the row
   // offsets immediately on release, so rows would jump back for a frame. Therefore put the dropped
   // row in its new place ourselves while the feed still shows the same pages the move was computed from.
-  const [drop, setDrop] = useState<{ pages: readonly JourneysFeedResponse[]; journeyId: string; target: MoveTarget } | null>(
+  const [drop, setDrop] = useState<{ pages: readonly GetJourneysResponse[]; journeyId: string; target: MoveTarget } | null>(
     null,
   );
   const pages = data?.pages;

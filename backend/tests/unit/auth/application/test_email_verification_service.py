@@ -33,10 +33,10 @@ from tests.fakes import (
 _VERIFICATION_CODE_LENGTH: Final[int] = 6
 
 
-# --- request_email_verification --------------------------------------------
+# --- send_email_verification -----------------------------------------------
 
 
-async def test_request_email_verification_creates_challenge_and_defers_email_atomically(
+async def test_send_email_verification_creates_challenge_and_defers_email_atomically(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -48,7 +48,7 @@ async def test_request_email_verification_creates_challenge_and_defers_email_ato
     user_credentials_entity = make_user_credentials(email="neo@example.com", email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
 
-    await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+    await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert len(fake_challenge_repository.challenges) == 1
     challenge_entity = fake_challenge_repository.challenges[0]
@@ -72,7 +72,7 @@ async def test_request_email_verification_creates_challenge_and_defers_email_ato
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_request_email_verification_unknown_user_raises_account_not_found(
+async def test_send_email_verification_unknown_user_raises_account_not_found(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_challenge_repository: FakeChallengeRepository,
@@ -80,14 +80,14 @@ async def test_request_email_verification_unknown_user_raises_account_not_found(
 ) -> None:
     """Нет учётной записи → ``AccountNotFoundError``; ни challenge, ни письма, ни коммита."""
     with pytest.raises(AccountNotFoundError):
-        await email_verification_service.request_email_verification(uuid4())
+        await email_verification_service.send_email_verification(uuid4())
 
     assert fake_challenge_repository.challenges == []
     assert fake_task_bus.bound.deferred == []
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_request_email_verification_verified_email_raises_email_already_verified(
+async def test_send_email_verification_verified_email_raises_email_already_verified(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -98,13 +98,13 @@ async def test_request_email_verification_verified_email_raises_email_already_ve
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
 
     with pytest.raises(EmailAlreadyVerifiedError):
-        await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+        await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert fake_challenge_repository.challenges == []
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_request_email_verification_within_cooldown_raises_resend_cooldown(
+async def test_send_email_verification_within_cooldown_raises_resend_cooldown(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -121,14 +121,14 @@ async def test_request_email_verification_within_cooldown_raises_resend_cooldown
     await fake_challenge_repository.insert_challenge(existing)
 
     with pytest.raises(ChallengeResendCooldownError):
-        await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+        await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert len(fake_challenge_repository.challenges) == 1
     assert existing.used_at is None
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_request_email_verification_live_code_resends_it_and_extends_expiry(
+async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -149,7 +149,7 @@ async def test_request_email_verification_live_code_resends_it_and_extends_expir
     )
     await fake_challenge_repository.insert_challenge(previous)
 
-    await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+    await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert fake_challenge_repository.challenges == [previous]
     assert previous.used_at is None
@@ -161,7 +161,7 @@ async def test_request_email_verification_live_code_resends_it_and_extends_expir
 
 
 @pytest.mark.parametrize("attempts", [0, 5])
-async def test_request_email_verification_expired_code_issues_new_code(
+async def test_send_email_verification_expired_code_issues_new_code(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -182,7 +182,7 @@ async def test_request_email_verification_expired_code_issues_new_code(
     )
     await fake_challenge_repository.insert_challenge(previous)
 
-    await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+    await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert previous.used_at is not None
     active = [c for c in fake_challenge_repository.challenges if c.used_at is None]
@@ -191,7 +191,7 @@ async def test_request_email_verification_expired_code_issues_new_code(
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_request_email_verification_exhausted_live_code_raises_attempts_exceeded(
+async def test_send_email_verification_exhausted_live_code_raises_attempts_exceeded(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -213,7 +213,7 @@ async def test_request_email_verification_exhausted_live_code_raises_attempts_ex
     await fake_challenge_repository.insert_challenge(previous)
 
     with pytest.raises(ChallengeAttemptsExceededError) as exc_info:
-        await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+        await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     checked_at = dt.datetime.now(tz=dt.UTC)
     details = exc_info.value.details
@@ -225,7 +225,7 @@ async def test_request_email_verification_exhausted_live_code_raises_attempts_ex
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_request_email_verification_exhausted_code_within_cooldown_raises_attempts_exceeded(
+async def test_send_email_verification_exhausted_code_within_cooldown_raises_attempts_exceeded(
     email_verification_service: EmailVerificationService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -242,7 +242,7 @@ async def test_request_email_verification_exhausted_code_within_cooldown_raises_
     await fake_challenge_repository.insert_challenge(previous)
 
     with pytest.raises(ChallengeAttemptsExceededError):
-        await email_verification_service.request_email_verification(user_credentials_entity.user_id)
+        await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
 
 # --- verify_email -----------------------------------------------------------

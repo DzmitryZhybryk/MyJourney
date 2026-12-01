@@ -7,20 +7,20 @@ import pytest
 from app.journeys.application.ports.journey_repository import JourneyFilters, MovementConnection, VisitedCity
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
-    EstimateJourneyDistanceCommand,
+    GetJourneyDistanceCommand,
+    GetJourneysCommand,
     GetMovementsMapCommand,
-    ListJourneysCommand,
     MoveJourneyCommand,
     UpdateJourneyCommand,
 )
 from app.journeys.application.schemas.results import (
+    GetJourneysMapResult,
+    GetJourneyYearsResult,
+    GetMovementsMapResult,
     JourneyFeedItem,
-    JourneysMapResult,
-    JourneyYearsResult,
     MapCityVisit,
     MapCountryVisits,
     MoveJourneyResult,
-    MovementsMapResult,
 )
 from app.journeys.application.services.journey import JourneyService
 from app.journeys.domain.enums import TransportTypeEnum
@@ -124,7 +124,7 @@ async def test_get_journeys_map_no_journeys_returns_empty(journey_service: Journ
     """Поездок нет → пустой агрегат без стран."""
     result = await journey_service.get_journeys_map(uuid4())
 
-    assert result == JourneysMapResult(())
+    assert result == GetJourneysMapResult(())
 
 
 async def test_get_journeys_map_groups_cities_by_country(
@@ -145,7 +145,7 @@ async def test_get_journeys_map_groups_cities_by_country(
 
     result = await journey_service.get_journeys_map(user_id)
 
-    assert result == JourneysMapResult(
+    assert result == GetJourneysMapResult(
         (
             MapCountryVisits(
                 country_code="FR",
@@ -220,7 +220,7 @@ async def test_get_movements_map_returns_connections_and_year_bounds(
 
     result = await journey_service.get_movements_map(user_id=user_id, command=command)
 
-    assert result == MovementsMapResult(first_year=2017, last_year=2022, connections=(connection,))
+    assert result == GetMovementsMapResult(first_year=2017, last_year=2022, connections=(connection,))
     assert fake_journey_repository.movement_connection_queries == [
         MovementConnectionQuery(user_id=user_id, transport_types=frozenset({TransportTypeEnum.AIR}))
     ]
@@ -238,7 +238,7 @@ async def test_get_movements_map_without_journeys_skips_connections_query(
 
     result = await journey_service.get_movements_map(user_id=user_id, command=command)
 
-    assert result == MovementsMapResult(first_year=None, last_year=None, connections=())
+    assert result == GetMovementsMapResult(first_year=None, last_year=None, connections=())
     assert fake_journey_repository.movement_connection_queries == []
     assert fake_journey_uow.transactions_started == 1
 
@@ -603,7 +603,7 @@ async def test_move_journey_unavailable_journey_raises_not_found(
     fake_journey_uow.commit_mock.assert_not_awaited()
 
 
-async def test_list_journeys_maps_page_items_and_cursor(
+async def test_get_journeys_maps_page_items_and_cursor(
     journey_service: JourneyService,
     fake_journey_repository: FakeJourneyRepository,
     fake_journey_uow: FakeJourneyUnitOfWork,
@@ -614,9 +614,9 @@ async def test_list_journeys_maps_page_items_and_cursor(
     older = make_journey(user_id=user_id, traveled_year=2019, sort_key="b", distance_km=20)
     fake_journey_repository.journeys = [older, newer, make_journey(user_id=user_id, traveled_year=2018)]
 
-    result = await journey_service.list_journeys(
+    result = await journey_service.get_journeys(
         user_id=user_id,
-        command=ListJourneysCommand(
+        command=GetJourneysCommand(
             page=CursorPageQuery(cursor=None, limit=2),
             filters=JourneyFilters(year_from=None, year_to=None, transport_types=None),
         ),
@@ -659,24 +659,24 @@ async def test_get_journey_years_returns_repository_years(
 
     result = await journey_service.get_journey_years(user_id)
 
-    assert result == JourneyYearsResult((2019, 2021))
+    assert result == GetJourneyYearsResult((2019, 2021))
     assert fake_journey_uow.transactions_started == 1
 
 
-async def test_estimate_journey_distance_uses_geo_coordinates(
+async def test_get_journey_distance_uses_geo_coordinates(
     journey_service: JourneyService,
     fake_journey_uow: FakeJourneyUnitOfWork,
 ) -> None:
     """Москва → Лондон ≈ 2500 км по координатам geo; своих данных нет — без транзакции."""
-    result = await journey_service.estimate_journey_distance(
-        EstimateJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
+    result = await journey_service.get_journey_distance(
+        GetJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
     )
 
     assert result.distance_km == pytest.approx(2500, abs=60)
     assert fake_journey_uow.transactions_started == 0
 
 
-async def test_estimate_journey_distance_unknown_city_raises_unknown_city(
+async def test_get_journey_distance_unknown_city_raises_unknown_city(
     journey_service: JourneyService,
     fake_cities_client: FakeCitiesClient,
 ) -> None:
@@ -684,8 +684,8 @@ async def test_estimate_journey_distance_unknown_city_raises_unknown_city(
     del fake_cities_client.locations[LONDON_CITY_ID]
 
     with pytest.raises(UnknownCityError) as exc_info:
-        await journey_service.estimate_journey_distance(
-            EstimateJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
+        await journey_service.get_journey_distance(
+            GetJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
         )
 
     assert exc_info.value.details == {"city_ids": frozenset({LONDON_CITY_ID})}

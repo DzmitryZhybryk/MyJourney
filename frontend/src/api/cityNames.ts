@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { toApiLanguage } from "../i18n/apiLanguage";
-import { resolveCities, type LanguageEnum } from "./sdk";
+import { getCityNames, type LanguageEnum } from "./sdk";
 
 // The backend accepts at most 1000 ids per request, so larger lists are split into chunks.
 const RESOLVE_CHUNK_SIZE = 1000;
@@ -40,7 +40,7 @@ async function fetchCityNames(cityIds: readonly string[], language: LanguageEnum
   }
 
   const responses = await Promise.all(
-    chunks.map((chunk) => resolveCities({ body: { cityIds: chunk, language }, signal, throwOnError: true })),
+    chunks.map((chunk) => getCityNames({ body: { cityIds: chunk, language }, signal, throwOnError: true })),
   );
   const names = new Map<string, string>();
   for (const response of responses) {

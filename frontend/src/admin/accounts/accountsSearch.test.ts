@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readAccountsSearch, toListAccountsQuery, writeAccountsSearch } from "./accountsSearch";
+import { readAccountsSearch, toGetAccountsQuery, writeAccountsSearch } from "./accountsSearch";
 
 describe("accountsSearch", () => {
   it("без параметров — первая страница без фильтров, сначала новые", () => {
@@ -53,7 +53,7 @@ describe("accountsSearch", () => {
   });
 
   it("в запрос уходят только заданные фильтры, согласие — булевым, размер страницы — явно", () => {
-    expect(toListAccountsQuery(readAccountsSearch(new URLSearchParams("consent=yes")))).toEqual({
+    expect(toGetAccountsQuery(readAccountsSearch(new URLSearchParams("consent=yes")))).toEqual({
       page: 1,
       limit: 20,
       email: undefined,

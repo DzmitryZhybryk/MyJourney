@@ -1,4 +1,4 @@
-import type { ListAccountsData, SortDirectionEnum } from "../../api/sdk";
+import type { GetAccountsData, SortDirectionEnum } from "../../api/sdk";
 
 /** Rows per page; sent explicitly, so the counter never depends on the backend default. */
 export const PAGE_SIZE = 20;
@@ -92,7 +92,7 @@ export function hasFilters(search: AccountsSearch): boolean {
   );
 }
 
-export function toListAccountsQuery(search: AccountsSearch): NonNullable<ListAccountsData["query"]> {
+export function toGetAccountsQuery(search: AccountsSearch): NonNullable<GetAccountsData["query"]> {
   return {
     page: search.page,
     limit: PAGE_SIZE,

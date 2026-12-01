@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 
-import { getCurrentUserOptions, type CurrentUserResponse } from "../api/sdk";
+import { getCurrentUserOptions, type GetCurrentUserResponse } from "../api/sdk";
 import { useAuth } from "../auth/useAuth";
 import { isSessionInvalid } from "./sessionInvalid";
 import { CurrentUserContext, type CurrentUserState } from "./useCurrentUser";
@@ -42,7 +42,7 @@ export function CurrentUserProvider({ children }: CurrentUserProviderProps) {
 interface StateInput {
   isAuthenticated: boolean;
   isBootstrapping: boolean;
-  data: CurrentUserResponse | undefined;
+  data: GetCurrentUserResponse | undefined;
   error: unknown;
 }
 

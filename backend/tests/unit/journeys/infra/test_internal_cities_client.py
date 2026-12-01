@@ -3,13 +3,13 @@
 from uuid import uuid4
 
 from app.geo.application.services.city import CityService
-from app.journeys.application.ports.cities_client import CityLocationResponse
+from app.journeys.application.ports.cities_client import CityLocation, GetCityLocationsResponse
 from app.journeys.infra.clients.internal_cities_client import InternalCitiesClient
 from tests.builders import make_city
 from tests.fakes import FakeCityRepository
 
 
-async def test_find_city_locations_maps_known_cities_from_geo(
+async def test_get_city_locations_maps_known_cities_from_geo(
     city_service: CityService,
     fake_city_repository: FakeCityRepository,
 ) -> None:
@@ -18,11 +18,13 @@ async def test_find_city_locations_maps_known_cities_from_geo(
     london = make_city(en="London", ru="Лондон", country_code="GB", latitude=51.5, longitude=-0.12)
     fake_city_repository.cities.extend([moscow, london])
 
-    locations = await InternalCitiesClient(city_service).find_city_locations((moscow.city_id, london.city_id, uuid4()))
+    response = await InternalCitiesClient(city_service).get_city_locations((moscow.city_id, london.city_id, uuid4()))
 
-    assert locations == frozenset(
-        {
-            CityLocationResponse(city_id=london.city_id, country_code="GB", latitude=51.5, longitude=-0.12),
-            CityLocationResponse(city_id=moscow.city_id, country_code="RU", latitude=55.75, longitude=37.62),
-        }
+    assert response == GetCityLocationsResponse(
+        frozenset(
+            {
+                CityLocation(city_id=london.city_id, country_code="GB", latitude=51.5, longitude=-0.12),
+                CityLocation(city_id=moscow.city_id, country_code="RU", latitude=55.75, longitude=37.62),
+            }
+        )
     )

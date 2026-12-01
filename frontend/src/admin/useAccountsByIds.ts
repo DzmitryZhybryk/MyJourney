@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { findAccountsByIdsOptions, type AccountItem } from "../api/sdk";
+import { getAccountsByIdsOptions, type AccountItem } from "../api/sdk";
 
 /**
  * An account as the admin sees it:
@@ -28,7 +28,7 @@ export function useAccountsByIds(accountIds: Iterable<string>): AccountLookup {
   const ids = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
 
   const { data } = useQuery({
-    ...findAccountsByIdsOptions({ query: { ids } }),
+    ...getAccountsByIdsOptions({ query: { ids } }),
     enabled: ids.length > 0,
     // Emails do not change while the screen is open; the default refetch on focus only repeats the request.
     staleTime: Infinity,

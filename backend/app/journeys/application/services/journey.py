@@ -6,23 +6,23 @@ from app.journeys.application.ports.journey_repository import JourneyOrderScope
 from app.journeys.application.ports.unit_of_work import JourneyUnitOfWorkPort
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
-    EstimateJourneyDistanceCommand,
+    GetJourneyDistanceCommand,
+    GetJourneysCommand,
     GetMovementsMapCommand,
-    ListJourneysCommand,
     MoveJourneyCommand,
     UpdateJourneyCommand,
 )
 from app.journeys.application.schemas.results import (
-    JourneyDistanceResult,
+    GetJourneyDistanceResult,
+    GetJourneysGlobeResult,
+    GetJourneysMapResult,
+    GetJourneysResult,
+    GetJourneyYearsResult,
+    GetMovementsMapResult,
     JourneyFeedItem,
-    JourneysGlobeResult,
-    JourneysMapResult,
-    JourneyYearsResult,
-    ListJourneysResult,
     MapCityVisit,
     MapCountryVisits,
     MoveJourneyResult,
-    MovementsMapResult,
 )
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.value_objects import GeoPoint
@@ -198,7 +198,7 @@ class JourneyService:
 
         return MoveJourneyResult(journey_entity.traveled_year)
 
-    async def estimate_journey_distance(self, command: EstimateJourneyDistanceCommand) -> JourneyDistanceResult:
+    async def get_journey_distance(self, command: GetJourneyDistanceCommand) -> GetJourneyDistanceResult:
         """
         Считает расстояние маршрута тем же способом, каким его сохранит поездка.
 
@@ -218,7 +218,7 @@ class JourneyService:
             origin_city_id=command.origin_city_id,
             destination_city_id=command.destination_city_id,
         )
-        return JourneyDistanceResult(origin.distance_km_to(destination))
+        return GetJourneyDistanceResult(origin.distance_km_to(destination))
 
     async def _find_route_points(self, *, origin_city_id: UUID, destination_city_id: UUID) -> tuple[GeoPoint, GeoPoint]:
         """
@@ -242,7 +242,8 @@ class JourneyService:
         """
         city_ids = (origin_city_id, destination_city_id)
         # geo отдаёт города в произвольном порядке, поэтому сопоставляем по id, а не по позиции.
-        locations = {location.city_id: location for location in await self._cities_client.find_city_locations(city_ids)}
+        city_locations = await self._cities_client.get_city_locations(city_ids)
+        locations = {location.city_id: location for location in city_locations.items}
         missing_city_ids = frozenset(city_ids) - locations.keys()
         if missing_city_ids:
             raise UnknownCityError(details={"city_ids": missing_city_ids})
@@ -315,7 +316,7 @@ class JourneyService:
         )
         return previous_sort_key, neighbor_sort_key
 
-    async def list_journeys(self, *, user_id: UUID, command: ListJourneysCommand) -> ListJourneysResult:
+    async def get_journeys(self, *, user_id: UUID, command: GetJourneysCommand) -> GetJourneysResult:
         """
         Отдаёт страницу ленты поездок пользователя: свежий год сверху, внутри года — порядок пользователя.
 
@@ -350,9 +351,9 @@ class JourneyService:
             )
             for journey_entity in journeys_page.items
         )
-        return ListJourneysResult(items=items, next_cursor=journeys_page.next_cursor)
+        return GetJourneysResult(items=items, next_cursor=journeys_page.next_cursor)
 
-    async def get_journey_years(self, user_id: UUID) -> JourneyYearsResult:
+    async def get_journey_years(self, user_id: UUID) -> GetJourneyYearsResult:
         """
         Отдаёт годы, в которые пользователь ездил, по возрастанию — без учёта фильтров ленты.
 
@@ -368,9 +369,9 @@ class JourneyService:
         async with self._uow.transaction():
             years = await self._uow.journey_repository.find_journey_years_by_user_id(user_id)
 
-        return JourneyYearsResult(years)
+        return GetJourneyYearsResult(years)
 
-    async def get_journeys_map(self, user_id: UUID) -> JourneysMapResult:
+    async def get_journeys_map(self, user_id: UUID) -> GetJourneysMapResult:
         """
         Собирает агрегат карты путешествий: посещённые страны с городами и годами визитов.
 
@@ -407,9 +408,9 @@ class JourneyService:
                 visited_cities, key=lambda visited_city: visited_city.city.country_code
             )
         )
-        return JourneysMapResult(countries)
+        return GetJourneysMapResult(countries)
 
-    async def get_journeys_globe(self, user_id: UUID) -> JourneysGlobeResult:
+    async def get_journeys_globe(self, user_id: UUID) -> GetJourneysGlobeResult:
         """
         Собирает города для глобуса: где пользователь побывал, каждый город по одному разу.
 
@@ -425,9 +426,9 @@ class JourneyService:
         async with self._uow.transaction():
             visited_cities = await self._uow.journey_repository.find_visited_cities_by_user_id(user_id)
 
-        return JourneysGlobeResult(tuple(visited_city.city for visited_city in visited_cities))
+        return GetJourneysGlobeResult(tuple(visited_city.city for visited_city in visited_cities))
 
-    async def get_movements_map(self, *, user_id: UUID, command: GetMovementsMapCommand) -> MovementsMapResult:
+    async def get_movements_map(self, *, user_id: UUID, command: GetMovementsMapCommand) -> GetMovementsMapResult:
         """
         Собирает карту перемещений: маршруты поездок пользователя с их годами.
 
@@ -447,11 +448,11 @@ class JourneyService:
         async with self._uow.transaction():
             years = await self._uow.journey_repository.find_journey_years_by_user_id(user_id)
             if not years:
-                return MovementsMapResult(first_year=None, last_year=None, connections=())
+                return GetMovementsMapResult(first_year=None, last_year=None, connections=())
 
             connections = await self._uow.journey_repository.find_movement_connections_by_user_id(
                 user_id=user_id,
                 transport_types=command.transport_types,
             )
 
-        return MovementsMapResult(first_year=min(years), last_year=max(years), connections=connections)
+        return GetMovementsMapResult(first_year=min(years), last_year=max(years), connections=connections)

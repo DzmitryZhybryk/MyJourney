@@ -18,16 +18,38 @@ paths:
 | domain | no suffix | no suffix |
 
 `*Request`/`*Response` repeat on two boundaries on purpose — the import path states the
-direction, so there is no ambiguity. Prefer `<Verb><Noun>Command` (`CreateUserCommand`); it
-disambiguates a command from an entity of the same name.
+direction, so there is no ambiguity.
 
 **The suffix marks the type that *is* the boundary** — on every boundary in the table: the
 direct parameter or return value of the use case (`*Command`/`*Result`), the request body or
 response model of a handler (`*Request`/`*Response`), the argument or return value of an
 outbound call. Types nested inside it are named for what they are (`CitySearchItem`,
 `MapCityVisit`, `IssuedRefreshToken`), not `*ResultItem` or `*ItemResponse`. A suffix on every
-nested type stops carrying information: `MapCityResponse` inside `JourneysMapResponse` reads as
-a second endpoint's response.
+nested type stops carrying information: `MapCityResponse` inside `GetJourneysMapResponse` reads
+as a second endpoint's response.
+
+## One name per use case
+
+Every name in the chain is the use case method's name: as is for the route handler, in PascalCase
+with the role suffix for the types.
+
+| Method | Command | Result | Route handler | Request | Response |
+|---|---|---|---|---|---|
+| `get_journeys` | `GetJourneysCommand` | `GetJourneysResult` | `get_journeys` | `GetJourneysRequest` | `GetJourneysResponse` |
+
+An outbound client's types follow its own method (`create_user` → `CreateUserRequest`). Methods are
+verbs: a read is `get_` (a computed answer too), `find_` belongs to repositories, `search_` to a text
+search.
+
+Each method and handler gets types of its own, even when two carry the same fields
+(`LoginResponse`, `RefreshResponse`). When they carry the same thing (a session's tokens), the
+shared fields live in one base named for it with `*Fields` (`AccessTokenFields`); a field only one
+of them needs goes into its own class.
+
+| The thought | The answer |
+|---|---|
+| "Name the output for the data it holds" | A name chosen by taste drifts — `JourneysFeedResponse` beside `ListJourneysCommand`. A derived one needs no choice, and a test can check it |
+| "The fields match — share the type, or copy it" | A shared type leaks a field added for one caller; copies drift silently. A base change shows up in every subclass |
 
 ## One parameter, one role
 
@@ -54,7 +76,7 @@ leaves the reader guessing whether the ids are being changed too.
 - **An id in the body is payload.** `CreateUserCommand.user_id` is the id of the record being
   created, arriving in the body of an inter-domain request — it stays in the command. The actor
   is whoever the token says.
-- **The output is always a `*Result`, even with one field** (`JourneyDistanceResult`).
+- **The output is always a `*Result`, even with one field** (`MoveJourneyResult`).
 
 ## Port parameters: the key stays loose, the rest is grouped
 
@@ -83,7 +105,7 @@ hides a `CreateUserRequest`.
 - A single value is not wrapped.
 - A port object never mirrors a `*Command` field for field — pass the key and the command's
   already-grouped parts instead.
-- A `*Scope` or `*Filters` may itself be a field of a `*Command` (`ListJourneysCommand.filters`),
+- A `*Scope` or `*Filters` may itself be a field of a `*Command` (`GetJourneysCommand.filters`),
   the way a domain VO is: the use case hands it straight to the port.
 
 ## One type per boundary, even when the fields match
@@ -105,8 +127,7 @@ should exist, not whether to share the type across it.
 
 "Something to validate or carry" means: semantic types (`EmailStr`, `SecretStr`, `HttpUrl`,
 custom validators), parsing from an untrusted source (HTTP body, external API, queue), or
-participation in OpenAPI. Conversion at the boundary stays one line either way:
-`Schema.model_validate(obj, from_attributes=True)`.
+participation in OpenAPI.
 
 Applies to **transport objects only**. Not to transport schemas (always pydantic — it is the
 system boundary), not to entities or value objects (they carry behavior and invariants, so they
