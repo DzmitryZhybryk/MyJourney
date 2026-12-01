@@ -226,13 +226,16 @@
 - Source: task #71, 2026-11-30
 
 ## A read is `get_` everywhere; `find_` belongs to repositories, `search_` to a text search
-- Use case methods, route handlers and outbound client methods alike (`CitiesClientPort.get_city_locations`).
+- Use case methods, route handlers and outbound client methods alike (`CitiesClientPort.get_city_locations`), a
+  computed answer too (`get_journey_distance`).
 - Why: one verb keeps one form in a router and in the SDK.
+- Rejected: a domain verb for a computation that writes nothing (`estimate_journey_distance`, until 2026-12-01) —
+  whether an answer is read or computed is decided case by case, the boundary the AIP split fails on too.
 - Rejected: `get_` for one object, `list_` for a set (Google AIP) — the boundary is decided case by case (are journey
   years a set or an object?), and the router mixes verbs again.
 - Rejected: nouns for route handlers — a change cannot be named by a noun, so a router keeps two forms; in the SDK
   `journeysMap()` reads as a field, not a request.
-- Source: task #71, 2026-11-30
+- Source: task #71, 2026-11-30; PR #256, 2026-12-01
 
 ## Each route and use case gets its own type; what several share by meaning lives in a `*Fields` base
 - A field only one of them needs goes into its own class, never the base. Types that match by accident (the admin

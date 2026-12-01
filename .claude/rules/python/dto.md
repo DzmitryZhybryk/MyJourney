@@ -35,10 +35,11 @@ with the role suffix for the types.
 
 | Method | Command | Result | Route handler | Request | Response |
 |---|---|---|---|---|---|
-| `get_accounts` | `GetAccountsCommand` | `GetAccountsResult` | `get_accounts` | `GetAccountsRequest` | `GetAccountsResponse` |
+| `get_journeys` | `GetJourneysCommand` | `GetJourneysResult` | `get_journeys` | `GetJourneysRequest` | `GetJourneysResponse` |
 
 An outbound client's types follow its own method (`create_user` → `CreateUserRequest`). Methods are
-verbs: a read is `get_`, `find_` belongs to repositories, `search_` to a text search.
+verbs: a read is `get_` (a computed answer too), `find_` belongs to repositories, `search_` to a text
+search.
 
 Each method and handler gets types of its own, even when two carry the same fields
 (`LoginResponse`, `RefreshResponse`). When they carry the same thing (a session's tokens), the
@@ -47,7 +48,7 @@ of them needs goes into its own class.
 
 | The thought | The answer |
 |---|---|
-| "Name the output for the data it holds" | A name chosen by taste drifts — `JourneysFeedResponse` beside `ListJourneysCommand`. A derived one needs no choice, and a test checks it |
+| "Name the output for the data it holds" | A name chosen by taste drifts — `JourneysFeedResponse` beside `ListJourneysCommand`. A derived one needs no choice, and a test can check it |
 | "The fields match — share the type, or copy it" | A shared type leaks a field added for one caller; copies drift silently. A base change shows up in every subclass |
 
 ## One parameter, one role

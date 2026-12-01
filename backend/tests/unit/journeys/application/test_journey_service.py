@@ -7,7 +7,7 @@ import pytest
 from app.journeys.application.ports.journey_repository import JourneyFilters, MovementConnection, VisitedCity
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
-    EstimateJourneyDistanceCommand,
+    GetJourneyDistanceCommand,
     GetJourneysCommand,
     GetMovementsMapCommand,
     MoveJourneyCommand,
@@ -663,20 +663,20 @@ async def test_get_journey_years_returns_repository_years(
     assert fake_journey_uow.transactions_started == 1
 
 
-async def test_estimate_journey_distance_uses_geo_coordinates(
+async def test_get_journey_distance_uses_geo_coordinates(
     journey_service: JourneyService,
     fake_journey_uow: FakeJourneyUnitOfWork,
 ) -> None:
     """Москва → Лондон ≈ 2500 км по координатам geo; своих данных нет — без транзакции."""
-    result = await journey_service.estimate_journey_distance(
-        EstimateJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
+    result = await journey_service.get_journey_distance(
+        GetJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
     )
 
     assert result.distance_km == pytest.approx(2500, abs=60)
     assert fake_journey_uow.transactions_started == 0
 
 
-async def test_estimate_journey_distance_unknown_city_raises_unknown_city(
+async def test_get_journey_distance_unknown_city_raises_unknown_city(
     journey_service: JourneyService,
     fake_cities_client: FakeCitiesClient,
 ) -> None:
@@ -684,8 +684,8 @@ async def test_estimate_journey_distance_unknown_city_raises_unknown_city(
     del fake_cities_client.locations[LONDON_CITY_ID]
 
     with pytest.raises(UnknownCityError) as exc_info:
-        await journey_service.estimate_journey_distance(
-            EstimateJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
+        await journey_service.get_journey_distance(
+            GetJourneyDistanceCommand(origin_city_id=MOSCOW_CITY_ID, destination_city_id=LONDON_CITY_ID),
         )
 
     assert exc_info.value.details == {"city_ids": frozenset({LONDON_CITY_ID})}

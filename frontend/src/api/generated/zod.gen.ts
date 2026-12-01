@@ -74,15 +74,6 @@ export const zCitySearchItem = z.object({
 });
 
 /**
- * EstimateJourneyDistanceResponse
- *
- * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
- */
-export const zEstimateJourneyDistanceResponse = z.object({
-  distanceKm: z.int()
-});
-
-/**
  * GetCityNamesResponse
  *
  * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
@@ -108,6 +99,15 @@ export const zGetCurrentAccountResponse = z.object({
 export const zGetCurrentUserResponse = z.object({
   displayName: z.string(),
   marketingEmailsConsent: z.boolean()
+});
+
+/**
+ * GetJourneyDistanceResponse
+ *
+ * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
+ */
+export const zGetJourneyDistanceResponse = z.object({
+  distanceKm: z.int()
 });
 
 /**
@@ -720,7 +720,7 @@ export const zMoveJourneyPath = z.object({
  */
 export const zMoveJourneyResponseBody = zMoveJourneyResponse;
 
-export const zEstimateJourneyDistanceQuery = z.object({
+export const zGetJourneyDistanceQuery = z.object({
   originCityId: z.uuid(),
   destinationCityId: z.uuid()
 });
@@ -728,7 +728,7 @@ export const zEstimateJourneyDistanceQuery = z.object({
 /**
  * Successful Response
  */
-export const zEstimateJourneyDistanceResponseBody = zEstimateJourneyDistanceResponse;
+export const zGetJourneyDistanceResponseBody = zGetJourneyDistanceResponse;
 
 /**
  * Successful Response

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.journeys.application.ports.journey_repository import JourneyFilters
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
-    EstimateJourneyDistanceCommand,
+    GetJourneyDistanceCommand,
     GetJourneysCommand,
     GetMovementsMapCommand,
     MoveJourneyCommand,
@@ -17,7 +17,7 @@ from app.journeys.presentation.dependencies import journey_service_dependency
 from app.journeys.presentation.responses import (
     CREATE_JOURNEY_RESPONSES,
     DELETE_JOURNEY_RESPONSES,
-    ESTIMATE_JOURNEY_DISTANCE_RESPONSES,
+    GET_JOURNEY_DISTANCE_RESPONSES,
     GET_JOURNEY_YEARS_RESPONSES,
     GET_JOURNEYS_GLOBE_RESPONSES,
     GET_JOURNEYS_MAP_RESPONSES,
@@ -28,8 +28,8 @@ from app.journeys.presentation.responses import (
 )
 from app.journeys.presentation.schemas import (
     CreateJourneyRequest,
-    EstimateJourneyDistanceRequest,
-    EstimateJourneyDistanceResponse,
+    GetJourneyDistanceRequest,
+    GetJourneyDistanceResponse,
     GetJourneysGlobeResponse,
     GetJourneysMapResponse,
     GetJourneysRequest,
@@ -124,21 +124,21 @@ async def move_journey(
 
 @journey_router.get(
     "/distance/",
-    response_model=EstimateJourneyDistanceResponse,
-    responses=ESTIMATE_JOURNEY_DISTANCE_RESPONSES,
+    response_model=GetJourneyDistanceResponse,
+    responses=GET_JOURNEY_DISTANCE_RESPONSES,
     dependencies=[Depends(current_user_id_dependency)],
 )
-async def estimate_journey_distance(
+async def get_journey_distance(
     *,
-    query: Annotated[EstimateJourneyDistanceRequest, Query()],
+    query: Annotated[GetJourneyDistanceRequest, Query()],
     journey_service: Annotated[JourneyService, Depends(journey_service_dependency)],
-) -> EstimateJourneyDistanceResponse:
-    command = EstimateJourneyDistanceCommand(
+) -> GetJourneyDistanceResponse:
+    command = GetJourneyDistanceCommand(
         origin_city_id=query.origin_city_id,
         destination_city_id=query.destination_city_id,
     )
-    result = await journey_service.estimate_journey_distance(command)
-    return EstimateJourneyDistanceResponse.model_validate(result, from_attributes=True)
+    result = await journey_service.get_journey_distance(command)
+    return GetJourneyDistanceResponse.model_validate(result, from_attributes=True)
 
 
 @journey_router.get(

@@ -1443,8 +1443,8 @@
         "tags": [
           "journeys"
         ],
-        "summary": "Estimate Journey Distance",
-        "operationId": "estimate_journey_distance",
+        "summary": "Get Journey Distance",
+        "operationId": "get_journey_distance",
         "security": [
           {
             "HTTPBearer": []
@@ -1478,7 +1478,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EstimateJourneyDistanceResponse"
+                  "$ref": "#/components/schemas/GetJourneyDistanceResponse"
                 }
               }
             }
@@ -3014,20 +3014,6 @@
           "timestamp": "2024-01-01T12:00:00Z"
         }
       },
-      "EstimateJourneyDistanceResponse": {
-        "properties": {
-          "distanceKm": {
-            "type": "integer",
-            "title": "Distancekm"
-          }
-        },
-        "type": "object",
-        "required": [
-          "distanceKm"
-        ],
-        "title": "EstimateJourneyDistanceResponse",
-        "description": "Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."
-      },
       "GetCityNamesRequest": {
         "properties": {
           "cityIds": {
@@ -3111,6 +3097,20 @@
         ],
         "title": "GetCurrentUserResponse",
         "description": "Профиль текущего пользователя."
+      },
+      "GetJourneyDistanceResponse": {
+        "properties": {
+          "distanceKm": {
+            "type": "integer",
+            "title": "Distancekm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distanceKm"
+        ],
+        "title": "GetJourneyDistanceResponse",
+        "description": "Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."
       },
       "GetJourneyYearsResponse": {
         "properties": {

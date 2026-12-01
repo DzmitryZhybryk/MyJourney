@@ -16,14 +16,15 @@ CHANGELOG остаётся один. Новые записи группирую�
 ### Backend 7.8.7
 
 - Все имена одного use case выводятся из имени его метода: функция роута (она же `operationId`), `*Command`/`*Result`, `*Request`/`*Response`, у админского роута — с приставкой `Admin`. Пути, тела запросов и ответов, коды ошибок не меняются
-- Чтение везде называется `get_`: `list_journeys` → `get_journeys`, `resolve_cities` → `get_city_names`, `list_accounts` → `get_accounts`, `find_accounts_by_ids` → `get_accounts_by_ids`; `find_` остался только у репозиториев, клиент journeys к geo — `get_city_locations`
+- Чтение везде называется `get_`, вычисление без записи тоже: `list_journeys` → `get_journeys`, `resolve_cities` → `get_city_names`, `list_accounts` → `get_accounts`, `find_accounts_by_ids` → `get_accounts_by_ids`, `estimate_journey_distance` → `get_journey_distance`; `find_` остался только у репозиториев, клиент journeys к geo — `get_city_locations`
 - Выход, названный по содержимому, переименован по методу (`JourneysFeedResponse` → `GetJourneysResponse`, `CitySearchResponse` → `SearchCitiesResponse`, `AdminAccountsListResponse` → `AdminGetAccountsResponse` и т. д.)
 - Свой ответ у каждого роута и свой результат у каждого use case: регистрация, вход и обновление сессии отвечают `RegisterResponse`, `LoginResponse`, `RefreshResponse` на общей базе `AccessTokenFields` вместо одной `TokenResponse`; чтение и правка профиля — `GetCurrentUserResponse` и `UpdateCurrentUserResponse` на базе `ProfileFields`
-- Тест `test_use_case_naming` сверяет имена роутов, сервисов и портов исходящих клиентов с правилом
+- Тест `test_use_case_naming` сверяет имена роутов, сервисов и портов исходящих клиентов с правилом: роут, получающий сервис, называется как метод этого сервиса, GET-роут — через `get_` или `search_`
 
 ### Frontend 2.21.5
 
-- Код переведён на новые имена SDK (`getJourneys…`, `getCityNames`, `getAccounts…`, `getAccountsByIds…`, типы ответов `Get…Response`); поведение не меняется
+- Код переведён на новые имена SDK (`getJourneys…`, `getCityNames`, `getAccounts…`, `getAccountsByIds…`, `getJourneyDistance…`, типы ответов `Get…Response`); поведение не меняется
+- Ответ правки профиля пишется в кэш `/me` с типом ответа `/me`: у чтения и правки теперь разные схемы, и поле, которое есть только у `/me`, станет ошибкой компиляции, а не пропадёт из кэша после сохранения
 - Генератор SDK называет тип ответа операции `<operationId>ResponseBody` (схема zod — `z<operationId>ResponseBody`): имя по умолчанию совпадало с именем схемы ответа бэкенда, и генератор дописывал к нему `2`
 
 ### Frontend 2.21.4
@@ -36,7 +37,7 @@ CHANGELOG остаётся один. Новые записи группирую�
 
 - Из правила фронтовых тестов (`.claude/rules/typescript/testing-layout.md`) убрана ловушка про прямой `npx vitest`: без флага тесты больше не падают
 - Правило DTO (`.claude/rules/python/dto.md`) — раздел «One name per use case»: имена выводятся из метода, чтение — `get_`, общее по смыслу у нескольких роутов — в базе `*Fields`; примеры в правиле админских роутов и в решениях об админке — в новых именах
-- Решения (`.claude/decisions/backend.md`): имена use case выводятся из метода, чтение — `get_`, у каждого роута и use case свой тип — с отвергнутыми вариантами
+- Решения (`.claude/decisions/backend.md`): имена use case выводятся из метода, чтение — `get_` (вычисление без записи тоже), у каждого роута и use case свой тип — с отвергнутыми вариантами
 - Лимит контекста правил поднят: `backend app` 57 400 → 58 300 Б, `backend shared` 60 100 → 61 000 Б; из `dto.md` и `shared-infrastructure.md` убраны повторы
 
 ## 2026-11-29

@@ -256,18 +256,6 @@ export type ErrorResponse = {
 };
 
 /**
- * EstimateJourneyDistanceResponse
- *
- * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
- */
-export type EstimateJourneyDistanceResponse = {
-  /**
-   * Distancekm
-   */
-  distanceKm: number;
-};
-
-/**
  * GetCityNamesRequest
  *
  * Запрос названий городов по их id на нужном языке.
@@ -324,6 +312,18 @@ export type GetCurrentUserResponse = {
    * Marketingemailsconsent
    */
   marketingEmailsConsent: boolean;
+};
+
+/**
+ * GetJourneyDistanceResponse
+ *
+ * Расстояние маршрута по большой окружности, км — то же, что поездка сохранит.
+ */
+export type GetJourneyDistanceResponse = {
+  /**
+   * Distancekm
+   */
+  distanceKm: number;
 };
 
 /**
@@ -1532,7 +1532,7 @@ export type MoveJourneyResponses = {
 
 export type MoveJourneyResponseBody = MoveJourneyResponses[keyof MoveJourneyResponses];
 
-export type EstimateJourneyDistanceData = {
+export type GetJourneyDistanceData = {
   body?: never;
   path?: never;
   query: {
@@ -1548,7 +1548,7 @@ export type EstimateJourneyDistanceData = {
   url: '/v1/journeys/distance/';
 };
 
-export type EstimateJourneyDistanceErrors = {
+export type GetJourneyDistanceErrors = {
   /**
    * Ошибка в городах маршрута
    */
@@ -1567,16 +1567,16 @@ export type EstimateJourneyDistanceErrors = {
   500: ErrorResponse;
 };
 
-export type EstimateJourneyDistanceError = EstimateJourneyDistanceErrors[keyof EstimateJourneyDistanceErrors];
+export type GetJourneyDistanceError = GetJourneyDistanceErrors[keyof GetJourneyDistanceErrors];
 
-export type EstimateJourneyDistanceResponses = {
+export type GetJourneyDistanceResponses = {
   /**
    * Successful Response
    */
-  200: EstimateJourneyDistanceResponse;
+  200: GetJourneyDistanceResponse;
 };
 
-export type EstimateJourneyDistanceResponseBody = EstimateJourneyDistanceResponses[keyof EstimateJourneyDistanceResponses];
+export type GetJourneyDistanceResponseBody = GetJourneyDistanceResponses[keyof GetJourneyDistanceResponses];
 
 export type GetJourneyYearsData = {
   body?: never;

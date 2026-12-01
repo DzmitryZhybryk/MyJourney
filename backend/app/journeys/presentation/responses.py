@@ -236,7 +236,7 @@ MOVE_JOURNEY_RESPONSES: Final[OpenAPIResponses] = {
     404: _JOURNEY_NOT_FOUND,
 }
 
-ESTIMATE_JOURNEY_DISTANCE_RESPONSES: Final[OpenAPIResponses] = {
+GET_JOURNEY_DISTANCE_RESPONSES: Final[OpenAPIResponses] = {
     **_AUTHENTICATED_RESPONSES,
     400: {
         "description": "Ошибка в городах маршрута",

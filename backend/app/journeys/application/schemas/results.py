@@ -7,7 +7,7 @@ from app.journeys.domain.value_objects import GeoPoint
 from app.shared.pagination.cursor import CursorPage
 
 __all__ = [
-    "EstimateJourneyDistanceResult",
+    "GetJourneyDistanceResult",
     "GetJourneyYearsResult",
     "GetJourneysGlobeResult",
     "GetJourneysMapResult",
@@ -28,7 +28,7 @@ class MoveJourneyResult:
 
 
 @dataclass(frozen=True, slots=True)
-class EstimateJourneyDistanceResult:
+class GetJourneyDistanceResult:
     """Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."""
 
     distance_km: int

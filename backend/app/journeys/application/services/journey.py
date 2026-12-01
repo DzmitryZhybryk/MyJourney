@@ -6,14 +6,14 @@ from app.journeys.application.ports.journey_repository import JourneyOrderScope
 from app.journeys.application.ports.unit_of_work import JourneyUnitOfWorkPort
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
-    EstimateJourneyDistanceCommand,
+    GetJourneyDistanceCommand,
     GetJourneysCommand,
     GetMovementsMapCommand,
     MoveJourneyCommand,
     UpdateJourneyCommand,
 )
 from app.journeys.application.schemas.results import (
-    EstimateJourneyDistanceResult,
+    GetJourneyDistanceResult,
     GetJourneysGlobeResult,
     GetJourneysMapResult,
     GetJourneysResult,
@@ -198,7 +198,7 @@ class JourneyService:
 
         return MoveJourneyResult(journey_entity.traveled_year)
 
-    async def estimate_journey_distance(self, command: EstimateJourneyDistanceCommand) -> EstimateJourneyDistanceResult:
+    async def get_journey_distance(self, command: GetJourneyDistanceCommand) -> GetJourneyDistanceResult:
         """
         Считает расстояние маршрута тем же способом, каким его сохранит поездка.
 
@@ -218,7 +218,7 @@ class JourneyService:
             origin_city_id=command.origin_city_id,
             destination_city_id=command.destination_city_id,
         )
-        return EstimateJourneyDistanceResult(origin.distance_km_to(destination))
+        return GetJourneyDistanceResult(origin.distance_km_to(destination))
 
     async def _find_route_points(self, *, origin_city_id: UUID, destination_city_id: UUID) -> tuple[GeoPoint, GeoPoint]:
         """

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { estimateJourneyDistanceOptions, type CitySearchItem, type JourneyFeedEntry } from "../../../api/sdk";
+import { getJourneyDistanceOptions, type CitySearchItem, type JourneyFeedEntry } from "../../../api/sdk";
 
 interface RouteDistancePreviewProps {
   /** The journey as the feed has it: its pair needs no request, its distance is already known. */
@@ -23,7 +23,7 @@ export function RouteDistancePreview({ journey, origin, destination, distanceFor
   const isSavedPair = origin?.cityId === journey.origin.cityId && destination?.cityId === journey.destination.cityId;
   const isPairValid = Boolean(origin && destination && origin.cityId !== destination.cityId);
   const distanceQuery = useQuery({
-    ...estimateJourneyDistanceOptions({
+    ...getJourneyDistanceOptions({
       query: { originCityId: origin?.cityId ?? "", destinationCityId: destination?.cityId ?? "" },
     }),
     enabled: isPairValid && !isSavedPair,

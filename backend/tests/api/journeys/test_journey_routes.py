@@ -524,7 +524,7 @@ async def test_get_journey_years_returns_200_years_ascending(
     assert response.json() == {"years": [2019, 2021]}
 
 
-async def test_estimate_journey_distance_returns_200_great_circle_km(
+async def test_get_journey_distance_returns_200_great_circle_km(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:
@@ -546,7 +546,7 @@ async def test_estimate_journey_distance_returns_200_great_circle_km(
         (False, _ROUTE, "journeys.unknown_city"),
     ],
 )
-async def test_estimate_journey_distance_rejected_returns_400(
+async def test_get_journey_distance_rejected_returns_400(
     client: AsyncClient,
     fake_cities_client: FakeCitiesClient,
     mint_access_token: Callable[..., str],

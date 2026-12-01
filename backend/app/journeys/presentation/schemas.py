@@ -91,11 +91,11 @@ class MoveJourneyResponse(CamelModel):
     traveled_year: int
 
 
-class EstimateJourneyDistanceRequest(OriginAndDestination):
+class GetJourneyDistanceRequest(OriginAndDestination):
     """Города концов маршрута (query-параметры)."""
 
 
-class EstimateJourneyDistanceResponse(CamelModel):
+class GetJourneyDistanceResponse(CamelModel):
     """Расстояние маршрута по большой окружности, км — то же, что поездка сохранит."""
 
     model_config = ConfigDict(frozen=True)
