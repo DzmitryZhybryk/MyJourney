@@ -77,7 +77,7 @@ depends_on = ["app.shared", "app.users.exceptions"]
 
 [[modules]]
 path = "app.users.application"
-depends_on = ["app.users.domain", "app.users.exceptions", "app.shared"]
+depends_on = ["app.users.domain", "app.users.exceptions"]
 
 [[modules]]
 path = "app.users.infra"

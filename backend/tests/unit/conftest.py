@@ -5,8 +5,10 @@
 может — приложение декодирует токен секретом из ``settings``.
 """
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Final
 
 import pytest
@@ -14,6 +16,7 @@ import pytest
 from app.geo.application.services.city import CityService
 from app.shared.infra.jwt.service import JWTService
 from app.users.application.services.user import UserService
+from app.users.infra.event_publisher import UserEventPublisher
 from tests.fakes import FakeEventPublisher, FakeGeoUnitOfWork, FakeUserUnitOfWork
 
 # tests/unit/<этот файл> → backend/
@@ -44,7 +47,7 @@ def jwt_service() -> JWTService:
 
 @pytest.fixture
 def user_service(fake_user_uow: FakeUserUnitOfWork, fake_event_publisher: FakeEventPublisher) -> UserService:
-    return UserService(uow=fake_user_uow, event_publisher=fake_event_publisher)
+    return UserService(uow=fake_user_uow, event_publisher=UserEventPublisher(fake_event_publisher))
 
 
 @pytest.fixture
@@ -64,3 +67,15 @@ def module_name_of() -> Callable[[Path], str]:
         return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
 
     return _module_name
+
+
+@pytest.fixture(scope="session")
+def import_app_modules(module_name_of: Callable[[Path], str]) -> Callable[[str], tuple[ModuleType, ...]]:
+    """Импортирует модули ``app/`` по glob-шаблону от корня пакета: ``*/application/services/*.py``."""
+
+    def _import_modules(pattern: str) -> tuple[ModuleType, ...]:
+        return tuple(
+            importlib.import_module(module_name_of(path)) for path in sorted((_BACKEND_DIR / "app").glob(pattern))
+        )
+
+    return _import_modules

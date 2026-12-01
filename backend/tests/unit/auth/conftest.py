@@ -7,6 +7,7 @@ from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
+from app.auth.infra.event_publisher import AuthEventPublisher
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.infra.jwt.service import JWTService
@@ -51,7 +52,7 @@ def auth_service(
         salted_hasher=fake_salted_hasher,
         token_issuer=token_issuer,
         email_verification_service=fake_email_verification_service,
-        event_publisher=fake_event_publisher,
+        event_publisher=AuthEventPublisher(fake_event_publisher),
     )
 
 
@@ -72,6 +73,6 @@ def email_verification_service(
         uow=fake_auth_uow,
         secret_cipher=secret_cipher,
         task_bus=fake_task_bus,
-        event_publisher=fake_event_publisher,
+        event_publisher=AuthEventPublisher(fake_event_publisher),
         config=email_verification_config,
     )

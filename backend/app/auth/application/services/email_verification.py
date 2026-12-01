@@ -2,6 +2,7 @@ import hmac
 from uuid import UUID
 
 from app.auth.application.config import EmailVerificationConfig
+from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import VerifyEmailCommand
@@ -12,7 +13,6 @@ from app.auth.exceptions import (
     ChallengeNotFoundError,
     VerificationCodeInvalidError,
 )
-from app.shared.events import AccountChangedEvent, EventPublisherPort
 from app.shared.infra.crypto import SecretCipherPort
 from app.shared.infra.procrastinate import TaskBusPort
 
@@ -24,7 +24,7 @@ class EmailVerificationService:
         uow: AuthUnitOfWorkPort,
         secret_cipher: SecretCipherPort,
         task_bus: TaskBusPort,
-        event_publisher: EventPublisherPort,
+        event_publisher: AuthEventPublisherPort,
         config: EmailVerificationConfig,
     ) -> None:
         self._uow = uow
@@ -157,17 +157,5 @@ class EmailVerificationService:
             user_credentials_entity.mark_email_verified()
             await self._uow.challenge_repository.update_challenge_by_id(challenge_entity)
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(user_credentials_entity)
-            await self._event_publisher.bind_to(self._uow.session).publish(
-                AccountChangedEvent(
-                    user_id=user_credentials_entity.user_id,
-                    email=user_credentials_entity.email,
-                    username=user_credentials_entity.username,
-                    role=user_credentials_entity.role.value,
-                    plan=user_credentials_entity.plan.value,
-                    email_verified_at=user_credentials_entity.email_verified_at,
-                    registered_at=user_credentials_entity.created_at,
-                    deleted_at=user_credentials_entity.deleted_at,
-                    version=user_credentials_entity.version,
-                ),
-            )
+            await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
             await self._uow.commit()

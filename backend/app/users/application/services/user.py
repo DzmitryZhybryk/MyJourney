@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from app.shared.events import EventPublisherPort, ProfileChangedEvent
+from app.users.application.ports.event_publisher import UserEventPublisherPort
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.schemas.commands import CreateUserCommand, UpdateCurrentUserCommand
 from app.users.application.schemas.results import GetCurrentUserResult, UpdateCurrentUserResult
@@ -11,7 +11,7 @@ from app.users.exceptions import UserNotFoundError
 class UserService:
     """Сервис управления пользователями."""
 
-    def __init__(self, *, uow: UserUnitOfWorkPort, event_publisher: EventPublisherPort) -> None:
+    def __init__(self, *, uow: UserUnitOfWorkPort, event_publisher: UserEventPublisherPort) -> None:
         self._uow = uow
         self._event_publisher = event_publisher
 
@@ -39,15 +39,7 @@ class UserService:
             terms_accepted_at=command.terms_accepted_at,
         )
         await self._uow.user_repository.insert_user(user_entity)
-        await self._event_publisher.bind_to(self._uow.session).publish(
-            ProfileChangedEvent(
-                user_id=user_entity.user_id,
-                display_name=user_entity.display_name,
-                marketing_emails_consent=user_entity.marketing_emails_consent,
-                terms_accepted_at=user_entity.terms_accepted_at,
-                version=user_entity.version,
-            ),
-        )
+        await self._event_publisher.bind_to(self._uow.session).publish_profile_changed(user_entity)
 
     async def get_current_user(self, user_id: UUID) -> GetCurrentUserResult:
         """
@@ -111,15 +103,7 @@ class UserService:
                 marketing_emails_consent=command.marketing_emails_consent,
             )
             await self._uow.user_repository.update_user_by_id(user_entity)
-            await self._event_publisher.bind_to(self._uow.session).publish(
-                ProfileChangedEvent(
-                    user_id=user_entity.user_id,
-                    display_name=user_entity.display_name,
-                    marketing_emails_consent=user_entity.marketing_emails_consent,
-                    terms_accepted_at=user_entity.terms_accepted_at,
-                    version=user_entity.version,
-                ),
-            )
+            await self._event_publisher.bind_to(self._uow.session).publish_profile_changed(user_entity)
             await self._uow.commit()
 
         return UpdateCurrentUserResult(

@@ -3,11 +3,9 @@
 исходящий клиент вне неё тест не увидит.
 """
 
-import importlib
 import inspect
 from annotationlib import Format, get_annotations
 from collections.abc import Callable
-from pathlib import Path
 from types import FunctionType, ModuleType
 from typing import Annotated, Any, Final, get_args, get_origin
 
@@ -16,29 +14,21 @@ from fastapi.params import Depends
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
-import app
+type _ImportModules = Callable[[str], tuple[ModuleType, ...]]
 
-_APP_DIR: Final[Path] = Path(app.__file__).resolve().parent
 _FORBIDDEN_VERB_PREFIXES: Final[tuple[str, ...]] = ("find_", "list_")
 _READ_VERB_PREFIXES: Final[tuple[str, ...]] = ("get_", "search_")
 _VERB_HINT: Final[str] = "чтение называется get_, find_ — только у репозиториев"
 _READ_HINT: Final[str] = "GET-роут читает: get_, а для текстового поиска search_"
 
 
-def _import_modules(*, pattern: str, module_name_of: Callable[[Path], str]) -> tuple[ModuleType, ...]:
-    return tuple(importlib.import_module(module_name_of(path)) for path in sorted(_APP_DIR.glob(pattern)))
-
-
 def _pascal_case(snake_name: str) -> str:
     return "".join(part.capitalize() for part in snake_name.split("_"))
 
 
-def _routes(module_name_of: Callable[[Path], str]) -> tuple[tuple[APIRoute, bool], ...]:
+def _routes(import_app_modules: _ImportModules) -> tuple[tuple[APIRoute, bool], ...]:
     """Роуты доменов с признаком «админский»."""
-    modules = _import_modules(pattern="*/presentation/routes.py", module_name_of=module_name_of) + _import_modules(
-        pattern="*/presentation/admin/routes.py",
-        module_name_of=module_name_of,
-    )
+    modules = import_app_modules("*/presentation/routes.py") + import_app_modules("*/presentation/admin/routes.py")
     return tuple(
         (route, ".presentation.admin." in module.__name__)
         for module in modules
@@ -83,11 +73,11 @@ def _public_methods(
     *,
     pattern: str,
     class_suffix: str,
-    module_name_of: Callable[[Path], str],
+    import_app_modules: _ImportModules,
 ) -> tuple[FunctionType, ...]:
     return tuple(
         method
-        for module in _import_modules(pattern=pattern, module_name_of=module_name_of)
+        for module in import_app_modules(pattern)
         for class_name, cls in vars(module).items()
         if isinstance(cls, type) and cls.__module__ == module.__name__ and class_name.endswith(class_suffix)
         for method_name, method in vars(cls).items()
@@ -121,9 +111,9 @@ def _method_violations(
     return violations
 
 
-def test_route_handler_is_named_after_service_method(module_name_of: Callable[[Path], str]) -> None:
+def test_route_handler_is_named_after_service_method(import_app_modules: _ImportModules) -> None:
     """Роут, получающий сервис, называется как публичный метод этого сервиса."""
-    routes = [(route, services) for route, _ in _routes(module_name_of) if (services := _services(route.endpoint))]
+    routes = [(route, services) for route, _ in _routes(import_app_modules) if (services := _services(route.endpoint))]
 
     violations = [
         f"{route.path} {route.name}: нет метода {route.name} у {', '.join(service.__name__ for service in services)}"
@@ -135,10 +125,12 @@ def test_route_handler_is_named_after_service_method(module_name_of: Callable[[P
     assert violations == []
 
 
-def test_get_route_handler_is_named_as_read(module_name_of: Callable[[Path], str]) -> None:
+def test_get_route_handler_is_named_as_read(import_app_modules: _ImportModules) -> None:
     """GET-роут use case называется через ``get_`` или ``search_``, вычисление без записи — тоже."""
     get_routes = [
-        route for route, _ in _routes(module_name_of) if "GET" in (route.methods or ()) and _services(route.endpoint)
+        route
+        for route, _ in _routes(import_app_modules)
+        if "GET" in (route.methods or ()) and _services(route.endpoint)
     ]
 
     violations = [
@@ -151,9 +143,9 @@ def test_get_route_handler_is_named_as_read(module_name_of: Callable[[Path], str
     assert violations == []
 
 
-def test_route_types_are_named_after_handler(module_name_of: Callable[[Path], str]) -> None:
+def test_route_types_are_named_after_handler(import_app_modules: _ImportModules) -> None:
     """Модель тела или query и ``response_model`` роута — имя его функции в PascalCase, у админского — с ``Admin``."""
-    routes = _routes(module_name_of)
+    routes = _routes(import_app_modules)
     violations: list[str] = []
     for route, is_admin in routes:
         handler_name = route.name
@@ -173,12 +165,12 @@ def test_route_types_are_named_after_handler(module_name_of: Callable[[Path], st
     assert violations == []
 
 
-def test_use_case_types_are_named_after_method(module_name_of: Callable[[Path], str]) -> None:
+def test_use_case_types_are_named_after_method(import_app_modules: _ImportModules) -> None:
     """``*Command`` и ``*Result`` метода сервиса — его имя в PascalCase; другого выхода, кроме ``None``, нет."""
     methods = _public_methods(
         pattern="*/application/services/*.py",
         class_suffix="Service",
-        module_name_of=module_name_of,
+        import_app_modules=import_app_modules,
     )
 
     violations = _method_violations(methods, inbound_suffix="Command", outbound_suffix="Result")
@@ -187,12 +179,12 @@ def test_use_case_types_are_named_after_method(module_name_of: Callable[[Path], 
     assert violations == []
 
 
-def test_outbound_client_types_are_named_after_method(module_name_of: Callable[[Path], str]) -> None:
+def test_outbound_client_types_are_named_after_method(import_app_modules: _ImportModules) -> None:
     """``*Request`` и ``*Response`` метода порта исходящего клиента — его имя в PascalCase."""
     methods = _public_methods(
         pattern="*/application/ports/*_client.py",
         class_suffix="ClientPort",
-        module_name_of=module_name_of,
+        import_app_modules=import_app_modules,
     )
 
     violations = _method_violations(methods, inbound_suffix="Request", outbound_suffix="Response")

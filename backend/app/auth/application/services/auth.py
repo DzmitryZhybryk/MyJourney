@@ -1,3 +1,4 @@
+from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
 from app.auth.application.schemas.commands import LoginCommand, RegisterCommand
@@ -13,7 +14,6 @@ from app.auth.exceptions import (
     InvalidRefreshTokenError,
     UsernameAlreadyExistError,
 )
-from app.shared.events import AccountChangedEvent, EventPublisherPort
 from app.shared.infra.crypto import SaltedHasherPort
 
 
@@ -26,7 +26,7 @@ class AuthService:
         salted_hasher: SaltedHasherPort,
         token_issuer: TokenIssuer,
         email_verification_service: EmailVerificationService,
-        event_publisher: EventPublisherPort,
+        event_publisher: AuthEventPublisherPort,
     ) -> None:
         self._uow = uow
         self._users_client = users_client
@@ -89,19 +89,7 @@ class AuthService:
                 client_metadata=client_metadata,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
-            await self._event_publisher.bind_to(self._uow.session).publish(
-                AccountChangedEvent(
-                    user_id=user_credentials_entity.user_id,
-                    email=user_credentials_entity.email,
-                    username=user_credentials_entity.username,
-                    role=user_credentials_entity.role.value,
-                    plan=user_credentials_entity.plan.value,
-                    email_verified_at=user_credentials_entity.email_verified_at,
-                    registered_at=user_credentials_entity.created_at,
-                    deleted_at=user_credentials_entity.deleted_at,
-                    version=user_credentials_entity.version,
-                ),
-            )
+            await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
             await self._uow.commit()
 
         # Вне транзакции register'а: own transaction()/commit (atomic-defer письма) — поэтому ПОСЛЕ блока.
