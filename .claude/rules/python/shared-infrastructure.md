@@ -20,8 +20,7 @@ look in `shared/` and reuse what is there.
   `DeterministicHasherPort`. A secret that must be read back (one-time codes sent again) is
   encrypted with `SecretCipherPort`, not hashed.
 - Pagination: keyset (`pagination/cursor/`) for feeds, offset (`pagination/offset/`) for numbered tables with a
-  total. `<Kind>PaginationFields` / `<Kind>PageFields[ItemT]` → `<Kind>PageQuery` → `<Kind>Page[ItemT]`;
-  repositories: `decode_cursor` / `split_page` or `_fetch_offset_page`.
+  total.
 - Manual row order (`fractional_index/`): the domain supplies only a frozen scope dataclass and the
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
@@ -53,18 +52,15 @@ maps it to text:
 - User text in a `LIKE`: `startswith`/`contains`/`icontains(..., autoescape=True)`, never escaped
   by hand. Over a `lower(col)` `text_pattern_ops` index: `func.lower(col).startswith(...)`, not
   `istartswith` (its `ILIKE` skips it).
-- Dependency chain in `presentation/dependencies.py`: session → UnitOfWork → Service, in every
-  domain, read-only ones included.
-- A domain router mounts at `/v1/{domain}` in `create_app()` (`app/main.py`); operational
-  endpoints (health) stay outside `/v1`.
 - Deferring a task: outside a transaction `await task_bus.defer(task_name=..., ...)`; inside one
   `task_bus.bind_to(uow.session).defer(task_name=..., ...)` before `await uow.commit()` — one
   commit fixes the writes and the job.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
-- An event between modules is published like a deferred task:
-  `event_publisher.bind_to(uow.session).publish(...)` before `commit()`. Every path that changes a
-  published field publishes it; a missed one leaves the subscriber silently stale. The entity carries
-  `VersionedEntityMixin`: read under a row lock, one `_bump_version()` per domain operation, written
-  through `_execute_versioned_update`. Subscriptions live only in `app/composition/events.py`; a
+- An event between modules goes through the domain's `<Domain>EventPublisherPort` before `commit()`:
+  `event_publisher.bind_to(uow.session).publish_<event>(entity)`. A use case never builds the event;
+  the port's `infra` implementation does. Every path that changes a published field publishes it; a
+  missed one leaves the subscriber silently stale. The entity carries `VersionedEntityMixin`: read
+  under a row lock, one `_bump_version()` per domain operation, written through
+  `_execute_versioned_update`. Subscriptions live only in `app/composition/events.py`; a
   subscriber ignores a snapshot not newer than the one it stored.

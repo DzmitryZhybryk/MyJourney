@@ -41,6 +41,21 @@
 - Rejected: a thin "account X changed" notification — every subscriber would call the source.
 - Source: PR #241, 2026-11-23
 
+## A domain publishes only through its own `<Domain>EventPublisherPort`; its `infra` builds the event from the entity
+- One port per domain, one method per event taking the entity (`publish_account_changed`). A use case never
+  builds an event or holds the shared `EventPublisherPort`.
+- Why: every path that changes an aggregate publishes the same snapshot. Copies built in each use case drift: a
+  field with a default added to one copy, the other publishes the default under a newer version and the
+  subscriber overwrites the right value. The contract also stays out of `application`.
+- Rejected: `to_<event>()` on the entity — the domain would know a cross-module contract.
+- Rejected: `<Event>.from_entity()` in `shared` — `shared` imports no domain.
+- Rejected: a mixin carrying the mapper — stateless inheritance hides where the method comes from.
+- Rejected: a mapping function in `services/` — the service keeps the generic `publish` and can bypass it.
+- Rejected: subclassing `TaskBusEventPublisher` per domain — ties domains to the delivery and keeps `publish` open.
+- Rejected: a port per aggregate or per event — a domain's outgoing events are one boundary, like a client port.
+- Revisit when: one domain publishes events of many aggregates — split its port by aggregate.
+- Source: PR #257, 2026-12-01
+
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's
   own `MetaData` from `domain_metadata`. `BaseDBModel.__init_subclass__` raises `TypeError` at import when a

@@ -11,6 +11,7 @@ from app.auth.application.services.email_verification import EmailVerificationSe
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.exceptions import InvalidRefreshTokenError
 from app.auth.infra.clients.internal_users_client import InternalUsersClient
+from app.auth.infra.event_publisher import AuthEventPublisher
 from app.auth.infra.uow import AuthUnitOfWork
 from app.auth.presentation.cookies import read_refresh_token_cookie
 from app.shared.events import EventPublisherPort
@@ -51,6 +52,12 @@ def users_client_dependency(
     user_service: Annotated[UserService, Depends(user_service_dependency)],
 ) -> InternalUsersClient:
     return InternalUsersClient(user_service)
+
+
+def auth_event_publisher_dependency(
+    event_publisher: Annotated[EventPublisherPort, Depends(event_publisher_dependency)],
+) -> AuthEventPublisher:
+    return AuthEventPublisher(event_publisher)
 
 
 def email_verification_config_dependency() -> EmailVerificationConfig:
@@ -142,7 +149,7 @@ def email_verification_service_dependency(
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
     secret_cipher: Annotated[SecretCipherPort, Depends(secret_cipher_dependency)],
     task_bus: Annotated[TaskBusPort, Depends(task_bus_dependency)],
-    event_publisher: Annotated[EventPublisherPort, Depends(event_publisher_dependency)],
+    event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
     config: Annotated[EmailVerificationConfig, Depends(email_verification_config_dependency)],
 ) -> EmailVerificationService:
     return EmailVerificationService(
@@ -179,7 +186,7 @@ def auth_service_dependency(
     salted_hasher: Annotated[SaltedHasherPort, Depends(salted_hasher_dependency)],
     token_issuer: Annotated[TokenIssuer, Depends(token_issuer_dependency)],
     email_verification_service: Annotated[EmailVerificationService, Depends(email_verification_service_dependency)],
-    event_publisher: Annotated[EventPublisherPort, Depends(event_publisher_dependency)],
+    event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
 ) -> AuthService:
     return AuthService(
         uow=uow,
