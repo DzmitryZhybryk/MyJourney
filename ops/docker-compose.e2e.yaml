@@ -25,7 +25,7 @@ services:
 
   myjourney_pg:
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
       interval: 3s
       retries: 15

@@ -105,7 +105,7 @@ services:
   myjourney_pg:
     container_name: myjourney_pg
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - pg_data:/var/lib/postgresql
     restart: unless-stopped
     networks:
       - default
@@ -168,7 +168,7 @@ services:
   # внешнее хранилище (S3/rclone) отдельным cron, плюс тарифные снапшоты сервера
   # (см. docs/deployment.md → Бэкапы и восстановление). Восстановление: docs/deployment.md.
   myjourney_pg_backup:
-    image: prodrigestivill/postgres-backup-local:17@sha256:e803bd9eb4bfb42e9b3e74ba411227f3d55da292905800395659cc579b6641e8
+    image: prodrigestivill/postgres-backup-local:18@sha256:f70742ebe42b2277689b028d1fd15aa80f77cffa01da163cc9f85a6ff1866e7f
     container_name: myjourney_pg_backup
     environment:
       POSTGRES_HOST: myjourney_pg

@@ -47,7 +47,7 @@ from app.users.domain.entities import UserEntity  # noqa: F401 — гарант�
 from app.users.infra import models as _users_models  # noqa: F401
 from tests.builders import make_user_credentials
 
-_POSTGRES_IMAGE: Final[str] = "postgres:17-alpine"
+_POSTGRES_IMAGE: Final[str] = "postgres:18-alpine"
 _DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
