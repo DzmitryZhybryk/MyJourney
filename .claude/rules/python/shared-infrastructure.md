@@ -50,8 +50,8 @@ maps it to text:
 - All DB work is async on psycopg3 (not asyncpg: procrastinate's atomic defer shares the SA
   connection).
 - User text in a `LIKE`: `startswith`/`contains`/`icontains(..., autoescape=True)`, never escaped
-  by hand. Over a `lower(col)` `text_pattern_ops` index: `func.lower(col).startswith(...)`, not
-  `istartswith` (its `ILIKE` skips it).
+  by hand. Prefix over an expression index (`name_search_key`): `func.starts_with(key,
+  input_key)`; `autoescape` takes only a Python string.
 - Deferring a task: outside a transaction `await task_bus.defer(task_name=..., ...)`; inside one
   `task_bus.bind_to(uow.session).defer(task_name=..., ...)` before `await uow.commit()` — one
   commit fixes the writes and the job.

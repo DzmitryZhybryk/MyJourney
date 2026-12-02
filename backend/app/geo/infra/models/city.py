@@ -1,9 +1,10 @@
 import uuid
 
-from sqlalchemy import REAL, Index, Integer, String, Uuid, column, func
+from sqlalchemy import REAL, Index, Integer, String, Uuid, column
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.geo.infra.models.base import GeoBaseDBModel
+from app.geo.infra.models.expressions import name_search_key
 
 
 class GeoCity(GeoBaseDBModel):
@@ -12,8 +13,9 @@ class GeoCity(GeoBaseDBModel):
 
     Индексы:
         ix_geo_cities_name_en_prefix, ix_geo_cities_name_ru_prefix: автокомплит города по началу
-            имени на любом из языков — ``lower(name) LIKE 'q%'``. ``text_pattern_ops`` — потому что
-            база в языковой коллации, и обычный btree префиксный ``LIKE`` не берёт. Индекс на каждый
+            имени на любом из языков — ``starts_with`` по ``name_search_key``. Ключ без диакритики и
+            с «ё» как «е»: «орел» находит «Орёл», «sao» — «São Paulo». ``text_pattern_ops`` — потому
+            что база в языковой коллации, и обычный btree префиксный поиск не берёт. Индекс на каждый
             язык: поиск — ``OR`` двух колонок, и Postgres объединяет оба индекса.
 
     Ограничения:
@@ -28,13 +30,13 @@ class GeoCity(GeoBaseDBModel):
     __table_args__ = (
         Index(
             "ix_geo_cities_name_en_prefix",
-            func.lower(column("name_en")).label("name_en_lower"),
-            postgresql_ops={"name_en_lower": "text_pattern_ops"},
+            name_search_key(column("name_en")).label("name_en_search_key"),
+            postgresql_ops={"name_en_search_key": "text_pattern_ops"},
         ),
         Index(
             "ix_geo_cities_name_ru_prefix",
-            func.lower(column("name_ru")).label("name_ru_lower"),
-            postgresql_ops={"name_ru_lower": "text_pattern_ops"},
+            name_search_key(column("name_ru")).label("name_ru_search_key"),
+            postgresql_ops={"name_ru_search_key": "text_pattern_ops"},
         ),
     )
 

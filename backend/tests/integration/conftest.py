@@ -1,12 +1,10 @@
 """
 Интеграционный харнесс: реальный Postgres в testcontainers.
 
-**Схема** создаётся из метадат доменов ``collect_domain_metadata()`` (источник истины; миграция
-``e00067cc5c0e`` отражает её 1:1 — проверено: партиальный unique-индекс
-challenges, FK-цепочка и unique-индексы по ``lower()`` живут в моделях) **синхронным**
-движком на старте сессии — без event loop, чтобы не упираться в loop-scope
-``pytest-asyncio`` (главная боль session-scoped async-фикстур: psycopg3-async
-соединение привязано к loop'у, в котором создано).
+**Схема** создаётся миграциями (``alembic upgrade head``), как в проде: вместе с таблицами приходят
+расширения, схемы доменов и функции, которых в моделях нет. Отдельный процесс на старте сессии —
+без event loop, чтобы не упираться в loop-scope ``pytest-asyncio`` (главная боль session-scoped
+async-фикстур: psycopg3-async соединение привязано к loop'у, в котором создано).
 
 **Изоляция** между тестами — TRUNCATE всех таблиц на входе в ``db_engine``:
 чистый старт независимо от того, коммитил ли прошлый тест. Движок и сессии —
@@ -17,14 +15,18 @@ async-соединения не «утекают» между event loop'ами.
 Перед вставкой токена/challenge'а сидируй учётку через ``seed_user_credentials``.
 """
 
+import os
+import subprocess
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from pathlib import Path
 from typing import Final
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 from pydantic import SecretStr
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import MetaData
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -34,7 +36,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
-# Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для create_all).
+# Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для TRUNCATE).
 from app.auth.infra import models as _auth_models  # noqa: F401
 from app.auth.infra.repositories import UserCredentialsRepository
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
@@ -48,30 +50,70 @@ from app.users.infra import models as _users_models  # noqa: F401
 from tests.builders import make_user_credentials
 
 _POSTGRES_IMAGE: Final[str] = "postgres:18-alpine"
+_BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 _DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
 )
 
 
+def _container_settings(container: PostgresContainer) -> PostgresSettings:
+    """``PostgresSettings`` на параметры контейнера."""
+    return PostgresSettings(
+        POSTGRES_USER=container.username,
+        POSTGRES_PASSWORD=SecretStr(container.password),
+        POSTGRES_DB=container.dbname,
+        POSTGRES_HOST=container.get_container_host_ip(),
+        POSTGRES_PORT=int(container.get_exposed_port(5432)),
+    )
+
+
+def _run_module(*, command: tuple[str, ...], settings: PostgresSettings) -> subprocess.CompletedProcess[str]:
+    """
+    Запускает модуль Python отдельным процессом на базу из ``settings``.
+
+    Отдельный процесс, как при развёртывании: ``env.py`` миграций регистрирует плагин сравнения при
+    импорте и второй раз в том же процессе не загружается.
+
+    Args:
+        command: Модуль и его аргументы, как после ``python -m``
+        settings: База, на которую смотрит процесс
+
+    Returns:
+        Завершённый процесс с ``stdout``/``stderr``
+    """
+    return subprocess.run(  # noqa: S603 — интерпретатор этого же процесса, аргументы — константы теста
+        [sys.executable, "-m", *command],
+        cwd=_BACKEND_DIR,
+        env=os.environ
+        | {
+            "POSTGRES_HOST": settings.POSTGRES_HOST,
+            "POSTGRES_PORT": str(settings.POSTGRES_PORT),
+            "POSTGRES_USER": settings.POSTGRES_USER,
+            "POSTGRES_PASSWORD": settings.POSTGRES_PASSWORD.get_secret_value(),
+            "POSTGRES_DB": settings.POSTGRES_DB,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 @pytest.fixture(scope="session")
 def _postgres_container() -> Iterator[PostgresContainer]:
-    """Поднимает PG-контейнер на всю сессию и создаёт схему синхронно (без event loop)."""
+    """Поднимает PG-контейнер на всю сессию и накатывает на него миграции."""
     with PostgresContainer(_POSTGRES_IMAGE, driver="psycopg") as container:
-        sync_engine = create_engine(container.get_connection_url())
-        try:
-            # create_all не создаёт ни расширения, ни схемы: миграция делает и то и другое до своих таблиц.
-            with sync_engine.begin() as conn:
-                conn.execute(sa.text("CREATE EXTENSION pg_trgm"))
-                for metadata in _DOMAIN_METADATA:
-                    conn.execute(sa.text(f"CREATE SCHEMA {metadata.schema}"))
-
-            for metadata in _DOMAIN_METADATA:
-                metadata.create_all(sync_engine)
-        finally:
-            sync_engine.dispose()
+        upgrade = _run_module(command=("alembic", "upgrade", "head"), settings=_container_settings(container))
+        if upgrade.returncode != 0:
+            pytest.fail(f"alembic upgrade head:\n{upgrade.stderr}")
 
         yield container
+
+
+@pytest.fixture
+def run_module() -> Callable[..., subprocess.CompletedProcess[str]]:
+    """``run_module(command=..., settings=...)`` — модуль Python отдельным процессом на заданную базу."""
+    return _run_module
 
 
 @pytest.fixture
@@ -95,13 +137,7 @@ async def db_engine(_postgres_container: PostgresContainer) -> AsyncIterator[Asy
 @pytest.fixture
 def postgres_settings(_postgres_container: PostgresContainer) -> PostgresSettings:
     """``PostgresSettings`` на параметры контейнера — для тестов lifecycle (``SqlAlchemyComponent``)."""
-    return PostgresSettings(
-        POSTGRES_USER=_postgres_container.username,
-        POSTGRES_PASSWORD=SecretStr(_postgres_container.password),
-        POSTGRES_DB=_postgres_container.dbname,
-        POSTGRES_HOST=_postgres_container.get_container_host_ip(),
-        POSTGRES_PORT=int(_postgres_container.get_exposed_port(5432)),
-    )
+    return _container_settings(_postgres_container)
 
 
 @pytest.fixture

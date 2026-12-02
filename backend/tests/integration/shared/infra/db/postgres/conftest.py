@@ -9,7 +9,7 @@ def uow_probe_table(_postgres_container: PostgresContainer) -> sa.Table:
     """
     Пробная таблица для тестов ``BaseUnitOfWork``: своя ``MetaData``, в схему приложения не входит.
 
-    Создаётся один раз на сессию синхронным движком, как основная схема в ``integration/conftest.py``.
+    Создаётся один раз на сессию синхронным движком, без event loop.
     В TRUNCATE между тестами не попадает — тесты пишут и ищут строку по своему ``uuid``.
     """
     metadata = sa.MetaData()

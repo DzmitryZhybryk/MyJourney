@@ -117,6 +117,15 @@ def upgrade() -> None:
 
     # Газеттир городов: id выводит из external_id загрузчик датасетов (uuid5), база его не генерирует.
     op.execute("CREATE SCHEMA geo")
+    op.execute("CREATE EXTENSION unaccent")
+    # unaccent() объявлена STABLE (правила словаря можно подменить), а выражение индекса обязано быть
+    # IMMUTABLE. Обёртка с явно указанным словарём берёт это обещание на себя: правка unaccent.rules
+    # требует REINDEX индексов по geo.f_unaccent.
+    op.execute(
+        "CREATE FUNCTION geo.f_unaccent(text) RETURNS text "
+        "LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT "
+        "RETURN public.unaccent('public.unaccent'::regdictionary, $1)"
+    )
     op.create_table(
         "geo_cities",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -131,18 +140,18 @@ def upgrade() -> None:
         sa.UniqueConstraint("external_id", name="uq_geo_cities_external_id"),
         schema="geo",
     )
-    # Префиксный автокомплит lower(name) LIKE 'q%' — btree text_pattern_ops по lower(name_*)
-    # берётся range-scan'ом для запроса любой длины (даже 1 символ).
+    # Префиксный автокомплит starts_with(lower(geo.f_unaccent(name)), 'q') — btree text_pattern_ops
+    # по тому же выражению берётся range-scan'ом для запроса любой длины (даже 1 символ).
     op.create_index(
         "ix_geo_cities_name_en_prefix",
         "geo_cities",
-        [sa.text("lower(name_en) text_pattern_ops")],
+        [sa.text("lower(geo.f_unaccent(name_en)) text_pattern_ops")],
         schema="geo",
     )
     op.create_index(
         "ix_geo_cities_name_ru_prefix",
         "geo_cities",
-        [sa.text("lower(name_ru) text_pattern_ops")],
+        [sa.text("lower(geo.f_unaccent(name_ru)) text_pattern_ops")],
         schema="geo",
     )
 
@@ -165,13 +174,13 @@ def upgrade() -> None:
     op.create_index(
         "ix_geo_places_name_en_prefix",
         "geo_places",
-        [sa.text("lower(name_en) text_pattern_ops")],
+        [sa.text("lower(geo.f_unaccent(name_en)) text_pattern_ops")],
         schema="geo",
     )
     op.create_index(
         "ix_geo_places_name_ru_prefix",
         "geo_places",
-        [sa.text("lower(name_ru) text_pattern_ops")],
+        [sa.text("lower(geo.f_unaccent(name_ru)) text_pattern_ops")],
         schema="geo",
     )
 
@@ -294,6 +303,8 @@ def downgrade() -> None:
     op.drop_index("ix_geo_cities_name_ru_prefix", table_name="geo_cities", schema="geo")
     op.drop_index("ix_geo_cities_name_en_prefix", table_name="geo_cities", schema="geo")
     op.drop_table("geo_cities", schema="geo")
+    op.execute("DROP FUNCTION geo.f_unaccent(text)")
+    op.execute("DROP EXTENSION unaccent")
     op.execute("DROP SCHEMA geo")
     op.drop_index(
         "ix_challenges_active_user_id_type",

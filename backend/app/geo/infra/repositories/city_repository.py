@@ -1,13 +1,14 @@
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.geo.application.ports.city_repository import CityRepositoryPort
 from app.geo.domain.entities import CityEntity
 from app.geo.domain.value_objects import LocalizedNames
 from app.geo.infra.models import GeoCity
+from app.geo.infra.models.expressions import name_search_key
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 
 
@@ -31,21 +32,21 @@ class CityRepository(BaseDBRepository[GeoCity], CityRepositoryPort):
 
     def _prefix_query(self, search_text: str) -> Select[GeoCity]:
         """
-        Префиксный матч ``lower(name) LIKE 'q%'`` по ``name_en``/``name_ru``.
+        Префиксный матч по ``name_en``/``name_ru`` без учёта регистра и диакритики.
 
-        Ложится на btree ``text_pattern_ops`` по ``lower(name_*)`` — берётся
-        range-scan'ом для запроса любой длины (даже 1 символ). Метасимволы LIKE
-        во вводе ищутся как литералы (``autoescape``). ``istartswith`` не подходит:
-        он даёт ``ILIKE``, который этот индекс не берёт.
+        Ввод нормализуется в базе тем же ``name_search_key``, что и индекс, — правила
+        ``unaccent`` живут только там. ``starts_with``, а не ``LIKE``: ключ ввода — SQL-выражение,
+        ``autoescape`` его не экранирует, а у ``starts_with`` метасимволов нет. Ложится на btree
+        ``text_pattern_ops`` по ключу range-scan'ом для запроса любой длины (даже 1 символ).
 
         Scenarios:
             - автокомплит города в полях маршрута
         """
-        lowered_text = search_text.lower()
+        search_key = name_search_key(literal(search_text))
         return select(GeoCity).where(
             or_(
-                func.lower(GeoCity.name_en).startswith(lowered_text, autoescape=True),
-                func.lower(GeoCity.name_ru).startswith(lowered_text, autoescape=True),
+                func.starts_with(name_search_key(GeoCity.name_en), search_key),
+                func.starts_with(name_search_key(GeoCity.name_ru), search_key),
             ),
         )
 

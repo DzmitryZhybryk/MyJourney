@@ -115,13 +115,13 @@ async def test_search_cities_by_name_prefix_does_not_match_substring(db_session:
     ],
     ids=["percent", "underscore", "escape-char"],
 )
-async def test_search_cities_by_name_escapes_like_metacharacters(
+async def test_search_cities_by_name_metacharacters_match_literally(
     db_session: AsyncSession,
     literal_name: str,
     decoy_name: str,
     search_text: str,
 ) -> None:
-    """Метасимволы LIKE и символ экранирования в запросе ищутся как обычные символы."""
+    """``%``, ``_`` и ``/`` во вводе ищутся как обычные символы, а не как шаблон."""
     literal_id = uuid4()
     db_session.add_all(
         [
@@ -152,6 +152,44 @@ async def test_search_cities_by_name_escapes_like_metacharacters(
     cities = await CityRepository(db_session).search_cities_by_name(search_text=search_text, limit=10)
 
     assert [city_entity.city_id for city_entity in cities] == [literal_id]
+
+
+@pytest.mark.parametrize(
+    ("name_en", "name_ru", "search_text"),
+    [
+        ("Oryol", "Орёл", "орел"),
+        ("Korolyov", "Королёв", "КОРОЛЕВ"),
+        ("Yelets", "Елец", "ёл"),
+        ("São Paulo", "Сан-Паулу", "sao paulo"),
+        ("Zurich", "Цюрих", "zür"),
+    ],
+    ids=["yo-in-name", "yo-in-name-upper-input", "yo-in-input", "accent-in-name", "accent-in-input"],
+)
+async def test_search_cities_by_name_ignores_diacritics_and_yo(
+    db_session: AsyncSession,
+    name_en: str,
+    name_ru: str,
+    search_text: str,
+) -> None:
+    """Диакритика и «ё» не мешают совпадению ни в имени, ни во вводе."""
+    city_id = uuid4()
+    db_session.add(
+        GeoCity(
+            id=city_id,
+            external_id="GeoNames:1",
+            name_en=name_en,
+            name_ru=name_ru,
+            country_code="RU",
+            latitude=0.0,
+            longitude=0.0,
+            population=100,
+        ),
+    )
+    await db_session.commit()
+
+    cities = await CityRepository(db_session).search_cities_by_name(search_text=search_text, limit=10)
+
+    assert [city_entity.city_id for city_entity in cities] == [city_id]
 
 
 async def test_search_cities_by_name_respects_limit(db_session: AsyncSession) -> None:
