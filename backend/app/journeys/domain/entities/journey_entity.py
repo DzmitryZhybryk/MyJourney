@@ -1,6 +1,6 @@
 import datetime as dt
 from typing import Self
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.domain.value_objects import GeoPoint
@@ -55,7 +55,7 @@ class JourneyEntity(TimestampedEntityMixin):
         """
         Создаёт новую поездку с собственным идентификатором.
 
-        Идентификатор сущность генерирует сама (``uuid4``), как и прочие фабрики домена;
+        Идентификатор сущность генерирует сама (``uuid7``), как и прочие фабрики домена;
         снаружи он передаётся только при реконституции из БД через ``__init__``.
 
         Scenarios:
@@ -74,7 +74,7 @@ class JourneyEntity(TimestampedEntityMixin):
             Новая поездка
         """
         return cls(
-            journey_id=uuid4(),
+            journey_id=uuid7(),
             user_id=user_id,
             origin=origin,
             destination=destination,

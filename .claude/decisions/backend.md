@@ -209,6 +209,18 @@
 - Rejected: `updated_at` as the version — clock-dependent, and a missed lock passes silently.
 - Source: PR #241, 2026-11-23
 
+## An entity mints its own id as `uuid7` in its factory; an id that is itself an access secret is not `uuid7`
+- `Entity.create()` calls `uuid7()` directly. An id whose knowledge grants access (an invite link, a
+  public share link) is `uuid4` or a `secrets` token: `uuid7` exposes its creation time.
+  Gazetteer ids are `uuid5` of the provider key and are out of scope.
+- Why: time-ordered ids append to the primary-key index instead of hitting random pages. Our ids are
+  not secrets: access is owner-scoped, tokens and codes live in their own fields.
+- Rejected: `DEFAULT uuidv7()` in Postgres — the entity must have its id before the insert, and `auth`
+  hands the user id to other domains.
+- Rejected: a shared id-minting function — the UUID version changes once in years; four direct calls are cheaper.
+- Rejected: `uuid4` (until 2026-12-02) — random inserts into the primary-key index.
+- Source: task #78, 2026-12-01
+
 ## Feeds page by keyset, tables with page numbers page by offset
 - `app/shared/pagination/cursor/` for feeds, `offset/` (with `total`) for tables.
 - Why: an operator table needs page numbers and a total; a feed needs stable "load more".

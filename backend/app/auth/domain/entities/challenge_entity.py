@@ -3,7 +3,7 @@ import math
 import secrets
 import string
 from typing import Final, Self
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.auth.exceptions import (
@@ -97,7 +97,7 @@ class ChallengeEntity(TimestampedEntityMixin):
         """
         now = dt.datetime.now(tz=dt.UTC)
         return cls(
-            challenge_id=uuid4(),
+            challenge_id=uuid7(),
             user_id=user_id,
             challenge_type=challenge_type,
             code_ciphertext=code_ciphertext,

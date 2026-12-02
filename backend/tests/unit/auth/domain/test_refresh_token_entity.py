@@ -1,6 +1,15 @@
 import datetime as dt
+from uuid import uuid4
 
+from app.auth.domain.entities import RefreshTokenEntity
 from tests.builders import make_refresh_token
+
+
+def test_create_mints_uuid7_id() -> None:
+    """Идентификатор упорядочен по времени: ``uuid7``."""
+    refresh_token_entity = RefreshTokenEntity.create(user_id=uuid4(), token_hash="hash", ttl_days=30)
+
+    assert refresh_token_entity.token_id.version == 7
 
 
 def test_is_expired_past_expiry_is_true() -> None:
