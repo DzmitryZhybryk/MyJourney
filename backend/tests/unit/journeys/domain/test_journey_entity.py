@@ -28,7 +28,7 @@ def test_create_assigns_fields_and_mints_id() -> None:
         sort_key="a1",
     )
 
-    assert journey_entity.journey_id is not None
+    assert journey_entity.journey_id.version == 7
     assert journey_entity.user_id == user_id
     assert journey_entity.origin is origin
     assert journey_entity.destination is destination

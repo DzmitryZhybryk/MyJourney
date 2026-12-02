@@ -1,6 +1,6 @@
 import datetime as dt
 from typing import Self
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.value_objects import Password
@@ -43,7 +43,7 @@ class UserCredentialsEntity(TimestampedEntityMixin, VersionedEntityMixin):
         plan: UserPlanEnum = UserPlanEnum.FREE,
     ) -> Self:
         return cls(
-            user_id=uuid4(),
+            user_id=uuid7(),
             email=email.lower(),
             username=username,
             password=password,

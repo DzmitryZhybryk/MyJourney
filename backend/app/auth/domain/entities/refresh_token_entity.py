@@ -1,6 +1,6 @@
 import datetime as dt
 from typing import Self
-from uuid import UUID, uuid4
+from uuid import UUID, uuid7
 
 from app.shared.domain.domain_mixins import TimestampedEntityMixin
 
@@ -38,7 +38,7 @@ class RefreshTokenEntity(TimestampedEntityMixin):
         user_agent: str | None = None,
     ) -> Self:
         return cls(
-            token_id=uuid4(),
+            token_id=uuid7(),
             user_id=user_id,
             token_hash=token_hash,
             expires_at=dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=ttl_days),

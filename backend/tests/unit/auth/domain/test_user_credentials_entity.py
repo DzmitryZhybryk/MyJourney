@@ -1,5 +1,4 @@
 import datetime as dt
-from uuid import UUID
 
 import pytest
 
@@ -23,7 +22,7 @@ def test_create_defaults_to_user_role_free_plan_and_unverified() -> None:
     assert not user_credentials_entity.is_email_verified
     assert user_credentials_entity.email == "user@example.com"
     assert user_credentials_entity.username == "user"
-    assert isinstance(user_credentials_entity.user_id, UUID)
+    assert user_credentials_entity.user_id.version == 7
 
 
 def test_create_lowercases_email_and_keeps_username_case() -> None:

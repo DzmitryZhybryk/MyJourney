@@ -59,6 +59,18 @@ def test_create_starts_ttl_from_first_send() -> None:
     assert challenge_entity.expires_at == challenge_entity.last_sent_at + dt.timedelta(minutes=15)
 
 
+def test_create_mints_uuid7_id() -> None:
+    """Идентификатор упорядочен по времени: ``uuid7``."""
+    challenge_entity = ChallengeEntity.create(
+        user_id=uuid4(),
+        challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
+        code_ciphertext="ciphertext",
+        ttl_minutes=15,
+    )
+
+    assert challenge_entity.challenge_id.version == 7
+
+
 def test_is_expired_false_before_and_true_after_expires_at() -> None:
     """До ``expires_at`` код не истёк, после — истёк."""
     now = dt.datetime.now(tz=dt.UTC)
