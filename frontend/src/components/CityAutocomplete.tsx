@@ -20,6 +20,19 @@ const DEBOUNCE_MS = 250;
 const RESULT_LIMIT = 20;
 // Capped height: a long list scrolls inside the dropdown instead of stretching the page.
 const DROPDOWN_MAX_HEIGHT = 320;
+const COMBINING_MARKS = /\p{M}/gu;
+// "й" decomposes into "и" + a combining breve, but the backend's unaccent keeps it distinct from "и".
+const KEPT_LETTERS = new Set(["й", "Й"]);
+
+// Approximates the backend's name search key; letters unaccent maps by its own table rather than
+// by decomposition (ł, ß, ø, æ, đ) stay as typed, so such a name still needs a pick from the list.
+function toNameKey(name: string): string {
+  return Array.from(name.normalize("NFC"), (letter) =>
+    KEPT_LETTERS.has(letter) ? letter : letter.normalize("NFD").replace(COMBINING_MARKS, ""),
+  )
+    .join("")
+    .toLocaleLowerCase();
+}
 
 interface CityAutocompleteProps {
   label: string;
@@ -167,7 +180,7 @@ export function CityAutocomplete({
   // Tab (the backend orders by relevance).
   const typedMatch =
     value === null && !isFetching && !isBelowMinLength && trimmedSearch === search.trim()
-      ? options.find((city) => city.name.toLocaleLowerCase() === trimmedSearch.toLocaleLowerCase())
+      ? options.find((city) => toNameKey(city.name) === toNameKey(trimmedSearch))
       : undefined;
   const isFocusedRef = useRef(false);
 

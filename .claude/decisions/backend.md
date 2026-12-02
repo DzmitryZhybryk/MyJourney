@@ -178,7 +178,7 @@
 
 ## Integration tests run each in its own event loop; the Postgres schema is created synchronously
 - The async engine is function-scoped (`db_engine` in `tests/integration/conftest.py`); the schema is built once
-  per session by a sync `create_all`. `asyncio_default_fixture_loop_scope = "function"`: an async fixture wider
+  per session by `alembic upgrade head` in a subprocess. `asyncio_default_fixture_loop_scope = "function"`: an async fixture wider
   than a function declares its `loop_scope` explicitly and hands out only data, never a loop-bound object
   (`media_storage_settings`).
 - Why: an async psycopg connection is bound to the loop it was opened in; a shared loop lets a task leaked by one

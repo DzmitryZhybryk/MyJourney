@@ -1,9 +1,10 @@
 import uuid
 
-from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column, func
+from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.geo.infra.models.base import GeoBaseDBModel
+from app.geo.infra.models.expressions import name_search_key
 
 
 class GeoPlace(GeoBaseDBModel):
@@ -16,7 +17,7 @@ class GeoPlace(GeoBaseDBModel):
 
     Индексы:
         ix_geo_places_name_en_prefix, ix_geo_places_name_ru_prefix: под поиск места по началу имени
-            на любом из языков, устроены как у городов: ``lower(name) LIKE 'q%'``,
+            на любом из языков, устроены как у городов: ``starts_with`` по ``name_search_key``,
             ``text_pattern_ops`` из-за языковой коллации базы. Самого поиска пока нет.
 
     Ограничения:
@@ -32,13 +33,13 @@ class GeoPlace(GeoBaseDBModel):
         CheckConstraint("cardinality(country_codes) >= 1", name="ck_geo_places_country_codes_not_empty"),
         Index(
             "ix_geo_places_name_en_prefix",
-            func.lower(column("name_en")).label("name_en_lower"),
-            postgresql_ops={"name_en_lower": "text_pattern_ops"},
+            name_search_key(column("name_en")).label("name_en_search_key"),
+            postgresql_ops={"name_en_search_key": "text_pattern_ops"},
         ),
         Index(
             "ix_geo_places_name_ru_prefix",
-            func.lower(column("name_ru")).label("name_ru_lower"),
-            postgresql_ops={"name_ru_lower": "text_pattern_ops"},
+            name_search_key(column("name_ru")).label("name_ru_search_key"),
+            postgresql_ops={"name_ru_search_key": "text_pattern_ops"},
         ),
     )
 

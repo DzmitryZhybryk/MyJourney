@@ -19,7 +19,7 @@ def empty_database_settings(
     """
     ``PostgresSettings`` на пустую базу в том же контейнере — для прогона миграций с нуля.
 
-    Своя база, а не общая: та построена ``create_all`` из моделей, миграциям на ней не с чего начинать, а схема
+    Своя база, а не общая: на общей миграции уже накатаны, а тесту нужен прогон с нуля и откат до base; схема
     procrastinate, которую кладёт сюда тест, в общую базу попасть не должна.
     """
     admin_engine = create_engine(_postgres_container.get_connection_url(), isolation_level="AUTOCOMMIT")
