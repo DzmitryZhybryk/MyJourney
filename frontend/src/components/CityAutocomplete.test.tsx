@@ -38,6 +38,36 @@ describe("CityAutocomplete", () => {
     expect(screen.getByLabelText("From")).toHaveValue("Moscow");
   });
 
+  it("название, набранное без «ё» и диакритики, засчитывается при уходе из поля", async () => {
+    const korolyov = { ...GEO_CITIES[0], cityId: "66666666-6666-4666-8666-666666666666", name: "Королёв" };
+    server.use(http.get("/v1/geo/cities/search/", () => HttpResponse.json({ items: [korolyov] })));
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <CityAutocomplete label="From" placeholder="City" value={null} onChange={onChange} />,
+    );
+
+    await user.type(screen.getByLabelText("From"), "королев");
+    await screen.findByRole("option", { name: /Королёв/iu, hidden: true });
+    await user.click(document.body);
+
+    expect(onChange).toHaveBeenCalledWith(korolyov);
+  });
+
+  it("«и» вместо «й» при уходе из поля не засчитывается", async () => {
+    const yoshkarOla = { ...GEO_CITIES[0], cityId: "77777777-7777-4777-8777-777777777777", name: "Йошкар-Ола" };
+    server.use(http.get("/v1/geo/cities/search/", () => HttpResponse.json({ items: [yoshkarOla] })));
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <CityAutocomplete label="From" placeholder="City" value={null} onChange={onChange} />,
+    );
+
+    await user.type(screen.getByLabelText("From"), "Иошкар-Ола");
+    await screen.findByRole("option", { name: /Йошкар-Ола/iu, hidden: true });
+    await user.click(document.body);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("если подсказки пришли уже после ухода из поля, название тоже засчитывается", async () => {
     const onChange = vi.fn();
     const { user } = renderWithProviders(

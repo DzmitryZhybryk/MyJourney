@@ -60,7 +60,8 @@
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's
   own `MetaData` from `domain_metadata`. `BaseDBModel.__init_subclass__` raises `TypeError` at import when a
   concrete model's schema differs from the domain in its module path. `public` keeps `alembic_version`, the
-  `procrastinate_*` objects and the `pg_trgm` extension.
+  `procrastinate_*` objects and the `pg_trgm` and `unaccent` extensions. A domain whose objects call an
+  extension (`geo.f_unaccent` → `unaccent`) needs it created on the target before its `pg_dump -n` restores.
 - Why: a domain's schema is the part of the database it takes along when extracted (`pg_dump -n <domain>`),
   and a `MetaData` per domain makes a string foreign key into another domain fail at the first schema build,
   so "no foreign keys between domains" holds by construction, not by review.
