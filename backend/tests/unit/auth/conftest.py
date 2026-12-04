@@ -2,9 +2,10 @@ from typing import Final
 
 import pytest
 
-from app.auth.application.config import EmailVerificationConfig
+from app.auth.application.config import CleanupConfig, EmailVerificationConfig
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
+from app.auth.application.services.cleanup import CleanupService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.infra.event_publisher import AuthEventPublisher
@@ -21,6 +22,8 @@ from tests.fakes import (
 )
 
 _REFRESH_TOKEN_TTL_DAYS: Final[int] = 30
+_REFRESH_TOKEN_RETENTION_DAYS: Final[int] = 7
+_CHALLENGE_RETENTION_DAYS: Final[int] = 3
 
 
 @pytest.fixture
@@ -59,6 +62,19 @@ def auth_service(
 @pytest.fixture
 def account_service(fake_auth_uow: FakeAuthUnitOfWork) -> AccountService:
     return AccountService(fake_auth_uow)
+
+
+@pytest.fixture
+def cleanup_config() -> CleanupConfig:
+    return CleanupConfig(
+        refresh_token_retention_days=_REFRESH_TOKEN_RETENTION_DAYS,
+        challenge_retention_days=_CHALLENGE_RETENTION_DAYS,
+    )
+
+
+@pytest.fixture
+def cleanup_service(fake_auth_uow: FakeAuthUnitOfWork, cleanup_config: CleanupConfig) -> CleanupService:
+    return CleanupService(uow=fake_auth_uow, config=cleanup_config)
 
 
 @pytest.fixture

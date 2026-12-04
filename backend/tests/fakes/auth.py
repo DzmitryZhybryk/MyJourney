@@ -10,6 +10,7 @@ In-memory фейки auth: репозитории, UoW, клиент к users и
 ``update``-вызова (моделирует identity map SQLAlchemy-сессии).
 """
 
+import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import cast
@@ -83,6 +84,17 @@ class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
             if refresh_token_entity.user_id == user_id and not refresh_token_entity.is_revoked:
                 refresh_token_entity.revoke()
 
+    async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
+        expired_hashes = [
+            token_hash
+            for token_hash, refresh_token_entity in self.by_hash.items()
+            if refresh_token_entity.expires_at < moment
+        ]
+        for token_hash in expired_hashes:
+            del self.by_hash[token_hash]
+
+        return len(expired_hashes)
+
 
 class FakeChallengeRepository(ChallengeRepositoryPort):
     """Фейк хранилища challenge'ей поверх ``list`` (хранит и активные, и использованные)."""
@@ -110,6 +122,12 @@ class FakeChallengeRepository(ChallengeRepositoryPort):
 
     async def update_challenge_by_id(self, challenge_entity: ChallengeEntity) -> None:
         """No-op: сущность мутируется на месте, список держит ту же ссылку."""
+
+    async def delete_challenges_expired_before(self, moment: dt.datetime) -> int:
+        remaining = [c for c in self.challenges if c.expires_at >= moment]
+        deleted_count = len(self.challenges) - len(remaining)
+        self.challenges = remaining
+        return deleted_count
 
 
 class FakeAuthUnitOfWork(AuthUnitOfWorkPort):

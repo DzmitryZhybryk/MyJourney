@@ -29,6 +29,8 @@ _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "ENVIRONMENT": "local",
     "JWT_SECRET_KEY": "test-secret-key-at-least-32-bytes-long",
     "CHALLENGE_CODE_ENCRYPTION_KEY": "oh_PRYy2ap1CNNTxWoeJY-mNqAOYdnFYPEB7df0H63k=",
+    # Не равен сроку хранения refresh-токенов: иначе задача чистки, перепутавшая сроки, прошла бы тесты.
+    "CHALLENGE_RETENTION_DAYS": "3",
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
     "MEDIA_S3_ENDPOINT_URL": "http://s3.localhost:9050",

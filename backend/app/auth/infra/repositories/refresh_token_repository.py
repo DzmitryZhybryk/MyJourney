@@ -88,6 +88,19 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
         )
         await self._session.execute(query)
 
+    async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет refresh-токены с ``expires_at`` раньше порога одним DELETE по индексу ``expires_at``.
+
+        Args:
+            moment: Порог: токены, истёкшие раньше него, удаляются
+
+        Returns:
+            Число удалённых токенов
+        """
+        query = sa.delete(RefreshToken).where(RefreshToken.expires_at < moment)
+        return await self._delete_and_count(query)
+
     def _to_columns(self, refresh_token_entity: RefreshTokenEntity) -> DictStrAny:
         """
         Единый маппинг refresh_token → колонки ORM-модели (включая PK ``id``).

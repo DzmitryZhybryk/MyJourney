@@ -14,17 +14,22 @@ blueprint'ы всех доменов и передаёт их в ``Procrastinate
 
 import datetime as dt
 
-from procrastinate import Blueprint, JobContext
+from procrastinate import Blueprint, JobContext, RetryStrategy
 
+from app.auth.application.config import CleanupConfig
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
+from app.auth.application.services.cleanup import CleanupService
 from app.auth.infra.email_renderer import render_verification_email
+from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.exceptions import TemporaryError
 from app.shared.infra.crypto import get_fernet_secret_cipher
+from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.email import EmailTransportPort
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
 from app.shared.infra.procrastinate.retry import RetryAfterStrategy
 from app.shared.logging import get_logger
+from app.shared.settings import settings
 
 auth_blueprint = Blueprint()
 
@@ -79,3 +84,63 @@ async def send_verification_email(
     message = render_verification_email(email=email, code=code)
     await transport.send(message)
     logger.info("auth.verification_email.sent", user_id=user_id)
+
+
+@auth_blueprint.periodic(cron="0 3 * * *")
+@auth_blueprint.task(
+    name="auth.delete_expired_refresh_tokens",
+    pass_context=True,
+    retry=RetryStrategy(max_attempts=3, wait=10, exponential_wait=2),
+)
+async def delete_expired_refresh_tokens(context: JobContext, *, timestamp: int) -> None:
+    """
+    Удаляет refresh-токены, истёкшие раньше срока хранения.
+
+    Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
+    удалённое не удаляется второй раз.
+
+    Scenarios:
+        - чистка истёкших сессий
+
+    Args:
+        context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
+        timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
+    """
+    config = CleanupConfig(
+        refresh_token_retention_days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS,
+        challenge_retention_days=settings.CHALLENGE_RETENTION_DAYS,
+    )
+    registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
+    async with registry.get(SessionMaker)() as session:
+        cleanup_service = CleanupService(uow=AuthUnitOfWork(session), config=config)
+        await cleanup_service.delete_expired_refresh_tokens()
+
+
+@auth_blueprint.periodic(cron="0 3 * * *")
+@auth_blueprint.task(
+    name="auth.delete_expired_challenges",
+    pass_context=True,
+    retry=RetryStrategy(max_attempts=3, wait=10, exponential_wait=2),
+)
+async def delete_expired_challenges(context: JobContext, *, timestamp: int) -> None:
+    """
+    Удаляет коды, истёкшие раньше срока хранения.
+
+    Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
+    удалённое не удаляется второй раз.
+
+    Scenarios:
+        - чистка истёкших кодов
+
+    Args:
+        context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
+        timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
+    """
+    config = CleanupConfig(
+        refresh_token_retention_days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS,
+        challenge_retention_days=settings.CHALLENGE_RETENTION_DAYS,
+    )
+    registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
+    async with registry.get(SessionMaker)() as session:
+        cleanup_service = CleanupService(uow=AuthUnitOfWork(session), config=config)
+        await cleanup_service.delete_expired_challenges()

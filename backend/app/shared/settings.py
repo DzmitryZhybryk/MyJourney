@@ -93,6 +93,7 @@ class JWTSettings(BaseModel):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    JWT_REFRESH_TOKEN_RETENTION_DAYS: int = Field(default=7, ge=0)
 
 
 class ResendSettings(BaseModel):
@@ -110,6 +111,7 @@ class EmailVerificationSettings(BaseModel):
 
 class ChallengeSettings(BaseModel):
     CHALLENGE_CODE_ENCRYPTION_KEY: SecretStr
+    CHALLENGE_RETENTION_DAYS: int = Field(default=7, ge=0)
 
     @field_validator("CHALLENGE_CODE_ENCRYPTION_KEY")
     @classmethod

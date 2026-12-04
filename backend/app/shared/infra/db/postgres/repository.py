@@ -1,6 +1,6 @@
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Select, Update, func, select
+from sqlalchemy import CursorResult, Delete, Select, Update, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
@@ -95,3 +95,19 @@ class BaseDBRepository[ModelT: BaseDBModel]:
         result = cast(CursorResult[Any], await self._session.execute(query))
         if result.rowcount == 0:
             raise StaleRowVersionError()
+
+    async def _delete_and_count(self, query: Delete) -> int:
+        """
+        Выполняет DELETE и возвращает число удалённых строк.
+
+        Scenarios:
+            - фоновая чистка отработавших строк в любом репозитории
+
+        Args:
+            query: DELETE с условием, какие строки удалить
+
+        Returns:
+            Число удалённых строк
+        """
+        result = cast(CursorResult[Any], await self._session.execute(query))
+        return result.rowcount

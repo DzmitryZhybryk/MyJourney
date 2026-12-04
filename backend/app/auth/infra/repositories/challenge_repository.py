@@ -1,3 +1,4 @@
+import datetime as dt
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -83,6 +84,22 @@ class ChallengeRepository(BaseDBRepository[Challenge], ChallengeRepositoryPort):
         del values["id"]  # PK не входит в SET
         query = sa.update(Challenge).where(Challenge.id == challenge_entity.challenge_id).values(**values)
         await self._session.execute(query)
+
+    async def delete_challenges_expired_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет challenge'и с ``expires_at`` раньше порога одним DELETE.
+
+        Индекса по ``expires_at`` нет: таблица после чистки мала, раз в сутки её дешевле пройти целиком,
+        чем держать индекс, который обновляется на каждой отправке кода.
+
+        Args:
+            moment: Порог: challenge'и, истёкшие раньше него, удаляются
+
+        Returns:
+            Число удалённых challenge'ей
+        """
+        query = sa.delete(Challenge).where(Challenge.expires_at < moment)
+        return await self._delete_and_count(query)
 
     def _to_columns(self, challenge_entity: ChallengeEntity) -> DictStrAny:
         """
