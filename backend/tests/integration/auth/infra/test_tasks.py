@@ -1,6 +1,5 @@
 import datetime as dt
 from collections.abc import Awaitable, Callable
-from typing import Final
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -11,9 +10,7 @@ from app.auth.infra.models import Challenge, RefreshToken
 from app.auth.infra.repositories import ChallengeRepository, RefreshTokenRepository
 from app.auth.infra.tasks import delete_expired_challenges, delete_expired_refresh_tokens
 from app.shared.settings import settings
-from tests.builders import make_challenge, make_refresh_token
-
-_MARGIN: Final[dt.timedelta] = dt.timedelta(hours=1)
+from tests.builders import THRESHOLD_MARGIN, make_challenge, make_refresh_token
 
 
 async def test_delete_expired_refresh_tokens_deletes_tokens_past_configured_retention(
@@ -27,8 +24,8 @@ async def test_delete_expired_refresh_tokens_deletes_tokens_past_configured_rete
     threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS)
     async with session_factory() as writer:
         for token_hash, expires_at in (
-            ("past-retention", threshold - _MARGIN),
-            ("within-retention", threshold + _MARGIN),
+            ("past-retention", threshold - THRESHOLD_MARGIN),
+            ("within-retention", threshold + THRESHOLD_MARGIN),
         ):
             await RefreshTokenRepository(writer).insert_refresh_token(
                 make_refresh_token(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
@@ -52,8 +49,10 @@ async def test_delete_expired_challenges_deletes_challenges_past_configured_rete
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id)
     threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=settings.CHALLENGE_RETENTION_DAYS)
-    past_retention = make_challenge(user_id=user_id, expires_at=threshold - _MARGIN, used_at=threshold - _MARGIN)
-    within_retention = make_challenge(user_id=user_id, expires_at=threshold + _MARGIN)
+    past_retention = make_challenge(
+        user_id=user_id, expires_at=threshold - THRESHOLD_MARGIN, used_at=threshold - THRESHOLD_MARGIN
+    )
+    within_retention = make_challenge(user_id=user_id, expires_at=threshold + THRESHOLD_MARGIN)
     async with session_factory() as writer:
         for challenge_entity in (past_retention, within_retention):
             await ChallengeRepository(writer).insert_challenge(challenge_entity)
