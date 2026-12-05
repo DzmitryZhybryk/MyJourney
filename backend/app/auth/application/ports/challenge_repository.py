@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Protocol
 from uuid import UUID
 
@@ -54,5 +55,24 @@ class ChallengeRepositoryPort(Protocol):
 
         Args:
             challenge_entity: Challenge с уже изменённым состоянием
+        """
+        ...
+
+    async def delete_challenges_expired_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет challenge'и, срок которых истёк раньше заданного момента.
+
+        Использованный код тоже уходит по сроку, а не по моменту использования. Верный код вводят до
+        истечения, поэтому сверх срока хранения он держится не дольше срока жизни кода; погашенный при
+        повторной отправке к моменту гашения уже истёк и уходит даже раньше.
+
+        Scenarios:
+            - чистка истёкших кодов
+
+        Args:
+            moment: Порог: challenge'и, истёкшие раньше него, удаляются
+
+        Returns:
+            Число удалённых challenge'ей
         """
         ...

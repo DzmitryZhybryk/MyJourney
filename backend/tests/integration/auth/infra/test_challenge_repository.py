@@ -16,6 +16,7 @@ from tests.builders import make_challenge
 _EXPIRES_AT: Final[dt.datetime] = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
 _LAST_SENT_AT: Final[dt.datetime] = dt.datetime(2029, 12, 31, 23, 45, tzinfo=dt.UTC)
 _USED_AT: Final[dt.datetime] = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
+_DELETE_MOMENT: Final[dt.datetime] = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
 
 
 async def test_insert_then_find_active_challenge_for_update_roundtrip(
@@ -179,3 +180,37 @@ async def test_find_active_challenge_for_update_locks_row(
         )
         with pytest.raises(OperationalError):
             await contender.execute(nowait_query)
+
+
+async def test_delete_challenges_expired_before_deletes_only_challenges_expired_before_moment(
+    session_factory: async_sessionmaker[AsyncSession],
+    seed_user_credentials: Callable[..., Awaitable[None]],
+) -> None:
+    """Удаляются коды с ``expires_at`` раньше момента; использованный раньше момента, но не истёкший, остаётся."""
+    first_user_id = uuid4()
+    second_user_id = uuid4()
+    await seed_user_credentials(user_id=first_user_id, email="ch-delete-1@example.com", username="ch_delete_1")
+    await seed_user_credentials(user_id=second_user_id, email="ch-delete-2@example.com", username="ch_delete_2")
+    hour = dt.timedelta(hours=1)
+    expired = make_challenge(user_id=first_user_id, expires_at=_DELETE_MOMENT - hour)
+    expired_used = make_challenge(
+        user_id=first_user_id, expires_at=_DELETE_MOMENT - hour, used_at=_DELETE_MOMENT - 2 * hour
+    )
+    at_moment = make_challenge(user_id=second_user_id, expires_at=_DELETE_MOMENT)
+    used_before_moment = make_challenge(
+        user_id=second_user_id, expires_at=_DELETE_MOMENT + hour, used_at=_DELETE_MOMENT - hour
+    )
+    async with session_factory() as writer:
+        for challenge_entity in (expired, expired_used, at_moment, used_before_moment):
+            await ChallengeRepository(writer).insert_challenge(challenge_entity)
+        await writer.commit()
+
+    async with session_factory() as deleter:
+        deleted_count = await ChallengeRepository(deleter).delete_challenges_expired_before(_DELETE_MOMENT)
+        await deleter.commit()
+
+    async with session_factory() as reader:
+        remaining_ids = set(await reader.scalars(sa.select(Challenge.id)))
+
+    assert deleted_count == 2
+    assert remaining_ids == {at_moment.challenge_id, used_before_moment.challenge_id}

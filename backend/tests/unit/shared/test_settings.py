@@ -40,3 +40,18 @@ def test_challenge_settings_rejects_malformed_key(key: str) -> None:
     """Ключ не формата Fernet (пустой, не base64, не 32 байта) останавливает сборку настроек."""
     with pytest.raises(ValidationError, match="CHALLENGE_CODE_ENCRYPTION_KEY должен быть ключом Fernet"):
         ChallengeSettings(CHALLENGE_CODE_ENCRYPTION_KEY=SecretStr(key))
+
+
+def test_jwt_settings_rejects_negative_refresh_token_retention() -> None:
+    """Отрицательный срок хранения останавливает сборку настроек: порог чистки ушёл бы в будущее, под живые сессии."""
+    with pytest.raises(ValidationError, match="JWT_REFRESH_TOKEN_RETENTION_DAYS"):
+        JWTSettings(JWT_SECRET_KEY=SecretStr("signing-key"), JWT_REFRESH_TOKEN_RETENTION_DAYS=-1)
+
+
+def test_challenge_settings_rejects_negative_retention() -> None:
+    """Отрицательный срок хранения останавливает сборку настроек: порог чистки ушёл бы в будущее, под живые коды."""
+    with pytest.raises(ValidationError, match="CHALLENGE_RETENTION_DAYS"):
+        ChallengeSettings(
+            CHALLENGE_CODE_ENCRYPTION_KEY=SecretStr(Fernet.generate_key().decode()),
+            CHALLENGE_RETENTION_DAYS=-1,
+        )

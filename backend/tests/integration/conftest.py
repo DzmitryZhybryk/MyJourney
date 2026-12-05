@@ -25,6 +25,7 @@ from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
+from procrastinate import JobContext
 from pydantic import SecretStr
 from sqlalchemy import MetaData
 from sqlalchemy.ext.asyncio import (
@@ -43,11 +44,13 @@ from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journey_models  # noqa: F401
 from app.media.infra import models as _media_models  # noqa: F401
+from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.db.postgres.metadata import collect_domain_metadata
+from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.settings import PostgresSettings
 from app.users.domain.entities import UserEntity  # noqa: F401 — гарантирует регистрацию users-модели
 from app.users.infra import models as _users_models  # noqa: F401
-from tests.builders import make_user_credentials
+from tests.builders import make_job_context, make_user_credentials
 
 _POSTGRES_IMAGE: Final[str] = "postgres:18-alpine"
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
@@ -144,6 +147,14 @@ def postgres_settings(_postgres_container: PostgresContainer) -> PostgresSetting
 def session_factory(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     """Фабрика сессий поверх контейнерного движка (``expire_on_commit=False`` — как в проде)."""
     return async_sessionmaker(db_engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def job_context(db_engine: AsyncEngine) -> JobContext:
+    """``SessionMaker`` в реестре воркера смотрит в тестовый Postgres."""
+    registry = ComponentRegistry()
+    registry.set(key=SessionMaker, value=SessionMaker(db_engine, expire_on_commit=False))
+    return make_job_context(registry=registry)
 
 
 @pytest.fixture

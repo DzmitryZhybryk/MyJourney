@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Protocol
 from uuid import UUID
 
@@ -61,5 +62,22 @@ class RefreshTokenRepositoryPort(Protocol):
 
         Args:
             user_id: Владелец токенов
+        """
+        ...
+
+    async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет refresh-токены, срок которых истёк раньше заданного момента.
+
+        Отозванный, но не истёкший токен остаётся: его повторное предъявление — сигнал кражи.
+
+        Scenarios:
+            - чистка истёкших сессий
+
+        Args:
+            moment: Порог: токены, истёкшие раньше него, удаляются
+
+        Returns:
+            Число удалённых токенов
         """
         ...

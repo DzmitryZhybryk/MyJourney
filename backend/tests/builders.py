@@ -41,6 +41,7 @@ LONDON_POINT: Final[GeoPoint] = GeoPoint(
 )
 CITY_CSV_HEADER: Final[str] = "external_id,name_en,name_ru,country_code,latitude,longitude,population"
 PLACE_CSV_HEADER: Final[str] = "external_id,kind,name_en,name_ru,country_codes,latitude,longitude,notability"
+THRESHOLD_MARGIN: Final[dt.timedelta] = dt.timedelta(hours=1)
 
 
 def make_password(hash: str = "argon2-hash") -> Password:

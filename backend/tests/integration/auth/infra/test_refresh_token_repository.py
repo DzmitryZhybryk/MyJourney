@@ -15,6 +15,7 @@ from tests.builders import make_refresh_token
 _EXPIRES_AT: Final[dt.datetime] = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
 _REVOKED_AT: Final[dt.datetime] = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
 _ALREADY_REVOKED_AT: Final[dt.datetime] = dt.datetime(2020, 1, 1, tzinfo=dt.UTC)
+_DELETE_MOMENT: Final[dt.datetime] = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
 
 
 async def test_insert_then_find_refresh_token_by_hash_for_update_roundtrip(
@@ -151,3 +152,34 @@ async def test_find_refresh_token_by_hash_for_update_locks_row(
         )
         with pytest.raises(OperationalError):
             await contender.execute(nowait_query)
+
+
+async def test_delete_refresh_tokens_expired_before_deletes_only_tokens_expired_before_moment(
+    session_factory: async_sessionmaker[AsyncSession],
+    seed_user_credentials: Callable[..., Awaitable[None]],
+) -> None:
+    """Удаляются токены с ``expires_at`` раньше момента, отозванные тоже; на моменте и позже остаются."""
+    user_id = uuid4()
+    await seed_user_credentials(user_id=user_id, email="rt-delete@example.com", username="rt_delete")
+    hour = dt.timedelta(hours=1)
+    async with session_factory() as writer:
+        for token_hash, expires_at, revoked_at in (
+            ("expired", _DELETE_MOMENT - hour, None),
+            ("expired-revoked", _DELETE_MOMENT - hour, _ALREADY_REVOKED_AT),
+            ("at-moment", _DELETE_MOMENT, None),
+            ("live-revoked", _DELETE_MOMENT + hour, _ALREADY_REVOKED_AT),
+        ):
+            await RefreshTokenRepository(writer).insert_refresh_token(
+                make_refresh_token(user_id=user_id, token_hash=token_hash, expires_at=expires_at, revoked_at=revoked_at)
+            )
+        await writer.commit()
+
+    async with session_factory() as deleter:
+        deleted_count = await RefreshTokenRepository(deleter).delete_refresh_tokens_expired_before(_DELETE_MOMENT)
+        await deleter.commit()
+
+    async with session_factory() as reader:
+        remaining_hashes = set(await reader.scalars(sa.select(RefreshToken.token_hash)))
+
+    assert deleted_count == 2
+    assert remaining_hashes == {"at-moment", "live-revoked"}
