@@ -1,20 +1,17 @@
 /*
- * Admin shell: a narrow section menu beside the content card. On a narrow screen the menu becomes a
- * row of links above the card.
+ * Admin shell: a narrow section menu beside the content card. Every section gets the same content
+ * width, so the menu stays put when the section changes. On a narrow screen the menu becomes a row
+ * of links above the card.
  */
 
 .admin-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: 13rem minmax(0, 640px);
+  grid-template-columns: 13rem minmax(0, 1180px);
   justify-content: center;
   align-items: start;
   gap: 28px;
   padding: var(--content-offset-top) var(--header-inset) 48px;
-}
-
-.admin-layout--wide {
-  grid-template-columns: 13rem minmax(0, 1180px);
 }
 
 .admin-nav {
@@ -66,12 +63,8 @@
 
 @media (max-width: 860px) {
   .admin-layout {
-    grid-template-columns: minmax(0, 640px);
-    gap: 16px;
-  }
-
-  .admin-layout--wide {
     grid-template-columns: minmax(0, 1180px);
+    gap: 16px;
   }
 
   .admin-nav {

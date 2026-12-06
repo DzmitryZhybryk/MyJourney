@@ -4,8 +4,8 @@ import * as z from 'zod/mini';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateJourneyData, CreateJourneyErrors, CreateJourneyResponses, DeleteJourneyData, DeleteJourneyErrors, DeleteJourneyResponses, GetAccountOptionsData, GetAccountOptionsErrors, GetAccountOptionsResponses, GetAccountsByIdsData, GetAccountsByIdsErrors, GetAccountsByIdsResponses, GetAccountsData, GetAccountsErrors, GetAccountsResponses, GetCityNamesData, GetCityNamesErrors, GetCityNamesResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetJourneyDistanceData, GetJourneyDistanceErrors, GetJourneyDistanceResponses, GetJourneysData, GetJourneysErrors, GetJourneysGlobeData, GetJourneysGlobeErrors, GetJourneysGlobeResponses, GetJourneysMapData, GetJourneysMapErrors, GetJourneysMapResponses, GetJourneysResponses, GetJourneyYearsData, GetJourneyYearsErrors, GetJourneyYearsResponses, GetMediaConfigData, GetMediaConfigErrors, GetMediaConfigResponses, GetMovementsMapData, GetMovementsMapErrors, GetMovementsMapResponses, GetUploadRulesData, GetUploadRulesErrors, GetUploadRulesResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MoveJourneyData, MoveJourneyErrors, MoveJourneyResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SearchCitiesData, SearchCitiesErrors, SearchCitiesResponses, SendEmailVerificationData, SendEmailVerificationErrors, SendEmailVerificationResponses, UpdateCurrentUserData, UpdateCurrentUserErrors, UpdateCurrentUserResponses, UpdateJourneyData, UpdateJourneyErrors, UpdateJourneyResponses, UpdateMediaConfigData, UpdateMediaConfigErrors, UpdateMediaConfigResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
-import { zCreateJourneyBody, zDeleteJourneyPath, zDeleteJourneyResponseBody, zGetAccountOptionsResponseBody, zGetAccountsByIdsQuery, zGetAccountsByIdsResponseBody, zGetAccountsQuery, zGetAccountsResponseBody, zGetCityNamesBody, zGetCityNamesResponseBody, zGetCurrentAccountResponseBody, zGetCurrentUserResponseBody, zGetJourneyDistanceQuery, zGetJourneyDistanceResponseBody, zGetJourneysGlobeResponseBody, zGetJourneysMapResponseBody, zGetJourneysQuery, zGetJourneysResponseBody, zGetJourneyYearsResponseBody, zGetMediaConfigResponseBody, zGetMovementsMapQuery, zGetMovementsMapResponseBody, zGetUploadRulesResponseBody, zLoginBody, zLoginResponseBody, zLogoutResponseBody, zMoveJourneyBody, zMoveJourneyPath, zMoveJourneyResponseBody, zRefreshResponseBody, zRegisterBody, zRegisterResponseBody, zSearchCitiesQuery, zSearchCitiesResponseBody, zUpdateCurrentUserBody, zUpdateCurrentUserResponseBody, zUpdateJourneyBody, zUpdateJourneyPath, zUpdateJourneyResponseBody, zUpdateMediaConfigBody, zUpdateMediaConfigResponseBody, zVerifyEmailBody, zVerifyEmailResponseBody } from './zod.gen';
+import type { CreateJourneyData, CreateJourneyErrors, CreateJourneyResponses, DeleteJourneyData, DeleteJourneyErrors, DeleteJourneyResponses, GetAccountOptionsData, GetAccountOptionsErrors, GetAccountOptionsResponses, GetAccountsByIdsData, GetAccountsByIdsErrors, GetAccountsByIdsResponses, GetAccountsData, GetAccountsErrors, GetAccountsResponses, GetAuthConfigData, GetAuthConfigErrors, GetAuthConfigResponses, GetCityNamesData, GetCityNamesErrors, GetCityNamesResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetJourneyDistanceData, GetJourneyDistanceErrors, GetJourneyDistanceResponses, GetJourneysData, GetJourneysErrors, GetJourneysGlobeData, GetJourneysGlobeErrors, GetJourneysGlobeResponses, GetJourneysMapData, GetJourneysMapErrors, GetJourneysMapResponses, GetJourneysResponses, GetJourneyYearsData, GetJourneyYearsErrors, GetJourneyYearsResponses, GetMediaConfigData, GetMediaConfigErrors, GetMediaConfigResponses, GetMovementsMapData, GetMovementsMapErrors, GetMovementsMapResponses, GetUploadRulesData, GetUploadRulesErrors, GetUploadRulesResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MoveJourneyData, MoveJourneyErrors, MoveJourneyResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SearchCitiesData, SearchCitiesErrors, SearchCitiesResponses, SendEmailVerificationData, SendEmailVerificationErrors, SendEmailVerificationResponses, UpdateAuthConfigData, UpdateAuthConfigErrors, UpdateAuthConfigResponses, UpdateCurrentUserData, UpdateCurrentUserErrors, UpdateCurrentUserResponses, UpdateJourneyData, UpdateJourneyErrors, UpdateJourneyResponses, UpdateMediaConfigData, UpdateMediaConfigErrors, UpdateMediaConfigResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import { zCreateJourneyBody, zDeleteJourneyPath, zDeleteJourneyResponseBody, zGetAccountOptionsResponseBody, zGetAccountsByIdsQuery, zGetAccountsByIdsResponseBody, zGetAccountsQuery, zGetAccountsResponseBody, zGetAuthConfigResponseBody, zGetCityNamesBody, zGetCityNamesResponseBody, zGetCurrentAccountResponseBody, zGetCurrentUserResponseBody, zGetJourneyDistanceQuery, zGetJourneyDistanceResponseBody, zGetJourneysGlobeResponseBody, zGetJourneysMapResponseBody, zGetJourneysQuery, zGetJourneysResponseBody, zGetJourneyYearsResponseBody, zGetMediaConfigResponseBody, zGetMovementsMapQuery, zGetMovementsMapResponseBody, zGetUploadRulesResponseBody, zLoginBody, zLoginResponseBody, zLogoutResponseBody, zMoveJourneyBody, zMoveJourneyPath, zMoveJourneyResponseBody, zRefreshResponseBody, zRegisterBody, zRegisterResponseBody, zSearchCitiesQuery, zSearchCitiesResponseBody, zUpdateAuthConfigBody, zUpdateAuthConfigResponseBody, zUpdateCurrentUserBody, zUpdateCurrentUserResponseBody, zUpdateJourneyBody, zUpdateJourneyPath, zUpdateJourneyResponseBody, zUpdateMediaConfigBody, zUpdateMediaConfigResponseBody, zVerifyEmailBody, zVerifyEmailResponseBody } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -462,6 +462,47 @@ export const getAccountOptions = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
+ * Get Auth Config
+ *
+ * Последняя версия конфига для правки. Нужно право `auth.config.read`.
+ */
+export const getAuthConfig = <ThrowOnError extends boolean = false>(options?: Options<GetAuthConfigData, ThrowOnError>): RequestResult<GetAuthConfigResponses, GetAuthConfigErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<GetAuthConfigResponses, GetAuthConfigErrors, ThrowOnError, 'data'>({
+  requestValidator: async (data) => await z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+  }).parseAsync(data),
+  responseValidator: async (data) => await zGetAuthConfigResponseBody.parseAsync(data),
+  responseStyle: 'data',
+  security: [{ scheme: 'bearer', type: 'http' }],
+  url: '/v1/admin/auth/config/',
+  ...options
+});
+
+/**
+ * Update Auth Config
+ *
+ * Записывает конфиг новой версией. Пауза между отправками не короче срока жизни кода — 400, `editedVersion` не
+ * последняя — 409. Нужно право `auth.config.edit`.
+ */
+export const updateAuthConfig = <ThrowOnError extends boolean = false>(options: Options<UpdateAuthConfigData, ThrowOnError>): RequestResult<UpdateAuthConfigResponses, UpdateAuthConfigErrors, ThrowOnError, 'data'> => (options.client ?? client).put<UpdateAuthConfigResponses, UpdateAuthConfigErrors, ThrowOnError, 'data'>({
+  requestValidator: async (data) => await z.object({
+    body: zUpdateAuthConfigBody,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+  }).parseAsync(data),
+  responseValidator: async (data) => await zUpdateAuthConfigResponseBody.parseAsync(data),
+  responseStyle: 'data',
+  security: [{ scheme: 'bearer', type: 'http' }],
+  url: '/v1/admin/auth/config/',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
  * Get Accounts
  *
  * Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`.
@@ -482,7 +523,7 @@ export const getAccounts = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Get Media Config
  *
- * Последняя версия конфига для правки. Нужно право `media.config.edit`.
+ * Последняя версия конфига для правки. Нужно право `media.config.read`.
  */
 export const getMediaConfig = <ThrowOnError extends boolean = false>(options?: Options<GetMediaConfigData, ThrowOnError>): RequestResult<GetMediaConfigResponses, GetMediaConfigErrors, ThrowOnError, 'data'> => (options?.client ?? client).get<GetMediaConfigResponses, GetMediaConfigErrors, ThrowOnError, 'data'>({
   requestValidator: async (data) => await z.object({

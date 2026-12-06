@@ -1,4 +1,4 @@
-import { Button, Chip, Group, Loader, Text } from "@mantine/core";
+import { Chip, Group, Loader, Text } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,9 +15,12 @@ import {
   type MediaConfigSnapshot,
   type SideAxisEnum,
 } from "../../api/sdk";
-import { AccountLabel } from "../AccountLabel";
-import { useAccountsByIds } from "../useAccountsByIds";
-import { RuleNumber } from "./RuleNumber";
+import { ConfigSaveBar } from "../config-editor/ConfigSaveBar";
+import { CONFIG_VERSION_CONFLICT_CODE } from "../config-editor/configVersionConflict";
+import { positiveNumberError } from "../config-editor/fieldErrors";
+import { RuleNumber } from "../config-editor/RuleNumber";
+import { useInvalidFields } from "../config-editor/useInvalidFields";
+import { VersionFacts } from "../config-editor/VersionFacts";
 import {
   bytesToMegabytes,
   countChangedRules,
@@ -29,9 +32,8 @@ import {
   type KindRules,
   type MediaFormat,
 } from "./mediaConfigRules";
+import "../config-editor/config-editor.css";
 import "./media-config.css";
-
-const CONFLICT_CODE = "config_version_conflict";
 
 type KindKey = keyof MediaConfigSnapshot;
 
@@ -50,8 +52,8 @@ export function MediaConfigPage() {
   const [noticeToken, setNoticeToken] = useState<string | null>(null);
 
   return (
-    <section className="media-config-card" aria-labelledby="media-config-title">
-      <h1 id="media-config-title" className="media-config-title">
+    <section className="config-card" aria-labelledby="media-config-title">
+      <h1 id="media-config-title" className="config-title">
         {t("sections.mediaConfig")}
       </h1>
       {noticeToken !== null && (
@@ -73,7 +75,7 @@ export function MediaConfigPage() {
           {t("loadError")}
         </Text>
       )}
-      {config.isPending && <Loader className="media-config-card__loader" />}
+      {config.isPending && <Loader className="config-card__loader" />}
     </section>
   );
 }
@@ -89,22 +91,12 @@ function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorP
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<MediaConfigSnapshot>(config.snapshot);
   const [errorToken, setErrorToken] = useState<string | null>(null);
-  const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(new Set());
+  const { invalidFields, trackValidity } = useInvalidFields();
   const update = useMutation(updateMediaConfigMutation());
   const changedCount = countChangedRules(config.snapshot, draft);
 
   const updateKind = <K extends KindKey>(kind: K, rules: MediaConfigSnapshot[K]) => {
     setDraft((current) => ({ ...current, [kind]: rules }));
-  };
-
-  const trackValidity = (field: string, isValid: boolean) => {
-    setInvalidFields((current) => {
-      if (isValid === !current.has(field)) return current;
-      const next = new Set(current);
-      if (isValid) next.delete(field);
-      else next.add(field);
-      return next;
-    });
   };
 
   const save = async () => {
@@ -117,8 +109,8 @@ function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorP
         queryClient.invalidateQueries({ queryKey: getUploadRulesQueryKey() }),
       ]);
     } catch (error) {
-      if (error instanceof ApiError && error.code === CONFLICT_CODE) {
-        onNotice(errorCodeToken(CONFLICT_CODE));
+      if (error instanceof ApiError && error.code === CONFIG_VERSION_CONFLICT_CODE) {
+        onNotice(errorCodeToken(CONFIG_VERSION_CONFLICT_CODE));
         await queryClient.invalidateQueries({ queryKey: getMediaConfigQueryKey() });
         return;
       }
@@ -159,60 +151,15 @@ function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorP
         onChange={(rules) => updateKind("journeyVideo", rules as MediaConfigSnapshot["journeyVideo"])}
       />
 
-      {changedCount > 0 && (
-        <section className="media-config-savebar" aria-label={t("save.region")}>
-          <span className="media-config-savebar__count">{t("save.pending", { count: changedCount })}</span>
-          <Group gap="sm">
-            <Button variant="default" onClick={() => setDraft(config.snapshot)} disabled={update.isPending}>
-              {t("save.discard")}
-            </Button>
-            <Button onClick={() => void save()} loading={update.isPending} disabled={invalidFields.size > 0}>
-              {t("save.submit")}
-            </Button>
-          </Group>
-        </section>
-      )}
-      {errorToken !== null && (
-        <Text size="sm" fw={500} c="var(--text-error)" role="alert" mt="xs" ta="right">
-          {resolveErrorToken(errorToken)}
-        </Text>
-      )}
+      <ConfigSaveBar
+        changedCount={changedCount}
+        isSaving={update.isPending}
+        isSaveDisabled={invalidFields.size > 0}
+        errorToken={errorToken}
+        onDiscard={() => setDraft(config.snapshot)}
+        onSave={() => void save()}
+      />
     </>
-  );
-}
-
-interface VersionFactsProps {
-  config: AdminGetMediaConfigResponse;
-}
-
-function VersionFacts({ config }: VersionFactsProps) {
-  const { t, i18n } = useTranslation("admin");
-  const findAccount = useAccountsByIds(config.createdBy === null ? [] : [config.createdBy]);
-  const savedAt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeStyle: "short" }).format(
-    new Date(config.createdAt),
-  );
-
-  return (
-    <dl className="media-config-facts">
-      <div className="media-config-fact">
-        <dt className="media-config-fact__term">{t("version.number")}</dt>
-        <dd className="media-config-fact__value">{config.version}</dd>
-      </div>
-      <div className="media-config-fact">
-        <dt className="media-config-fact__term">{t("version.savedAt")}</dt>
-        <dd className="media-config-fact__value">{savedAt}</dd>
-      </div>
-      <div className="media-config-fact">
-        <dt className="media-config-fact__term">{t("version.savedBy")}</dt>
-        <dd className="media-config-fact__value">
-          {config.createdBy === null ? (
-            t("version.initial")
-          ) : (
-            <AccountLabel accountId={config.createdBy} account={findAccount(config.createdBy)} />
-          )}
-        </dd>
-      </div>
-    </dl>
   );
 }
 
@@ -239,26 +186,27 @@ function KindSection({ title, saved, draft, formats, sideAxis, onChange, onValid
   };
 
   return (
-    <section className="media-config-kind" aria-label={title}>
-      <h2 className="media-config-kind__title">{title}</h2>
-      <dl className="media-config-facts">
-        <div className="media-config-fact">
-          <dt className="media-config-fact__term">{sizeLabel}</dt>
-          <dd className="media-config-fact__value">
+    <section className="config-group" aria-label={title}>
+      <h2 className="config-group__title">{title}</h2>
+      <dl className="config-facts">
+        <div className="config-fact">
+          <dt className="config-fact__term">{sizeLabel}</dt>
+          <dd className="config-fact__value">
             <RuleNumber
               label={sizeLabel}
               value={bytesToMegabytes(draft.maxSizeBytes)}
               unit={t("units.megabytes")}
               isInteger={false}
               isChanged={isRuleChanged(saved, draft, "maxSizeBytes")}
+              validate={positiveNumberError}
               onChange={(megabytes) => onChange({ ...draft, maxSizeBytes: megabytesToBytes(megabytes) })}
               onValidityChange={(isValid) => onValidityChange("maxSizeBytes", isValid)}
             />
           </dd>
         </div>
-        <div className="media-config-fact">
-          <dt className="media-config-fact__term">{t("rules.formats")}</dt>
-          <dd className="media-config-fact__value">
+        <div className="config-fact">
+          <dt className="config-fact__term">{t("rules.formats")}</dt>
+          <dd className="config-fact__value">
             <Chip.Group multiple value={[...draft.formats]} onChange={changeFormats}>
               <Group
                 gap={6}
@@ -276,15 +224,16 @@ function KindSection({ title, saved, draft, formats, sideAxis, onChange, onValid
           </dd>
         </div>
         {"minSide" in draft && (
-          <div className="media-config-fact">
-            <dt className="media-config-fact__term">{sideLabel}</dt>
-            <dd className="media-config-fact__value">
+          <div className="config-fact">
+            <dt className="config-fact__term">{sideLabel}</dt>
+            <dd className="config-fact__value">
               <RuleNumber
                 label={sideLabel}
                 value={draft.minSide}
                 unit={t("units.pixels")}
                 isInteger
                 isChanged={isRuleChanged(saved, draft, "minSide")}
+                validate={positiveNumberError}
                 onChange={(minSide) => onChange({ ...draft, minSide })}
                 onValidityChange={(isValid) => onValidityChange("minSide", isValid)}
               />

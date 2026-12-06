@@ -10,8 +10,11 @@ ROLE_PERMISSIONS: Final[Mapping[UserRoleEnum, frozenset[PermissionEnum]]] = Mapp
         UserRoleEnum.USER: frozenset(),
         UserRoleEnum.ADMIN: frozenset(
             {
+                PermissionEnum.MEDIA_CONFIG_READ,
                 PermissionEnum.MEDIA_CONFIG_EDIT,
                 PermissionEnum.AUTH_ACCOUNTS_READ,
+                PermissionEnum.AUTH_CONFIG_READ,
+                PermissionEnum.AUTH_CONFIG_EDIT,
                 PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
             },
         ),

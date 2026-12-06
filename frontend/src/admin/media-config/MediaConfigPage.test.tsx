@@ -107,11 +107,14 @@ describe("MediaConfigPage", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("на 409 сообщает, что правила уже сохранили, и сбрасывает черновик", async () => {
+  it("на 409 сообщает, что новую версию уже сохранили, загружает её и сбрасывает черновик", async () => {
+    let latest = TEST_MEDIA_CONFIG;
     server.use(
-      http.put("/v1/admin/media/config/", () =>
-        HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 }),
-      ),
+      http.get("/v1/admin/media/config/", () => HttpResponse.json(latest)),
+      http.put("/v1/admin/media/config/", () => {
+        latest = { ...TEST_MEDIA_CONFIG, version: 2 };
+        return HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 });
+      }),
     );
     const { user } = renderPage();
 
@@ -119,7 +122,10 @@ describe("MediaConfigPage", () => {
     await user.click(avatarPng);
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Someone saved these rules while you were editing");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Someone saved a new version while you were editing");
+    expect(await screen.findByText("2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getAllByRole("checkbox", { name: "PNG" })[0]).toBeChecked();
   });
 
   it("автор версии показан email'ом, полный id — в подсказке", async () => {

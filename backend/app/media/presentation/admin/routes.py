@@ -18,12 +18,12 @@ media_admin_router = APIRouter()
     "/config/",
     response_model=AdminGetMediaConfigResponse,
     responses=GET_MEDIA_CONFIG_RESPONSES,
-    dependencies=[Depends(PermissionChecker(PermissionEnum.MEDIA_CONFIG_EDIT))],
+    dependencies=[Depends(PermissionChecker(PermissionEnum.MEDIA_CONFIG_READ))],
 )
 async def get_media_config(
     media_config_service: Annotated[MediaConfigService, Depends(media_config_service_dependency)],
 ) -> AdminGetMediaConfigResponse:
-    """Последняя версия конфига для правки. Нужно право `media.config.edit`."""
+    """Последняя версия конфига для правки. Нужно право `media.config.read`."""
     result = await media_config_service.get_media_config()
     return AdminGetMediaConfigResponse.model_validate(result, from_attributes=True)
 

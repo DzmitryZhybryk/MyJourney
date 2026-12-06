@@ -119,6 +119,27 @@ export type AdminGetAccountsResponse = {
 };
 
 /**
+ * AdminGetAuthConfigResponse
+ *
+ * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
+ */
+export type AdminGetAuthConfigResponse = {
+  /**
+   * Version
+   */
+  version: number;
+  snapshot: SavedAuthConfig;
+  /**
+   * Createdat
+   */
+  createdAt: string;
+  /**
+   * Createdby
+   */
+  createdBy: string | null;
+};
+
+/**
  * AdminGetMediaConfigResponse
  *
  * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
@@ -140,6 +161,19 @@ export type AdminGetMediaConfigResponse = {
 };
 
 /**
+ * AdminUpdateAuthConfigRequest
+ *
+ * Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409.
+ */
+export type AdminUpdateAuthConfigRequest = {
+  /**
+   * Editedversion
+   */
+  editedVersion: number;
+  snapshot: AuthConfigSnapshot;
+};
+
+/**
  * AdminUpdateMediaConfigRequest
  *
  * Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409.
@@ -150,6 +184,16 @@ export type AdminUpdateMediaConfigRequest = {
    */
   editedVersion: number;
   snapshot: MediaConfigSnapshot;
+};
+
+/**
+ * AuthConfigSnapshot
+ *
+ * Весь изменяемый конфиг auth: код подтверждения и сессии.
+ */
+export type AuthConfigSnapshot = {
+  emailVerification: EmailVerificationRules;
+  refreshToken: RefreshTokenRules;
 };
 
 /**
@@ -221,6 +265,30 @@ export type CreateJourneyRequest = {
    * Traveledyear
    */
   traveledYear: number;
+};
+
+/**
+ * EmailVerificationRules
+ *
+ * Изменяемые правила кода подтверждения email: срок жизни, попытки, пауза между отправками, хранение истёкшего.
+ */
+export type EmailVerificationRules = {
+  /**
+   * Ttlminutes
+   */
+  ttlMinutes: number;
+  /**
+   * Maxattempts
+   */
+  maxAttempts: number;
+  /**
+   * Resendcooldownseconds
+   */
+  resendCooldownSeconds: number;
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
 };
 
 /**
@@ -689,6 +757,22 @@ export type RefreshResponse = {
 };
 
 /**
+ * RefreshTokenRules
+ *
+ * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
+ */
+export type RefreshTokenRules = {
+  /**
+   * Ttldays
+   */
+  ttlDays: number;
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
+};
+
+/**
  * RegisterRequest
  */
 export type RegisterRequest = {
@@ -727,6 +811,40 @@ export type RegisterResponse = {
 };
 
 /**
+ * SavedAuthConfig
+ *
+ * Сохранённый конфиг auth как он лежит в хранилище.
+ */
+export type SavedAuthConfig = {
+  emailVerification: SavedEmailVerificationRules;
+  refreshToken: SavedRefreshTokenRules;
+};
+
+/**
+ * SavedEmailVerificationRules
+ *
+ * Сохранённые правила кода подтверждения: только форма, без пределов формы правки.
+ */
+export type SavedEmailVerificationRules = {
+  /**
+   * Ttlminutes
+   */
+  ttlMinutes: number;
+  /**
+   * Maxattempts
+   */
+  maxAttempts: number;
+  /**
+   * Resendcooldownseconds
+   */
+  resendCooldownSeconds: number;
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
+};
+
+/**
  * SavedImageKindRules
  *
  * Сохранённые правила вида-картинки: только форма, без пределов формы правки.
@@ -755,6 +873,22 @@ export type SavedMediaConfig = {
   avatar: SavedImageKindRules;
   journeyPhoto: SavedImageKindRules;
   journeyVideo: SavedVideoKindRules;
+};
+
+/**
+ * SavedRefreshTokenRules
+ *
+ * Сохранённые правила сессии: только форма, без пределов формы правки.
+ */
+export type SavedRefreshTokenRules = {
+  /**
+   * Ttldays
+   */
+  ttlDays: number;
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
 };
 
 /**
@@ -1881,6 +2015,84 @@ export type GetAccountOptionsResponses = {
 
 export type GetAccountOptionsResponseBody = GetAccountOptionsResponses[keyof GetAccountOptionsResponses];
 
+export type GetAuthConfigData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/v1/admin/auth/config/';
+};
+
+export type GetAuthConfigErrors = {
+  /**
+   * Невалидный или истёкший access-токен
+   */
+  401: ErrorResponse;
+  /**
+   * В токене нет права на просмотр конфига
+   */
+  403: ErrorResponse;
+  /**
+   * Внутренняя ошибка сервера
+   */
+  500: ErrorResponse;
+};
+
+export type GetAuthConfigError = GetAuthConfigErrors[keyof GetAuthConfigErrors];
+
+export type GetAuthConfigResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminGetAuthConfigResponse;
+};
+
+export type GetAuthConfigResponseBody = GetAuthConfigResponses[keyof GetAuthConfigResponses];
+
+export type UpdateAuthConfigData = {
+  body: AdminUpdateAuthConfigRequest;
+  path?: never;
+  query?: never;
+  url: '/v1/admin/auth/config/';
+};
+
+export type UpdateAuthConfigErrors = {
+  /**
+   * Пауза между отправками кода не короче срока жизни кода
+   */
+  400: ErrorResponse;
+  /**
+   * Невалидный или истёкший access-токен
+   */
+  401: ErrorResponse;
+  /**
+   * В токене нет права на правку конфига
+   */
+  403: ErrorResponse;
+  /**
+   * Правили не последнюю версию конфига — его изменили, пока правили
+   */
+  409: ErrorResponse;
+  /**
+   * Ошибка валидации запроса
+   */
+  422: ErrorResponse;
+  /**
+   * Внутренняя ошибка сервера
+   */
+  500: ErrorResponse;
+};
+
+export type UpdateAuthConfigError = UpdateAuthConfigErrors[keyof UpdateAuthConfigErrors];
+
+export type UpdateAuthConfigResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type UpdateAuthConfigResponseBody = UpdateAuthConfigResponses[keyof UpdateAuthConfigResponses];
+
 export type GetAccountsData = {
   body?: never;
   path?: never;
@@ -1961,7 +2173,7 @@ export type GetMediaConfigErrors = {
    */
   401: ErrorResponse;
   /**
-   * В токене нет права на правку конфига
+   * В токене нет права на просмотр конфига
    */
   403: ErrorResponse;
   /**

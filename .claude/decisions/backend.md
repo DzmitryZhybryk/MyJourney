@@ -2,8 +2,8 @@
 
 ## Settings are one import-time singleton
 - `app.shared.settings` builds `settings` (`get_app_settings()`) when first imported; entrypoints, components and
-  presentation dependencies read it directly. Domain tunables still reach `application` only as a `*Config` built in
-  `presentation/dependencies.py` (`layers.md`, "Domain config").
+  presentation dependencies read it directly. A deploy-time tunable reaches `application` only as a `*Config` built in
+  `presentation/dependencies.py` (`layers.md`, "Domain config"); one an admin edits is stored config (`config.md`).
 - Why: one process, one source of configuration. Tests never vary the global — unit tests build `*Settings` sub-models
   and `*Config` through constructors, api tests override the presentation dependency.
 - Rejected: `Settings` built in the entrypoint and threaded through `create_app(settings=...)`, the component registry

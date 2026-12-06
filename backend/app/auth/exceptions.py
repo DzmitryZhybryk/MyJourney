@@ -17,6 +17,11 @@ class TermsNotAcceptedError(InvalidInputError):
     default_details: ClassVar[OptionalDict] = {"field": "terms_accepted"}
 
 
+class ResendCooldownTooLongError(InvalidInputError):
+    code = "auth.resend_cooldown_too_long"
+    message = "Пауза между отправками кода должна быть меньше срока жизни кода"
+
+
 class InvalidCredentialsError(UnauthenticatedError):
     code = "auth.invalid_credentials"
     message = "Неверный логин или пароль"

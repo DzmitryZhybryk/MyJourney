@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.application.config import EmailVerificationConfig
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
+from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.exceptions import InvalidRefreshTokenError
@@ -30,7 +30,6 @@ from app.shared.infra.jwt.service import JWTService
 from app.shared.infra.procrastinate import TaskBusPort
 from app.shared.infra.procrastinate.bus import ProcrastinateTaskBus
 from app.shared.schemas.base import BFastAPI
-from app.shared.settings import settings
 from app.users.application.services.user import UserService
 from app.users.presentation.dependencies import user_service_dependency
 
@@ -58,14 +57,6 @@ def auth_event_publisher_dependency(
     event_publisher: Annotated[EventPublisherPort, Depends(event_publisher_dependency)],
 ) -> AuthEventPublisher:
     return AuthEventPublisher(event_publisher)
-
-
-def email_verification_config_dependency() -> EmailVerificationConfig:
-    return EmailVerificationConfig(
-        ttl_minutes=settings.EMAIL_VERIFICATION_TTL_MINUTES,
-        max_attempts=settings.EMAIL_VERIFICATION_MAX_ATTEMPTS,
-        resend_cooldown_seconds=settings.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
-    )
 
 
 def task_bus_dependency(request: Request) -> TaskBusPort:
@@ -150,14 +141,12 @@ def email_verification_service_dependency(
     secret_cipher: Annotated[SecretCipherPort, Depends(secret_cipher_dependency)],
     task_bus: Annotated[TaskBusPort, Depends(task_bus_dependency)],
     event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
-    config: Annotated[EmailVerificationConfig, Depends(email_verification_config_dependency)],
 ) -> EmailVerificationService:
     return EmailVerificationService(
         uow=uow,
         secret_cipher=secret_cipher,
         task_bus=task_bus,
         event_publisher=event_publisher,
-        config=config,
     )
 
 
@@ -165,6 +154,12 @@ def account_service_dependency(
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
 ) -> AccountService:
     return AccountService(uow)
+
+
+def auth_config_service_dependency(
+    uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
+) -> AuthConfigService:
+    return AuthConfigService(uow)
 
 
 def token_issuer_dependency(
@@ -175,7 +170,6 @@ def token_issuer_dependency(
     return TokenIssuer(
         deterministic_hasher=deterministic_hasher,
         access_token_issuer=jwt_service,
-        refresh_token_ttl_days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS,
     )
 
 

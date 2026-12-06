@@ -1,6 +1,7 @@
 from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING, Protocol
 
+from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
@@ -26,6 +27,7 @@ class AuthUnitOfWorkPort(Protocol):
     user_credentials_repository: UserCredentialsRepositoryPort
     refresh_token_repository: RefreshTokenRepositoryPort
     challenge_repository: ChallengeRepositoryPort
+    auth_config_repository: AuthConfigRepositoryPort
 
     @property
     def session(self) -> AsyncSession: ...

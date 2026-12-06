@@ -11,6 +11,7 @@
     "challenge_attempts_exceeded": "Too many attempts. You can request a new code later",
     "challenge_attempts_exceeded_retry": "Too many attempts. You can request a new code in {{minutes}} min",
     "challenge_resend_cooldown": "Please wait before resending the code",
+    "resend_cooldown_too_long": "The pause must be shorter than the code's lifetime",
     "invalid_access_token": "Your session has expired. Please sign in again",
     "invalid_refresh_token": "Your session has expired. Please sign in again",
     "account_not_found": "Your session has expired. Please sign in again"
@@ -29,7 +30,7 @@
   },
   "invalid_cursor": "The list is out of date. Please reload it",
   "permission_required": "You don't have access to this action",
-  "config_version_conflict": "Someone saved these rules while you were editing. The latest version is loaded; your changes were discarded",
+  "config_version_conflict": "Someone saved a new version while you were editing. It is loaded; your changes were discarded",
   "validation_error": "Please check the entered data and try again",
   "network": "Network error. Please try again.",
   "temporary": "Couldn't complete the request. Please try again a bit later.",

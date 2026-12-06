@@ -38,6 +38,7 @@ function resolveTitle(pathname: string, t: (key: string) => string): string | nu
   if (pathname.startsWith("/journeys")) return t("journeys:title");
   if (pathname.startsWith("/profile")) return t("profile:title");
   if (pathname.startsWith("/admin/media-config")) return t("admin:sections.mediaConfig");
+  if (pathname.startsWith("/admin/auth-config")) return t("admin:sections.authConfig");
   if (pathname.startsWith("/admin")) return t("admin:title");
 
   return null;

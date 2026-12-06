@@ -8,6 +8,9 @@ class PermissionEnum(StrEnum):
     Значение — ``<домен>.<ресурс>.<действие>``, имя члена — то же значение заглавными через подчёркивание.
     """
 
+    MEDIA_CONFIG_READ = "media.config.read"
     MEDIA_CONFIG_EDIT = "media.config.edit"
     AUTH_ACCOUNTS_READ = "auth.accounts.read"
+    AUTH_CONFIG_READ = "auth.config.read"
+    AUTH_CONFIG_EDIT = "auth.config.edit"
     BACKOFFICE_ACCOUNTS_READ = "backoffice.accounts.read"

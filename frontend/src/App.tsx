@@ -46,6 +46,9 @@ const AdminLayout = lazy(() => import("./admin/AdminLayout").then((m) => ({ defa
 const MediaConfigPage = lazy(() =>
   import("./admin/media-config/MediaConfigPage").then((m) => ({ default: m.MediaConfigPage })),
 );
+const AuthConfigPage = lazy(() =>
+  import("./admin/auth-config/AuthConfigPage").then((m) => ({ default: m.AuthConfigPage })),
+);
 const AccountsPage = lazy(() => import("./admin/accounts/AccountsPage").then((m) => ({ default: m.AccountsPage })));
 const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const SignUpPage = lazy(() => import("./pages/SignUpPage").then((m) => ({ default: m.SignUpPage })));
@@ -155,6 +158,7 @@ export default function App() {
                 >
                   <Route index element={<Navigate to={ADMIN_SECTIONS[0].path} replace />} />
                   <Route path="media-config" element={<MediaConfigPage />} />
+                  <Route path="auth-config" element={<AuthConfigPage />} />
                   <Route path="accounts" element={<AccountsPage />} />
                 </Route>
                 {/*

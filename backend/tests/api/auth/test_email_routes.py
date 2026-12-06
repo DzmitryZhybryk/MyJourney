@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
-from app.auth.application.config import EmailVerificationConfig
+from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from tests.builders import make_challenge, make_user_credentials
 from tests.fakes import (
@@ -108,7 +108,7 @@ async def test_send_verification_exhausted_live_code_returns_429_with_retry_afte
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    email_verification_config: EmailVerificationConfig,
+    auth_config_snapshot: AuthConfigSnapshot,
     mint_access_token: Callable[..., str],
 ) -> None:
     """Исчерпанный живой код → 429 ``auth.challenge_attempts_exceeded`` с секундами в ``details``."""
@@ -118,7 +118,7 @@ async def test_send_verification_exhausted_live_code_returns_429_with_retry_afte
     fake_challenge_repository.challenges.append(
         make_challenge(
             user_id=user_credentials_entity.user_id,
-            attempts=email_verification_config.max_attempts,
+            attempts=auth_config_snapshot.email_verification.max_attempts,
             expires_at=expires_at,
         )
     )
@@ -291,7 +291,7 @@ async def test_verify_attempts_exceeded_returns_429(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
     secret_cipher: FernetSecretCipher,
-    email_verification_config: EmailVerificationConfig,
+    auth_config_snapshot: AuthConfigSnapshot,
     mint_access_token: Callable[..., str],
 ) -> None:
     """Лимит попыток выбран → 429 ``auth.challenge_attempts_exceeded`` с секундами в ``details``."""
@@ -301,7 +301,7 @@ async def test_verify_attempts_exceeded_returns_429(
     challenge_entity = make_challenge(
         user_id=user_credentials_entity.user_id,
         code_ciphertext=secret_cipher.encrypt(code),
-        attempts=email_verification_config.max_attempts,
+        attempts=auth_config_snapshot.email_verification.max_attempts,
         expires_at=expires_at,
     )
     fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity

@@ -92,8 +92,6 @@ class JWTSettings(BaseModel):
     JWT_SECRET_KEY: SecretStr
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
-    JWT_REFRESH_TOKEN_RETENTION_DAYS: int = Field(default=7, ge=0)
 
 
 class ResendSettings(BaseModel):
@@ -103,15 +101,8 @@ class ResendSettings(BaseModel):
     RESEND_TIMEOUT_SECONDS: float = 10.0
 
 
-class EmailVerificationSettings(BaseModel):
-    EMAIL_VERIFICATION_TTL_MINUTES: int = 15
-    EMAIL_VERIFICATION_MAX_ATTEMPTS: int = 5
-    EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: int = 60
-
-
 class ChallengeSettings(BaseModel):
     CHALLENGE_CODE_ENCRYPTION_KEY: SecretStr
-    CHALLENGE_RETENTION_DAYS: int = Field(default=7, ge=0)
 
     @field_validator("CHALLENGE_CODE_ENCRYPTION_KEY")
     @classmethod
@@ -174,7 +165,6 @@ class Settings(
     WebSettings,
     JWTSettings,
     ResendSettings,
-    EmailVerificationSettings,
     ChallengeSettings,
     GeoDatasetsSettings,
     MediaStorageSettings,

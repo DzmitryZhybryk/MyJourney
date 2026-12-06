@@ -15,6 +15,7 @@ from app.auth.exceptions import (
     UsernameAlreadyExistError,
 )
 from app.shared.infra.crypto import SaltedHasherPort
+from app.shared.versioned_config import ConfigMissingError
 
 
 class AuthService:
@@ -60,8 +61,13 @@ class AuthService:
         Raises:
             EmailAlreadyExistError: email уже занят
             UsernameAlreadyExistError: username уже занят
+            ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
+            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            if stored_auth_config is None:
+                raise ConfigMissingError(domain="auth")
+
             await self._ensure_credentials_unique(email=command.email, username=command.username)
             password = Password(self._salted_hasher.hash(command.password.get_secret_value()))
             user_credentials_entity = UserCredentialsEntity.create(
@@ -87,6 +93,7 @@ class AuthService:
             refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
                 user_id=user_credentials_entity.user_id,
                 client_metadata=client_metadata,
+                ttl_days=stored_auth_config.snapshot.refresh_token.ttl_days,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
@@ -151,8 +158,13 @@ class AuthService:
 
         Raises:
             InvalidCredentialsError: Логин не найден или пароль не совпал
+            ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
+            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            if stored_auth_config is None:
+                raise ConfigMissingError(domain="auth")
+
             user_credentials_entity = await self._uow.user_credentials_repository.find_user_credentials_by_login(
                 command.login,
             )
@@ -171,6 +183,7 @@ class AuthService:
             refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
                 user_id=user_credentials_entity.user_id,
                 client_metadata=client_metadata,
+                ttl_days=stored_auth_config.snapshot.refresh_token.ttl_days,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
             await self._uow.commit()
@@ -241,8 +254,13 @@ class AuthService:
 
         Raises:
             InvalidRefreshTokenError: Секрет не найден / уже revoked / истёк / связанный аккаунт не существует
+            ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
+            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            if stored_auth_config is None:
+                raise ConfigMissingError(domain="auth")
+
             token_hash = self._token_issuer.hash_refresh_secret(refresh_secret)
             refresh_token_entity = await self._uow.refresh_token_repository.find_refresh_token_by_hash_for_update(
                 token_hash,
@@ -272,6 +290,7 @@ class AuthService:
             new_refresh_secret, new_refresh_token_entity = self._token_issuer.issue_refresh_token(
                 user_id=refresh_token_entity.user_id,
                 client_metadata=client_metadata,
+                ttl_days=stored_auth_config.snapshot.refresh_token.ttl_days,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(new_refresh_token_entity)
             await self._uow.commit()

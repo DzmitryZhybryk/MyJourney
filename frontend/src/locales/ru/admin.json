@@ -2,7 +2,30 @@
   "title": "Админка",
   "sections": {
     "mediaConfig": "Правила загрузки",
+    "authConfig": "Коды и сессии",
     "accounts": "Аккаунты"
+  },
+  "authConfig": {
+    "loadError": "Не удалось загрузить настройки. Обновите страницу.",
+    "groups": {
+      "emailVerification": "Код подтверждения email",
+      "refreshToken": "Сессии"
+    },
+    "rules": {
+      "codeTtl": "Код действует",
+      "maxAttempts": "Попыток ввода",
+      "resendCooldown": "Повторная отправка через",
+      "codeRetention": "Истёкший код хранится",
+      "sessionTtl": "Без активности живёт",
+      "sessionRetention": "Истёкшая хранится"
+    },
+    "hints": {
+      "codeTtl": "Для новых и повторно отправленных кодов",
+      "maxAttempts": "Сразу, и для уже отправленных кодов",
+      "resendCooldown": "Со следующей отправки",
+      "retention": "С ночной чистки",
+      "sessionTtl": "При следующем обновлении каждой сессии"
+    }
   },
   "accounts": {
     "loadError": "Не удалось загрузить аккаунты. Обновите страницу.",
@@ -79,11 +102,17 @@
       "long": "Длинная сторона от",
       "any": "Сторона от"
     },
-    "positiveNumber": "Введите число больше нуля"
+    "positiveNumber": "Введите число больше нуля",
+    "wholeNumber": "Введите целое число",
+    "atLeast": "Не меньше {{min}}",
+    "atMost": "Не больше {{max}}"
   },
   "units": {
     "megabytes": "МБ",
-    "pixels": "px"
+    "pixels": "px",
+    "minutes": "мин",
+    "seconds": "с",
+    "days": "дн"
   },
   "save": {
     "region": "Несохранённые изменения",

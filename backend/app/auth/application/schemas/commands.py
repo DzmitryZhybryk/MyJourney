@@ -3,10 +3,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
+
 __all__ = [
     "GetAccountsByIdsCommand",
     "LoginCommand",
     "RegisterCommand",
+    "SeedAuthConfigCommand",
+    "UpdateAuthConfigCommand",
     "VerifyEmailCommand",
 ]
 
@@ -40,3 +44,18 @@ class GetAccountsByIdsCommand:
     """Id учётных записей, которые нужно показать в админке."""
 
     user_ids: frozenset[UUID]
+
+
+@dataclass(frozen=True, slots=True)
+class SeedAuthConfigCommand:
+    """Конфиг auth из файла начальных значений."""
+
+    snapshot: AuthConfigSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateAuthConfigCommand:
+    """Новый конфиг auth и версия, с которой его правили."""
+
+    edited_version: int
+    snapshot: AuthConfigSnapshot

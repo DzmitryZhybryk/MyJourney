@@ -2,11 +2,13 @@
 
 from collections.abc import Callable
 from typing import Final
+from uuid import uuid4
 
 from httpx import AsyncClient
 
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserRoleEnum
+from app.shared.infra.jwt import PermissionEnum
 from app.shared.types import DictStrAny
 from tests.builders import ADMIN_ID, make_media_config_snapshot, make_user_credentials
 from tests.fakes import FakeMediaConfigRepository
@@ -136,6 +138,39 @@ async def test_admin_media_config_user_token_returns_403(
 
     assert (read.status_code, read.json()["code"]) == (403, "permission_required")
     assert (write.status_code, write.json()["code"]) == (403, "permission_required")
+    assert list(fake_media_config_repository.versions) == [1]
+
+
+async def test_get_media_config_edit_permission_only_returns_403(
+    client: AsyncClient,
+    fake_media_config_repository: FakeMediaConfigRepository,
+    mint_access_token: Callable[..., str],
+) -> None:
+    """Чтение проверяет своё право: одного права на правку мало."""
+    await fake_media_config_repository.insert_media_config(
+        version=1, snapshot=make_media_config_snapshot(), created_by=None
+    )
+    token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.MEDIA_CONFIG_EDIT.value}))
+
+    response = await client.get(_ADMIN_PATH, headers={"Authorization": f"Bearer {token}"})
+
+    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
+
+
+async def test_update_media_config_read_permission_only_returns_403(
+    client: AsyncClient,
+    fake_media_config_repository: FakeMediaConfigRepository,
+    mint_access_token: Callable[..., str],
+) -> None:
+    """Право на чтение не даёт править; ничего не записано."""
+    await fake_media_config_repository.insert_media_config(
+        version=1, snapshot=make_media_config_snapshot(), created_by=None
+    )
+    token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.MEDIA_CONFIG_READ.value}))
+
+    response = await client.put(_ADMIN_PATH, json=_EDIT_BODY, headers={"Authorization": f"Bearer {token}"})
+
+    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
     assert list(fake_media_config_repository.versions) == [1]
 
 

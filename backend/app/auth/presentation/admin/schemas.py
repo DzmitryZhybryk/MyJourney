@@ -1,9 +1,11 @@
-from typing import Annotated
+import datetime as dt
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, model_validator
 
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
+from app.auth.exceptions import ResendCooldownTooLongError
 from app.shared.schemas.base import CamelModel
 
 
@@ -36,3 +38,104 @@ class AdminGetAccountOptionsResponse(CamelModel):
 
     roles: tuple[UserRoleEnum, ...]
     plans: tuple[UserPlanEnum, ...]
+
+
+class EmailVerificationRules(CamelModel):
+    """Изменяемые правила кода подтверждения email: срок жизни, попытки, пауза между отправками, хранение истёкшего."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ttl_minutes: Annotated[int, Field(ge=5, le=60)]
+    max_attempts: Annotated[int, Field(ge=3, le=10)]
+    resend_cooldown_seconds: Annotated[int, Field(ge=30, le=600)]
+    retention_days: Annotated[int, Field(ge=0, le=90)]
+
+    @model_validator(mode="after")
+    def validate_resend_cooldown(self) -> Self:
+        """
+        Проверяет, что пауза между отправками короче срока жизни кода.
+
+        Иначе код истекает раньше, чем разрешено запросить новый, и пользователь ждёт без кода.
+        ``ResendCooldownTooLongError`` — не ``ValueError``: pydantic не заворачивает его в ошибку
+        валидации, и клиент получает 400 с кодом правила, а не общий 422.
+
+        Scenarios:
+            - администратор сохраняет конфиг auth
+
+        Returns:
+            Те же правила
+
+        Raises:
+            ResendCooldownTooLongError: Пауза не короче срока жизни кода
+        """
+        if self.resend_cooldown_seconds >= self.ttl_minutes * 60:
+            raise ResendCooldownTooLongError()
+
+        return self
+
+
+class RefreshTokenRules(CamelModel):
+    """Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ttl_days: Annotated[int, Field(ge=1, le=365)]
+    retention_days: Annotated[int, Field(ge=0, le=90)]
+
+
+class AuthConfigSnapshot(CamelModel):
+    """Весь изменяемый конфиг auth: код подтверждения и сессии."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    email_verification: EmailVerificationRules
+    refresh_token: RefreshTokenRules
+
+
+class AdminUpdateAuthConfigRequest(CamelModel):
+    """Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    edited_version: Annotated[int, Field(ge=1)]
+    snapshot: AuthConfigSnapshot
+
+
+class SavedEmailVerificationRules(CamelModel):
+    """Сохранённые правила кода подтверждения: только форма, без пределов формы правки."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ttl_minutes: int
+    max_attempts: int
+    resend_cooldown_seconds: int
+    retention_days: int
+
+
+class SavedRefreshTokenRules(CamelModel):
+    """Сохранённые правила сессии: только форма, без пределов формы правки."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ttl_days: int
+    retention_days: int
+
+
+class SavedAuthConfig(CamelModel):
+    """Сохранённый конфиг auth как он лежит в хранилище."""
+
+    model_config = ConfigDict(frozen=True)
+
+    email_verification: SavedEmailVerificationRules
+    refresh_token: SavedRefreshTokenRules
+
+
+class AdminGetAuthConfigResponse(CamelModel):
+    """Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    version: int
+    snapshot: SavedAuthConfig
+    created_at: dt.datetime
+    created_by: UUID | None

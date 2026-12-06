@@ -9,11 +9,9 @@ from typing import Any
 import pytest
 from fastapi import APIRouter
 
-from app.auth.application.config import EmailVerificationConfig
 from app.auth.presentation.admin.routes import auth_admin_router
 from app.auth.presentation.dependencies import (
     auth_uow_dependency,
-    email_verification_config_dependency,
     salted_hasher_dependency,
     task_bus_dependency,
     users_client_dependency,
@@ -49,7 +47,6 @@ def dependency_overrides(
     fake_salted_hasher: FakeSaltedHasher,
     fake_task_bus: FakeTaskBus,
     fake_event_publisher: FakeEventPublisher,
-    email_verification_config: EmailVerificationConfig,
 ) -> dict[Callable[..., Any], Callable[..., Any]]:
     return {
         auth_uow_dependency: lambda: fake_auth_uow,
@@ -57,5 +54,4 @@ def dependency_overrides(
         salted_hasher_dependency: lambda: fake_salted_hasher,
         task_bus_dependency: lambda: fake_task_bus,
         event_publisher_dependency: lambda: fake_event_publisher,
-        email_verification_config_dependency: lambda: email_verification_config,
     }

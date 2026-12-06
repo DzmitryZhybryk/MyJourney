@@ -4,6 +4,7 @@
 """
 
 from tests.fakes.auth import (
+    FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeEmailVerificationService,
@@ -26,6 +27,7 @@ __all__ = [
     "AccountsPageQuery",
     "DeferredTask",
     "FakeAccountRepository",
+    "FakeAuthConfigRepository",
     "FakeAuthUnitOfWork",
     "FakeBackofficeUnitOfWork",
     "FakeChallengeRepository",

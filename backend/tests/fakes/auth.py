@@ -19,6 +19,11 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.application.ports.auth_config_repository import (
+    AuthConfigRepositoryPort,
+    AuthConfigSnapshot,
+    StoredAuthConfig,
+)
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
@@ -27,6 +32,7 @@ from app.auth.application.ports.users_client import CreateUserRequest, UsersClie
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.domain.entities import ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.enums import ChallengeTypeEnum
+from app.shared.versioned_config import ConfigVersionConflictError
 
 
 class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
@@ -130,6 +136,30 @@ class FakeChallengeRepository(ChallengeRepositoryPort):
         return deleted_count
 
 
+class FakeAuthConfigRepository(AuthConfigRepositoryPort):
+    """
+    Версии конфига поверх ``dict`` номер → версия: последняя — с наибольшим номером, повтор номера —
+    ``ConfigVersionConflictError``, как нарушение первичного ключа в боевой таблице.
+    """
+
+    def __init__(self) -> None:
+        self.versions: dict[int, StoredAuthConfig] = {}
+
+    async def find_latest_auth_config(self) -> StoredAuthConfig | None:
+        return self.versions[max(self.versions)] if self.versions else None
+
+    async def insert_auth_config(self, *, version: int, snapshot: AuthConfigSnapshot, created_by: UUID | None) -> None:
+        if version in self.versions:
+            raise ConfigVersionConflictError()
+
+        self.versions[version] = StoredAuthConfig(
+            version=version,
+            snapshot=snapshot,
+            created_at=dt.datetime.now(tz=dt.UTC),
+            created_by=created_by,
+        )
+
+
 class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     """
     In-memory UoW.
@@ -149,10 +179,12 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         user_credentials_repository: UserCredentialsRepositoryPort,
         refresh_token_repository: RefreshTokenRepositoryPort,
         challenge_repository: ChallengeRepositoryPort,
+        auth_config_repository: AuthConfigRepositoryPort,
     ) -> None:
         self.user_credentials_repository = user_credentials_repository
         self.refresh_token_repository = refresh_token_repository
         self.challenge_repository = challenge_repository
+        self.auth_config_repository = auth_config_repository
         self.commit_mock = AsyncMock()
         self.flush_mock = AsyncMock()
         self._session = cast(AsyncSession, object())

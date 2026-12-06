@@ -21,7 +21,7 @@ depends_on = ["app.shared"]
 
 [[modules]]
 path = "app.auth.scripts"
-depends_on = ["app.auth.domain", "app.auth.infra", "app.shared"]
+depends_on = ["app.auth.application", "app.auth.domain", "app.auth.infra", "app.shared"]
 
 [[modules]]
 path = "app.auth.domain"
