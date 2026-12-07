@@ -17,8 +17,10 @@ from app.auth.exceptions import (
 )
 from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
-from tests.builders import make_password, make_refresh_token, make_user_credentials
+from app.shared.versioned_config import ConfigMissingError
+from tests.builders import ADMIN_ID, make_auth_config_snapshot, make_password, make_refresh_token, make_user_credentials
 from tests.fakes import (
+    FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
     FakeEventPublisher,
@@ -29,6 +31,7 @@ from tests.fakes import (
 )
 
 _CLIENT_METADATA: Final[ClientMetadata] = ClientMetadata(ip_address="1.2.3.4", user_agent="UA")
+_SESSION_TTL_DAYS: Final[int] = 2
 
 
 # --- register ---------------------------------------------------------------
@@ -180,6 +183,51 @@ async def test_register_taken_username_raises_username_already_exists(
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
+async def test_register_session_lives_ttl_of_latest_config(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+) -> None:
+    """Refresh-токен новой учётки живёт столько дней, сколько задано в последней версии конфига."""
+    await fake_auth_config_repository.insert_auth_config(
+        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+    )
+    command = RegisterCommand(
+        username="neo", email="neo@example.com", password=SecretStr("pw"), marketing_emails_consent=False
+    )
+    issued_after = dt.datetime.now(tz=dt.UTC)
+
+    await auth_service.register(command=command, client_metadata=_CLIENT_METADATA)
+
+    issued_before = dt.datetime.now(tz=dt.UTC)
+    ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    [refresh_token_entity] = fake_refresh_token_repository.by_hash.values()
+    assert issued_after + ttl <= refresh_token_entity.expires_at <= issued_before + ttl
+
+
+async def test_register_no_config_raises_config_missing(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_users_client: FakeUsersClient,
+    fake_email_verification_service: FakeEmailVerificationService,
+) -> None:
+    """Без конфига срок сессии неизвестен → ``ConfigMissingError``; ни учётки, ни профиля, ни письма."""
+    fake_auth_config_repository.versions.clear()
+    command = RegisterCommand(
+        username="neo", email="neo@example.com", password=SecretStr("pw"), marketing_emails_consent=False
+    )
+
+    with pytest.raises(ConfigMissingError):
+        await auth_service.register(command=command, client_metadata=_CLIENT_METADATA)
+
+    assert fake_user_credentials_repository.by_user_id == {}
+    assert fake_users_client.created == []
+    assert fake_email_verification_service.requested_user_ids == []
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
 # --- login ------------------------------------------------------------------
 
 
@@ -281,6 +329,57 @@ async def test_login_wrong_password_raises_invalid_credentials(
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
+async def test_login_session_lives_ttl_of_latest_config(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    fake_salted_hasher: FakeSaltedHasher,
+) -> None:
+    """Refresh-токен входа живёт столько дней, сколько задано в последней версии конфига."""
+    await fake_auth_config_repository.insert_auth_config(
+        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+    )
+    await fake_user_credentials_repository.insert_user_credentials(
+        make_user_credentials(email="neo@example.com", password=make_password(fake_salted_hasher.hash("pw"))),
+    )
+    issued_after = dt.datetime.now(tz=dt.UTC)
+
+    await auth_service.login(
+        command=LoginCommand(login="neo@example.com", password=SecretStr("pw")),
+        client_metadata=_CLIENT_METADATA,
+    )
+
+    issued_before = dt.datetime.now(tz=dt.UTC)
+    ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    [refresh_token_entity] = fake_refresh_token_repository.by_hash.values()
+    assert issued_after + ttl <= refresh_token_entity.expires_at <= issued_before + ttl
+
+
+async def test_login_no_config_raises_config_missing(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    fake_salted_hasher: FakeSaltedHasher,
+) -> None:
+    """Без конфига срок сессии неизвестен → ``ConfigMissingError``; верный пароль не выдаёт refresh."""
+    fake_auth_config_repository.versions.clear()
+    await fake_user_credentials_repository.insert_user_credentials(
+        make_user_credentials(email="neo@example.com", password=make_password(fake_salted_hasher.hash("pw"))),
+    )
+
+    with pytest.raises(ConfigMissingError):
+        await auth_service.login(
+            command=LoginCommand(login="neo@example.com", password=SecretStr("pw")),
+            client_metadata=_CLIENT_METADATA,
+        )
+
+    assert fake_refresh_token_repository.by_hash == {}
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
 # --- logout -----------------------------------------------------------------
 
 
@@ -364,6 +463,66 @@ async def test_refresh_rotates_token_and_returns_new_pair(
     assert new_hash in fake_refresh_token_repository.by_hash
     assert not fake_refresh_token_repository.by_hash[new_hash].is_revoked
     fake_auth_uow.commit_mock.assert_awaited_once()
+
+
+async def test_refresh_new_token_lives_ttl_of_latest_config(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+    deterministic_hasher: Sha256DeterministicHasher,
+) -> None:
+    """Обновлённая сессия получает срок из последней версии конфига, а не остаток срока старого токена."""
+    await fake_auth_config_repository.insert_auth_config(
+        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+    )
+    user_credentials_entity = make_user_credentials()
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    secret = "live-secret"
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            user_id=user_credentials_entity.user_id,
+            token_hash=token_issuer.hash_refresh_secret(secret),
+            revoked_at=None,
+        ),
+    )
+    issued_after = dt.datetime.now(tz=dt.UTC)
+
+    result = await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    issued_before = dt.datetime.now(tz=dt.UTC)
+    ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
+    assert issued_after + ttl <= fake_refresh_token_repository.by_hash[new_hash].expires_at <= issued_before + ttl
+
+
+async def test_refresh_no_config_raises_config_missing(
+    auth_service: AuthService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+) -> None:
+    """Без конфига срок новой сессии неизвестен → ``ConfigMissingError``; старый токен не отозван."""
+    fake_auth_config_repository.versions.clear()
+    user_credentials_entity = make_user_credentials()
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    secret = "live-secret"
+    old_token = make_refresh_token(
+        user_id=user_credentials_entity.user_id,
+        token_hash=token_issuer.hash_refresh_secret(secret),
+        revoked_at=None,
+    )
+    await fake_refresh_token_repository.insert_refresh_token(old_token)
+
+    with pytest.raises(ConfigMissingError):
+        await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    assert not old_token.is_revoked
+    assert list(fake_refresh_token_repository.by_hash.values()) == [old_token]
+    fake_auth_uow.commit_mock.assert_not_awaited()
 
 
 async def test_refresh_unknown_secret_raises_invalid_refresh_token(

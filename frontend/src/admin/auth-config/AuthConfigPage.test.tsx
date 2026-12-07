@@ -1,0 +1,132 @@
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+
+import type { AdminUpdateAuthConfigRequest } from "../../api/sdk";
+import { server, TEST_AUTH_CONFIG } from "../../test/handlers";
+import { makeVerifiedAuthValue, renderWithProviders, screen, waitFor, within } from "../../test/render";
+import { AuthConfigPage } from "./AuthConfigPage";
+
+function renderPage() {
+  return renderWithProviders(<AuthConfigPage />, { authValue: makeVerifiedAuthValue() });
+}
+
+describe("AuthConfigPage", () => {
+  it("показывает обе группы со значениями и единицами, у числа попыток единицы нет", async () => {
+    renderPage();
+
+    const code = await screen.findByRole("region", { name: "Email verification code" });
+    const sessions = screen.getByRole("region", { name: "Sessions" });
+
+    expect(screen.getByText("Initial value")).toBeInTheDocument();
+    expect(within(code).getByRole("button", { name: "Code is valid for: 15 min" })).toBeInTheDocument();
+    expect(within(code).getByRole("button", { name: "Entry attempts: 5" })).toBeInTheDocument();
+    expect(within(code).getByRole("button", { name: "Resend allowed after: 60 s" })).toBeInTheDocument();
+    expect(within(sessions).getByRole("button", { name: "Idle session lasts: 30 d" })).toBeInTheDocument();
+  });
+
+  it("срок хранения принимает ноль, а сохранение шлёт весь конфиг с версией", async () => {
+    let sentBody: AdminUpdateAuthConfigRequest | null = null;
+    server.use(
+      http.put("/v1/admin/auth/config/", async ({ request }) => {
+        sentBody = (await request.json()) as AdminUpdateAuthConfigRequest;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Expired code kept for: 7 d" }));
+    const field = screen.getByRole("textbox", { name: "Expired code kept for" });
+    await user.clear(field);
+    await user.type(field, "0");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sentBody).not.toBeNull());
+    expect(sentBody).toEqual({
+      editedVersion: 1,
+      snapshot: {
+        ...TEST_AUTH_CONFIG.snapshot,
+        emailVerification: { ...TEST_AUTH_CONFIG.snapshot.emailVerification, retentionDays: 0 },
+      },
+    });
+  });
+
+  it("подсказка «когда подействует» видна только под изменённым значением", async () => {
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    expect(screen.queryByText("Right away, codes already sent included")).toBeNull();
+
+    const field = screen.getByRole("textbox", { name: "Entry attempts" });
+    await user.clear(field);
+    await user.type(field, "3");
+
+    expect(screen.getByText("Right away, codes already sent included")).toBeInTheDocument();
+    expect(screen.getByText("1 change not saved")).toBeInTheDocument();
+  });
+
+  it("значение за пределом показывает границу из схемы и не даёт сохранить", async () => {
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Code is valid for: 15 min" }));
+    const field = screen.getByRole("textbox", { name: "Code is valid for" });
+    await user.clear(field);
+    await user.type(field, "61{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("At most 60");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("400 о слишком длинной паузе показывается под паузой и пропадает при следующей правке", async () => {
+    server.use(
+      http.put("/v1/admin/auth/config/", () =>
+        HttpResponse.json({ code: "auth.resend_cooldown_too_long", message: "x" }, { status: 400 }),
+      ),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Resend allowed after: 60 s" }));
+    const field = screen.getByRole("textbox", { name: "Resend allowed after" });
+    await user.clear(field);
+    await user.type(field, "600");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The pause must be shorter than the code's lifetime");
+
+    await user.click(screen.getByRole("button", { name: "Resend allowed after: 600 s" }));
+    await user.type(screen.getByRole("textbox", { name: "Resend allowed after" }), "{Backspace}");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("на 409 сообщает, что новую версию уже сохранили, загружает её и сбрасывает черновик", async () => {
+    let latest = TEST_AUTH_CONFIG;
+    server.use(
+      http.get("/v1/admin/auth/config/", () => HttpResponse.json(latest)),
+      http.put("/v1/admin/auth/config/", () => {
+        latest = { ...TEST_AUTH_CONFIG, version: 2 };
+        return HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 });
+      }),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    const field = screen.getByRole("textbox", { name: "Entry attempts" });
+    await user.clear(field);
+    await user.type(field, "4{Enter}");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Someone saved a new version while you were editing");
+    expect(await screen.findByText("2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Entry attempts: 5" })).toBeInTheDocument();
+  });
+
+  it("если конфиг не загрузился, просит обновить страницу", async () => {
+    server.use(
+      http.get("/v1/admin/auth/config/", () => HttpResponse.json({ code: "internal", message: "x" }, { status: 500 })),
+    );
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the settings. Reload the page.");
+  });
+});

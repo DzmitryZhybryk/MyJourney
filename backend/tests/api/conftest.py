@@ -150,7 +150,6 @@ def issue_access_token(deterministic_hasher: Sha256DeterministicHasher) -> Calla
     token_issuer = TokenIssuer(
         deterministic_hasher=deterministic_hasher,
         access_token_issuer=get_jwt_service(),
-        refresh_token_ttl_days=30,
     )
 
     def _issue(user_credentials_entity: UserCredentialsEntity) -> str:

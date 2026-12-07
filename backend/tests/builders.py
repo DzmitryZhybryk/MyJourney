@@ -7,6 +7,11 @@ from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
 
+from app.auth.application.ports.auth_config_repository import (
+    AuthConfigSnapshot,
+    EmailVerificationRules,
+    RefreshTokenRules,
+)
 from app.auth.domain.entities import ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
 from app.auth.domain.value_objects import Password
@@ -263,6 +268,27 @@ def make_job_context(*, registry: ComponentRegistry, job: Job | None = None) -> 
         start_timestamp=0.0,
         abort_reason=lambda: None,
         additional_context={WORKER_REGISTRY_KEY: registry},
+    )
+
+
+def make_auth_config_snapshot(
+    *,
+    ttl_minutes: int = 15,
+    max_attempts: int = 5,
+    resend_cooldown_seconds: int = 60,
+    code_retention_days: int = 3,
+    session_ttl_days: int = 30,
+    session_retention_days: int = 7,
+) -> AuthConfigSnapshot:
+    """Валидный конфиг auth; все значения по умолчанию разные — сервис, прочитавший не то поле, виден."""
+    return AuthConfigSnapshot(
+        email_verification=EmailVerificationRules(
+            ttl_minutes=ttl_minutes,
+            max_attempts=max_attempts,
+            resend_cooldown_seconds=resend_cooldown_seconds,
+            retention_days=code_retention_days,
+        ),
+        refresh_token=RefreshTokenRules(ttl_days=session_ttl_days, retention_days=session_retention_days),
     )
 
 

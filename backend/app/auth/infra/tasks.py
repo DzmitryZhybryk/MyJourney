@@ -16,7 +16,6 @@ import datetime as dt
 
 from procrastinate import Blueprint, JobContext, RetryStrategy
 
-from app.auth.application.config import CleanupConfig
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.services.cleanup import CleanupService
 from app.auth.infra.email_renderer import render_verification_email
@@ -29,7 +28,6 @@ from app.shared.infra.email import EmailTransportPort
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
 from app.shared.infra.procrastinate.retry import RetryAfterStrategy
 from app.shared.logging import get_logger
-from app.shared.settings import settings
 
 auth_blueprint = Blueprint()
 
@@ -106,13 +104,9 @@ async def delete_expired_refresh_tokens(context: JobContext, *, timestamp: int) 
         context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
         timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
     """
-    config = CleanupConfig(
-        refresh_token_retention_days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS,
-        challenge_retention_days=settings.CHALLENGE_RETENTION_DAYS,
-    )
     registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
     async with registry.get(SessionMaker)() as session:
-        cleanup_service = CleanupService(uow=AuthUnitOfWork(session), config=config)
+        cleanup_service = CleanupService(AuthUnitOfWork(session))
         await cleanup_service.delete_expired_refresh_tokens()
 
 
@@ -136,11 +130,7 @@ async def delete_expired_challenges(context: JobContext, *, timestamp: int) -> N
         context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
         timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
     """
-    config = CleanupConfig(
-        refresh_token_retention_days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS,
-        challenge_retention_days=settings.CHALLENGE_RETENTION_DAYS,
-    )
     registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
     async with registry.get(SessionMaker)() as session:
-        cleanup_service = CleanupService(uow=AuthUnitOfWork(session), config=config)
+        cleanup_service = CleanupService(AuthUnitOfWork(session))
         await cleanup_service.delete_expired_challenges()

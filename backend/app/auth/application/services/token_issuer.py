@@ -28,11 +28,9 @@ class TokenIssuer:
         *,
         deterministic_hasher: DeterministicHasherPort,
         access_token_issuer: AccessTokenIssuerPort,
-        refresh_token_ttl_days: int,
     ) -> None:
         self._deterministic_hasher = deterministic_hasher
         self._access_token_issuer = access_token_issuer
-        self._refresh_token_ttl_days = refresh_token_ttl_days
 
     def hash_refresh_secret(self, refresh_secret: str) -> str:
         """
@@ -58,6 +56,7 @@ class TokenIssuer:
         *,
         user_id: UUID,
         client_metadata: ClientMetadata,
+        ttl_days: int,
     ) -> tuple[str, RefreshTokenEntity]:
         """
         Генерирует plaintext-секрет и доменную сущность refresh-токена.
@@ -74,6 +73,7 @@ class TokenIssuer:
         Args:
             user_id: ID пользователя, которому выдаём токен
             client_metadata: IP/user-agent для аудита
+            ttl_days: Срок жизни токена в днях
 
         Returns:
             Кортеж ``(plaintext-секрет, RefreshTokenEntity готовый к insert'у)``
@@ -82,7 +82,7 @@ class TokenIssuer:
         refresh_token_entity = RefreshTokenEntity.create(
             user_id=user_id,
             token_hash=self._deterministic_hasher.digest(plaintext),
-            ttl_days=self._refresh_token_ttl_days,
+            ttl_days=ttl_days,
             ip_address=client_metadata.ip_address,
             user_agent=client_metadata.user_agent,
         )

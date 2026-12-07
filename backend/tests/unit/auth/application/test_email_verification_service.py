@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from pydantic import SecretStr
 
+from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.schemas.commands import VerifyEmailCommand
 from app.auth.application.services.email_verification import EmailVerificationService
@@ -21,8 +22,10 @@ from app.auth.exceptions import (
 )
 from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.fernet import FernetSecretCipher
-from tests.builders import make_challenge, make_user_credentials
+from app.shared.versioned_config import ConfigMissingError
+from tests.builders import ADMIN_ID, make_auth_config_snapshot, make_challenge, make_user_credentials
 from tests.fakes import (
+    FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeEventPublisher,
@@ -31,6 +34,7 @@ from tests.fakes import (
 )
 
 _VERIFICATION_CODE_LENGTH: Final[int] = 6
+_CLOCK_MARGIN: Final[dt.timedelta] = dt.timedelta(seconds=5)
 
 
 # --- send_email_verification -----------------------------------------------
@@ -72,6 +76,48 @@ async def test_send_email_verification_creates_challenge_and_defers_email_atomic
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
+async def test_send_email_verification_new_code_lives_ttl_of_latest_config(
+    email_verification_service: EmailVerificationService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_challenge_repository: FakeChallengeRepository,
+) -> None:
+    """Новый код живёт столько минут, сколько задано в последней версии конфига."""
+    await fake_auth_config_repository.insert_auth_config(
+        version=2, snapshot=make_auth_config_snapshot(ttl_minutes=20), created_by=ADMIN_ID
+    )
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    sent_after = dt.datetime.now(tz=dt.UTC)
+
+    await email_verification_service.send_email_verification(user_credentials_entity.user_id)
+
+    sent_before = dt.datetime.now(tz=dt.UTC)
+    ttl = dt.timedelta(minutes=20)
+    assert sent_after + ttl <= fake_challenge_repository.challenges[0].expires_at <= sent_before + ttl
+
+
+async def test_send_email_verification_no_config_raises_config_missing(
+    email_verification_service: EmailVerificationService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_challenge_repository: FakeChallengeRepository,
+    fake_task_bus: FakeTaskBus,
+) -> None:
+    """Без конфига правила кода неизвестны → ``ConfigMissingError``; ни challenge, ни письма, ни коммита."""
+    fake_auth_config_repository.versions.clear()
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+
+    with pytest.raises(ConfigMissingError):
+        await email_verification_service.send_email_verification(user_credentials_entity.user_id)
+
+    assert fake_challenge_repository.challenges == []
+    assert fake_task_bus.bound.deferred == []
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
 async def test_send_email_verification_unknown_user_raises_account_not_found(
     email_verification_service: EmailVerificationService,
     fake_auth_uow: FakeAuthUnitOfWork,
@@ -106,17 +152,19 @@ async def test_send_email_verification_verified_email_raises_email_already_verif
 
 async def test_send_email_verification_within_cooldown_raises_resend_cooldown(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
 ) -> None:
-    """Challenge свежее паузы между отправками → ``ChallengeResendCooldownError``; ни нового challenge, ни коммита."""
+    """Код отправлен чуть меньше паузы назад → ``ChallengeResendCooldownError``; ни нового challenge, ни коммита."""
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    cooldown = dt.timedelta(seconds=auth_config_snapshot.email_verification.resend_cooldown_seconds)
     existing = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
-        last_sent_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=10),
+        last_sent_at=dt.datetime.now(tz=dt.UTC) - cooldown + _CLOCK_MARGIN,
     )
     await fake_challenge_repository.insert_challenge(existing)
 
@@ -130,22 +178,25 @@ async def test_send_email_verification_within_cooldown_raises_resend_cooldown(
 
 async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_task_bus: FakeTaskBus,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """Живой код после паузы уходит тот же, срок продлевается, нового challenge нет."""
+    """Живой код с последней попыткой после паузы уходит тот же, срок продлевается, нового challenge нет."""
+    email_verification_rules = auth_config_snapshot.email_verification
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     now = dt.datetime.now(tz=dt.UTC)
     previous = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
+        attempts=email_verification_rules.max_attempts - 1,
         code_ciphertext=secret_cipher.encrypt("123456"),
-        last_sent_at=now - dt.timedelta(seconds=120),
-        expires_at=now + dt.timedelta(minutes=13),
+        last_sent_at=now - dt.timedelta(seconds=email_verification_rules.resend_cooldown_seconds) - _CLOCK_MARGIN,
+        expires_at=now + dt.timedelta(minutes=1),
     )
     await fake_challenge_repository.insert_challenge(previous)
 
@@ -153,7 +204,7 @@ async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
 
     assert fake_challenge_repository.challenges == [previous]
     assert previous.used_at is None
-    assert previous.expires_at == previous.last_sent_at + dt.timedelta(minutes=15)
+    assert previous.expires_at == previous.last_sent_at + dt.timedelta(minutes=email_verification_rules.ttl_minutes)
     deferred = fake_task_bus.bound.deferred[0]
     assert secret_cipher.decrypt(deferred.kwargs["code_ciphertext"]) == "123456"
     assert deferred.kwargs["expires_at"] == previous.expires_at.isoformat()
@@ -193,6 +244,7 @@ async def test_send_email_verification_expired_code_issues_new_code(
 
 async def test_send_email_verification_exhausted_live_code_raises_attempts_exceeded(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -206,7 +258,7 @@ async def test_send_email_verification_exhausted_live_code_raises_attempts_excee
     previous = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
-        attempts=5,
+        attempts=auth_config_snapshot.email_verification.max_attempts,
         last_sent_at=now - dt.timedelta(seconds=120),
         expires_at=expires_at,
     )
@@ -227,6 +279,7 @@ async def test_send_email_verification_exhausted_live_code_raises_attempts_excee
 
 async def test_send_email_verification_exhausted_code_within_cooldown_raises_attempts_exceeded(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
 ) -> None:
@@ -236,7 +289,7 @@ async def test_send_email_verification_exhausted_code_within_cooldown_raises_att
     previous = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
-        attempts=5,
+        attempts=auth_config_snapshot.email_verification.max_attempts,
         last_sent_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=10),
     )
     await fake_challenge_repository.insert_challenge(previous)
@@ -344,18 +397,20 @@ async def test_verify_email_wrong_code_publishes_nothing(
 
 async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """Неверный код: попытка списана и закоммичена, ``VerificationCodeInvalidError``."""
+    """Неверный код на последней попытке: попытка списана и закоммичена, ``VerificationCodeInvalidError``."""
+    max_attempts = auth_config_snapshot.email_verification.max_attempts
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     challenge_entity = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
-        attempts=0,
+        attempts=max_attempts - 1,
         code_ciphertext=secret_cipher.encrypt("123456"),
     )
     await fake_challenge_repository.insert_challenge(challenge_entity)
@@ -366,7 +421,7 @@ async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(
             command=VerifyEmailCommand(code=SecretStr("000000")),
         )
 
-    assert challenge_entity.attempts == 1
+    assert challenge_entity.attempts == max_attempts
     assert not user_credentials_entity.is_email_verified
     fake_auth_uow.commit_mock.assert_awaited_once()
 
@@ -420,8 +475,70 @@ async def test_verify_email_without_active_challenge_raises_challenge_not_found(
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
+async def test_verify_email_attempts_limit_of_latest_config_raises_attempts_exceeded(
+    email_verification_service: EmailVerificationService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_challenge_repository: FakeChallengeRepository,
+    secret_cipher: FernetSecretCipher,
+) -> None:
+    """Сниженный в последней версии лимит действует сразу — и для кода, отправленного до правки."""
+    await fake_auth_config_repository.insert_auth_config(
+        version=2, snapshot=make_auth_config_snapshot(max_attempts=3), created_by=ADMIN_ID
+    )
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    await fake_challenge_repository.insert_challenge(
+        make_challenge(
+            user_id=user_credentials_entity.user_id,
+            used_at=None,
+            attempts=3,
+            code_ciphertext=secret_cipher.encrypt("123456"),
+        ),
+    )
+
+    with pytest.raises(ChallengeAttemptsExceededError):
+        await email_verification_service.verify_email(
+            user_id=user_credentials_entity.user_id,
+            command=VerifyEmailCommand(code=SecretStr("123456")),
+        )
+
+    assert not user_credentials_entity.is_email_verified
+
+
+async def test_verify_email_no_config_raises_config_missing(
+    email_verification_service: EmailVerificationService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_challenge_repository: FakeChallengeRepository,
+    secret_cipher: FernetSecretCipher,
+) -> None:
+    """Без конфига лимит попыток неизвестен → ``ConfigMissingError``; верный код не подтверждает email."""
+    fake_auth_config_repository.versions.clear()
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    await fake_challenge_repository.insert_challenge(
+        make_challenge(
+            user_id=user_credentials_entity.user_id,
+            used_at=None,
+            code_ciphertext=secret_cipher.encrypt("123456"),
+        ),
+    )
+
+    with pytest.raises(ConfigMissingError):
+        await email_verification_service.verify_email(
+            user_id=user_credentials_entity.user_id,
+            command=VerifyEmailCommand(code=SecretStr("123456")),
+        )
+
+    assert not user_credentials_entity.is_email_verified
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
 async def test_verify_email_exhausted_attempts_raises_attempts_exceeded(
     email_verification_service: EmailVerificationService,
+    auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -434,7 +551,7 @@ async def test_verify_email_exhausted_attempts_raises_attempts_exceeded(
     challenge_entity = make_challenge(
         user_id=user_credentials_entity.user_id,
         used_at=None,
-        attempts=5,
+        attempts=auth_config_snapshot.email_verification.max_attempts,
         code_ciphertext=secret_cipher.encrypt("123456"),
         expires_at=expires_at,
     )

@@ -2209,6 +2209,191 @@
         ]
       }
     },
+    "/v1/admin/auth/config/": {
+      "get": {
+        "tags": [
+          "admin: auth"
+        ],
+        "summary": "Get Auth Config",
+        "description": "Последняя версия конфига для правки. Нужно право `auth.config.read`.",
+        "operationId": "get_auth_config",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGetAuthConfigResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Невалидный или истёкший access-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth.invalid_access_token",
+                  "message": "Невалидный или истёкший access-токен",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "В токене нет права на просмотр конфига",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "permission_required",
+                  "message": "Недостаточно прав",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "internal",
+                  "message": "Внутренняя ошибка сервера",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin: auth"
+        ],
+        "summary": "Update Auth Config",
+        "description": "Записывает конфиг новой версией. Пауза между отправками не короче срока жизни кода — 400, `editedVersion` не\nпоследняя — 409. Нужно право `auth.config.edit`.",
+        "operationId": "update_auth_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateAuthConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Пауза между отправками кода не короче срока жизни кода",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth.resend_cooldown_too_long",
+                  "message": "Пауза между отправками кода должна быть меньше срока жизни кода",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Невалидный или истёкший access-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth.invalid_access_token",
+                  "message": "Невалидный или истёкший access-токен",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "В токене нет права на правку конфига",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "permission_required",
+                  "message": "Недостаточно прав",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Правили не последнюю версию конфига — его изменили, пока правили",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "config_version_conflict",
+                  "message": "Конфиг уже изменили — перечитайте его",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "internal",
+                  "message": "Внутренняя ошибка сервера",
+                  "timestamp": "2024-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка валидации запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/backoffice/accounts/": {
       "get": {
         "tags": [
@@ -2412,7 +2597,7 @@
           "admin: media"
         ],
         "summary": "Get Media Config",
-        "description": "Последняя версия конфига для правки. Нужно право `media.config.edit`.",
+        "description": "Последняя версия конфига для правки. Нужно право `media.config.read`.",
         "operationId": "get_media_config",
         "responses": {
           "200": {
@@ -2441,7 +2626,7 @@
             }
           },
           "403": {
-            "description": "В токене нет права на правку конфига",
+            "description": "В токене нет права на просмотр конфига",
             "content": {
               "application/json": {
                 "schema": {
@@ -2807,6 +2992,43 @@
         "title": "AdminGetAccountsResponse",
         "description": "Страница списка аккаунтов и число всех аккаунтов под фильтром."
       },
+      "AdminGetAuthConfigResponse": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SavedAuthConfig"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdby"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "snapshot",
+          "createdAt",
+          "createdBy"
+        ],
+        "title": "AdminGetAuthConfigResponse",
+        "description": "Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя)."
+      },
       "AdminGetMediaConfigResponse": {
         "properties": {
           "version": {
@@ -2844,6 +3066,26 @@
         "title": "AdminGetMediaConfigResponse",
         "description": "Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя)."
       },
+      "AdminUpdateAuthConfigRequest": {
+        "properties": {
+          "editedVersion": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Editedversion"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/AuthConfigSnapshot"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "editedVersion",
+          "snapshot"
+        ],
+        "title": "AdminUpdateAuthConfigRequest",
+        "description": "Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409."
+      },
       "AdminUpdateMediaConfigRequest": {
         "properties": {
           "editedVersion": {
@@ -2863,6 +3105,24 @@
         ],
         "title": "AdminUpdateMediaConfigRequest",
         "description": "Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409."
+      },
+      "AuthConfigSnapshot": {
+        "properties": {
+          "emailVerification": {
+            "$ref": "#/components/schemas/EmailVerificationRules"
+          },
+          "refreshToken": {
+            "$ref": "#/components/schemas/RefreshTokenRules"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "emailVerification",
+          "refreshToken"
+        ],
+        "title": "AuthConfigSnapshot",
+        "description": "Весь изменяемый конфиг auth: код подтверждения и сессии."
       },
       "CityName": {
         "properties": {
@@ -2962,6 +3222,44 @@
         ],
         "title": "CreateJourneyRequest",
         "description": "Тело запроса создания поездки."
+      },
+      "EmailVerificationRules": {
+        "properties": {
+          "ttlMinutes": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Ttlminutes"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Maxattempts"
+          },
+          "resendCooldownSeconds": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 30.0,
+            "title": "Resendcooldownseconds"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Retentiondays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ttlMinutes",
+          "maxAttempts",
+          "resendCooldownSeconds",
+          "retentionDays"
+        ],
+        "title": "EmailVerificationRules",
+        "description": "Изменяемые правила кода подтверждения email: срок жизни, попытки, пауза между отправками, хранение истёкшего."
       },
       "ErrorResponse": {
         "properties": {
@@ -3649,6 +3947,30 @@
         "title": "RefreshResponse",
         "description": "Новый access-токен; новый refresh-токен — в cookie."
       },
+      "RefreshTokenRules": {
+        "properties": {
+          "ttlDays": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Ttldays"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Retentiondays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ttlDays",
+          "retentionDays"
+        ],
+        "title": "RefreshTokenRules",
+        "description": "Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего."
+      },
       "RegisterRequest": {
         "properties": {
           "username": {
@@ -3710,6 +4032,52 @@
         "title": "RegisterResponse",
         "description": "Access-токен нового пользователя; refresh-токен — в cookie."
       },
+      "SavedAuthConfig": {
+        "properties": {
+          "emailVerification": {
+            "$ref": "#/components/schemas/SavedEmailVerificationRules"
+          },
+          "refreshToken": {
+            "$ref": "#/components/schemas/SavedRefreshTokenRules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "emailVerification",
+          "refreshToken"
+        ],
+        "title": "SavedAuthConfig",
+        "description": "Сохранённый конфиг auth как он лежит в хранилище."
+      },
+      "SavedEmailVerificationRules": {
+        "properties": {
+          "ttlMinutes": {
+            "type": "integer",
+            "title": "Ttlminutes"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "title": "Maxattempts"
+          },
+          "resendCooldownSeconds": {
+            "type": "integer",
+            "title": "Resendcooldownseconds"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "title": "Retentiondays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ttlMinutes",
+          "maxAttempts",
+          "resendCooldownSeconds",
+          "retentionDays"
+        ],
+        "title": "SavedEmailVerificationRules",
+        "description": "Сохранённые правила кода подтверждения: только форма, без пределов формы правки."
+      },
       "SavedImageKindRules": {
         "properties": {
           "maxSizeBytes": {
@@ -3758,6 +4126,25 @@
         ],
         "title": "SavedMediaConfig",
         "description": "Сохранённый конфиг media как он лежит в хранилище: по полю на каждый вид файла."
+      },
+      "SavedRefreshTokenRules": {
+        "properties": {
+          "ttlDays": {
+            "type": "integer",
+            "title": "Ttldays"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "title": "Retentiondays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ttlDays",
+          "retentionDays"
+        ],
+        "title": "SavedRefreshTokenRules",
+        "description": "Сохранённые правила сессии: только форма, без пределов формы правки."
       },
       "SavedVideoKindRules": {
         "properties": {

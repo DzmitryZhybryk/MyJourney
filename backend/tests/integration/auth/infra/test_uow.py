@@ -7,9 +7,9 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.auth.infra.repositories import RefreshTokenRepository, UserCredentialsRepository
+from app.auth.infra.repositories import AuthConfigRepository, RefreshTokenRepository, UserCredentialsRepository
 from app.auth.infra.uow import AuthUnitOfWork
-from tests.builders import make_refresh_token, make_user_credentials
+from tests.builders import make_auth_config_snapshot, make_refresh_token, make_user_credentials
 
 
 async def test_user_credentials_repository_write_is_persisted_by_uow_commit(
@@ -31,6 +31,24 @@ async def test_user_credentials_repository_write_is_persisted_by_uow_commit(
 
     assert found is not None
     assert found.user_id == user_id
+
+
+async def test_auth_config_repository_write_is_persisted_by_uow_commit(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Запись через ``uow.auth_config_repository`` фиксирует ``uow.commit()`` — она видна из новой сессии."""
+    snapshot = make_auth_config_snapshot()
+    async with session_factory() as session:
+        uow = AuthUnitOfWork(session)
+        async with uow.transaction():
+            await uow.auth_config_repository.insert_auth_config(version=1, snapshot=snapshot, created_by=None)
+            await uow.commit()
+
+    async with session_factory() as reader:
+        latest = await AuthConfigRepository(reader).find_latest_auth_config()
+
+    assert latest is not None
+    assert latest.snapshot == snapshot
 
 
 async def test_transaction_flush_orders_credentials_before_dependent_refresh_token(

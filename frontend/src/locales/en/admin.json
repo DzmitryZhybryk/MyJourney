@@ -2,7 +2,30 @@
   "title": "Admin",
   "sections": {
     "mediaConfig": "Upload rules",
+    "authConfig": "Codes and sessions",
     "accounts": "Accounts"
+  },
+  "authConfig": {
+    "loadError": "Couldn't load the settings. Reload the page.",
+    "groups": {
+      "emailVerification": "Email verification code",
+      "refreshToken": "Sessions"
+    },
+    "rules": {
+      "codeTtl": "Code is valid for",
+      "maxAttempts": "Entry attempts",
+      "resendCooldown": "Resend allowed after",
+      "codeRetention": "Expired code kept for",
+      "sessionTtl": "Idle session lasts",
+      "sessionRetention": "Expired session kept for"
+    },
+    "hints": {
+      "codeTtl": "For new and resent codes",
+      "maxAttempts": "Right away, codes already sent included",
+      "resendCooldown": "From the next send",
+      "retention": "From the nightly cleanup",
+      "sessionTtl": "At each session's next refresh"
+    }
   },
   "accounts": {
     "loadError": "Couldn't load the accounts. Reload the page.",
@@ -79,11 +102,17 @@
       "long": "Long side from",
       "any": "Side from"
     },
-    "positiveNumber": "Enter a number greater than zero"
+    "positiveNumber": "Enter a number greater than zero",
+    "wholeNumber": "Enter a whole number",
+    "atLeast": "At least {{min}}",
+    "atMost": "At most {{max}}"
   },
   "units": {
     "megabytes": "MB",
-    "pixels": "px"
+    "pixels": "px",
+    "minutes": "min",
+    "seconds": "s",
+    "days": "d"
   },
   "save": {
     "region": "Unsaved changes",

@@ -7,22 +7,23 @@ from procrastinate import JobContext
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.infra.models import Challenge, RefreshToken
-from app.auth.infra.repositories import ChallengeRepository, RefreshTokenRepository
+from app.auth.infra.repositories import AuthConfigRepository, ChallengeRepository, RefreshTokenRepository
 from app.auth.infra.tasks import delete_expired_challenges, delete_expired_refresh_tokens
-from app.shared.settings import settings
-from tests.builders import THRESHOLD_MARGIN, make_challenge, make_refresh_token
+from tests.builders import THRESHOLD_MARGIN, make_auth_config_snapshot, make_challenge, make_refresh_token
 
 
-async def test_delete_expired_refresh_tokens_deletes_tokens_past_configured_retention(
+async def test_delete_expired_refresh_tokens_deletes_tokens_past_stored_retention(
     job_context: JobContext,
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Срок хранения берётся из ``JWT_REFRESH_TOKEN_RETENTION_DAYS``: токен старше удалён, младше остался."""
+    """Срок хранения сессий берётся из записанного конфига: токен старше удалён, младше остался."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id)
-    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=settings.JWT_REFRESH_TOKEN_RETENTION_DAYS)
+    snapshot = make_auth_config_snapshot()
+    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=snapshot.refresh_token.retention_days)
     async with session_factory() as writer:
+        await AuthConfigRepository(writer).insert_auth_config(version=1, snapshot=snapshot, created_by=None)
         for token_hash, expires_at in (
             ("past-retention", threshold - THRESHOLD_MARGIN),
             ("within-retention", threshold + THRESHOLD_MARGIN),
@@ -40,20 +41,22 @@ async def test_delete_expired_refresh_tokens_deletes_tokens_past_configured_rete
     assert remaining_hashes == {"within-retention"}
 
 
-async def test_delete_expired_challenges_deletes_challenges_past_configured_retention(
+async def test_delete_expired_challenges_deletes_challenges_past_stored_retention(
     job_context: JobContext,
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Срок хранения берётся из ``CHALLENGE_RETENTION_DAYS``: код старше удалён, младше остался."""
+    """Срок хранения кодов берётся из записанного конфига: код старше удалён, младше остался."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id)
-    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=settings.CHALLENGE_RETENTION_DAYS)
+    snapshot = make_auth_config_snapshot()
+    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=snapshot.email_verification.retention_days)
     past_retention = make_challenge(
         user_id=user_id, expires_at=threshold - THRESHOLD_MARGIN, used_at=threshold - THRESHOLD_MARGIN
     )
     within_retention = make_challenge(user_id=user_id, expires_at=threshold + THRESHOLD_MARGIN)
     async with session_factory() as writer:
+        await AuthConfigRepository(writer).insert_auth_config(version=1, snapshot=snapshot, created_by=None)
         for challenge_entity in (past_retention, within_retention):
             await ChallengeRepository(writer).insert_challenge(challenge_entity)
         await writer.commit()

@@ -1,6 +1,7 @@
 """
 Migration name: initial schema — one Postgres schema per domain: users, auth (user_credentials, refresh_tokens,
-challenges), geo (geo_cities, geo_places, geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
+challenges, auth_config), geo (geo_cities, geo_places, geo_dataset_loads), journeys, media (media_config),
+backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -113,6 +114,15 @@ def upgrade() -> None:
         unique=True,
         schema="auth",
         postgresql_where=sa.text("used_at IS NULL"),
+    )
+    op.create_table(
+        "auth_config",
+        sa.Column("version", sa.Integer(), autoincrement=False, nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("config", postgresql.JSONB(none_as_null=True), nullable=False),
+        sa.PrimaryKeyConstraint("version"),
+        schema="auth",
     )
 
     # Газеттир городов: id выводит из external_id загрузчик датасетов (uuid5), база его не генерирует.
@@ -306,6 +316,7 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION geo.f_unaccent(text)")
     op.execute("DROP EXTENSION unaccent")
     op.execute("DROP SCHEMA geo")
+    op.drop_table("auth_config", schema="auth")
     op.drop_index(
         "ix_challenges_active_user_id_type",
         table_name="challenges",

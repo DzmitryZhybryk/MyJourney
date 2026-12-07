@@ -58,15 +58,14 @@ production image; the app never imports it.
 
 ## Domain config
 
-A service that needs tunables (TTLs, limits, cooldowns) declares them as constructor parameters:
-one value — a plain parameter, several — a frozen `*Config` dataclass in `application/config.py`,
-fields named without the domain prefix the class name already carries.
+A tunable fixed at deploy time (a TTL, a limit) reaches a service as a constructor parameter: one
+value — a plain parameter, several — a frozen `*Config` dataclass in `application/config.py`,
+fields named without the domain prefix. A value an operator changes without a redeploy is stored
+data instead: the use case reads it through its own port.
 
-**`application` never imports the global settings object.** Mapping global settings onto the
-domain's config is wiring: it happens in `presentation/dependencies.py`, next to the other
-dependencies, and tests override that dependency. No `@cache` factory beside the config — building
-a few scalars per request costs nothing, and a factory in `application` that reads settings is
-exactly the import this rule forbids.
+**`application` never imports the global settings object.** Mapping settings onto the `*Config` is
+wiring in `presentation/dependencies.py`; tests override that dependency. No `@cache` factory
+beside the config: a factory in `application` that reads settings is exactly the forbidden import.
 
 ## Outbound ports (DIP)
 

@@ -1,7 +1,6 @@
 import hmac
 from uuid import UUID
 
-from app.auth.application.config import EmailVerificationConfig
 from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
@@ -15,6 +14,7 @@ from app.auth.exceptions import (
 )
 from app.shared.infra.crypto import SecretCipherPort
 from app.shared.infra.procrastinate import TaskBusPort
+from app.shared.versioned_config import ConfigMissingError
 
 
 class EmailVerificationService:
@@ -25,13 +25,11 @@ class EmailVerificationService:
         secret_cipher: SecretCipherPort,
         task_bus: TaskBusPort,
         event_publisher: AuthEventPublisherPort,
-        config: EmailVerificationConfig,
     ) -> None:
         self._uow = uow
         self._secret_cipher = secret_cipher
         self._task_bus = task_bus
         self._event_publisher = event_publisher
-        self._config = config
 
     async def send_email_verification(self, user_id: UUID) -> None:
         """
@@ -57,8 +55,14 @@ class EmailVerificationService:
             EmailAlreadyVerifiedError: Если email уже подтверждён
             ChallengeResendCooldownError: Если код отправлялся позже, чем cooldown назад
             ChallengeAttemptsExceededError: Если попытки ввода живого кода исчерпаны
+            ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
+            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            if stored_auth_config is None:
+                raise ConfigMissingError(domain="auth")
+
+            email_verification_rules = stored_auth_config.snapshot.email_verification
             user_credentials_entity = await self._uow.user_credentials_repository.find_user_credentials_by_user_id(
                 user_id
             )
@@ -72,11 +76,11 @@ class EmailVerificationService:
                 challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
             )
             if existing_challenge_entity is not None and not existing_challenge_entity.is_expired():
-                existing_challenge_entity.ensure_not_exhausted(self._config.max_attempts)
+                existing_challenge_entity.ensure_not_exhausted(email_verification_rules.max_attempts)
                 existing_challenge_entity.ensure_resend_cooldown_passed(
-                    self._config.resend_cooldown_seconds,
+                    email_verification_rules.resend_cooldown_seconds,
                 )
-                existing_challenge_entity.resend(self._config.ttl_minutes)
+                existing_challenge_entity.resend(email_verification_rules.ttl_minutes)
                 await self._uow.challenge_repository.update_challenge_by_id(existing_challenge_entity)
                 challenge_entity = existing_challenge_entity
             else:
@@ -89,7 +93,7 @@ class EmailVerificationService:
                     user_id=user_id,
                     challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
                     code_ciphertext=self._secret_cipher.encrypt(code),
-                    ttl_minutes=self._config.ttl_minutes,
+                    ttl_minutes=email_verification_rules.ttl_minutes,
                 )
                 await self._uow.challenge_repository.insert_challenge(challenge_entity)
 
@@ -126,8 +130,13 @@ class EmailVerificationService:
             VerificationCodeInvalidError: Код не совпал с активным challenge'ом
             ChallengeExpiredError: Срок действия challenge'а истёк
             ChallengeAttemptsExceededError: Превышен лимит попыток
+            ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
+            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            if stored_auth_config is None:
+                raise ConfigMissingError(domain="auth")
+
             user_credentials_entity = (
                 await self._uow.user_credentials_repository.find_user_credentials_by_user_id_for_update(user_id)
             )
@@ -143,7 +152,7 @@ class EmailVerificationService:
             if challenge_entity is None:
                 raise ChallengeNotFoundError()
 
-            challenge_entity.ensure_can_attempt(self._config.max_attempts)
+            challenge_entity.ensure_can_attempt(stored_auth_config.snapshot.email_verification.max_attempts)
 
             stored_code = self._secret_cipher.decrypt(challenge_entity.code_ciphertext)
             # Байты, а не str: схема пропускает не-ASCII цифры, а compare_digest на таких str бросает TypeError.

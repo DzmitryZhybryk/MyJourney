@@ -74,6 +74,18 @@ export const zCitySearchItem = z.object({
 });
 
 /**
+ * EmailVerificationRules
+ *
+ * Изменяемые правила кода подтверждения email: срок жизни, попытки, пауза между отправками, хранение истёкшего.
+ */
+export const zEmailVerificationRules = z.strictObject({
+  ttlMinutes: z.int().check(z.gte(5), z.lte(60)),
+  maxAttempts: z.int().check(z.gte(3), z.lte(10)),
+  resendCooldownSeconds: z.int().check(z.gte(30), z.lte(600)),
+  retentionDays: z.int().check(z.gte(0), z.lte(90))
+});
+
+/**
  * GetCityNamesResponse
  *
  * Названия найденных городов; id, которых нет в газеттире, в ответ не попадают.
@@ -329,6 +341,36 @@ export const zRefreshResponse = z.object({
 });
 
 /**
+ * RefreshTokenRules
+ *
+ * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
+ */
+export const zRefreshTokenRules = z.strictObject({
+  ttlDays: z.int().check(z.gte(1), z.lte(365)),
+  retentionDays: z.int().check(z.gte(0), z.lte(90))
+});
+
+/**
+ * AuthConfigSnapshot
+ *
+ * Весь изменяемый конфиг auth: код подтверждения и сессии.
+ */
+export const zAuthConfigSnapshot = z.strictObject({
+  emailVerification: zEmailVerificationRules,
+  refreshToken: zRefreshTokenRules
+});
+
+/**
+ * AdminUpdateAuthConfigRequest
+ *
+ * Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409.
+ */
+export const zAdminUpdateAuthConfigRequest = z.strictObject({
+  editedVersion: z.int().check(z.gte(1)),
+  snapshot: zAuthConfigSnapshot
+});
+
+/**
  * RegisterRequest
  */
 export const zRegisterRequest = z.object({
@@ -349,6 +391,18 @@ export const zRegisterResponse = z.object({
 });
 
 /**
+ * SavedEmailVerificationRules
+ *
+ * Сохранённые правила кода подтверждения: только форма, без пределов формы правки.
+ */
+export const zSavedEmailVerificationRules = z.object({
+  ttlMinutes: z.int(),
+  maxAttempts: z.int(),
+  resendCooldownSeconds: z.int(),
+  retentionDays: z.int()
+});
+
+/**
  * SavedImageKindRules
  *
  * Сохранённые правила вида-картинки: только форма, без пределов формы правки.
@@ -357,6 +411,38 @@ export const zSavedImageKindRules = z.object({
   maxSizeBytes: z.int(),
   formats: z.array(zImageFormatEnum),
   minSide: z.int()
+});
+
+/**
+ * SavedRefreshTokenRules
+ *
+ * Сохранённые правила сессии: только форма, без пределов формы правки.
+ */
+export const zSavedRefreshTokenRules = z.object({
+  ttlDays: z.int(),
+  retentionDays: z.int()
+});
+
+/**
+ * SavedAuthConfig
+ *
+ * Сохранённый конфиг auth как он лежит в хранилище.
+ */
+export const zSavedAuthConfig = z.object({
+  emailVerification: zSavedEmailVerificationRules,
+  refreshToken: zSavedRefreshTokenRules
+});
+
+/**
+ * AdminGetAuthConfigResponse
+ *
+ * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
+ */
+export const zAdminGetAuthConfigResponse = z.object({
+  version: z.int(),
+  snapshot: zSavedAuthConfig,
+  createdAt: z.iso.datetime(),
+  createdBy: z.nullable(z.uuid())
 });
 
 /**
@@ -784,6 +870,18 @@ export const zGetAccountsByIdsResponseBody = zAdminGetAccountsByIdsResponse;
  * Successful Response
  */
 export const zGetAccountOptionsResponseBody = zAdminGetAccountOptionsResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetAuthConfigResponseBody = zAdminGetAuthConfigResponse;
+
+export const zUpdateAuthConfigBody = zAdminUpdateAuthConfigRequest;
+
+/**
+ * Successful Response
+ */
+export const zUpdateAuthConfigResponseBody = z.void();
 
 export const zGetAccountsQuery = z.object({
   page: z._default(z.optional(z.int().check(z.gte(1), z.lte(10000))), 1),

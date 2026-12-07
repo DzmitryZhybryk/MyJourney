@@ -4,12 +4,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 
 __all__ = [
     "Account",
     "GetAccountOptionsResult",
     "GetAccountsByIdsResult",
+    "GetAuthConfigResult",
     "GetCurrentAccountResult",
     "IssuedRefreshToken",
     "LoginResult",
@@ -17,6 +19,16 @@ __all__ = [
     "RegisterResult",
     "TokenPair",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class GetAuthConfigResult:
+    """Версия конфига auth для правки: сам конфиг, номер версии, когда и кем записана."""
+
+    version: int
+    snapshot: AuthConfigSnapshot
+    created_at: dt.datetime
+    created_by: UUID | None
 
 
 @dataclass(frozen=True, slots=True)

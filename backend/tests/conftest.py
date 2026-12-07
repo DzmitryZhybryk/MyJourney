@@ -15,6 +15,7 @@
    по пути файла (подробности — в его докстринге).
 """
 
+import datetime as dt
 import os
 from typing import Final
 
@@ -29,8 +30,6 @@ _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "ENVIRONMENT": "local",
     "JWT_SECRET_KEY": "test-secret-key-at-least-32-bytes-long",
     "CHALLENGE_CODE_ENCRYPTION_KEY": "oh_PRYy2ap1CNNTxWoeJY-mNqAOYdnFYPEB7df0H63k=",
-    # Не равен сроку хранения refresh-токенов: иначе задача чистки, перепутавшая сроки, прошла бы тесты.
-    "CHALLENGE_RETENTION_DAYS": "3",
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
     "MEDIA_S3_ENDPOINT_URL": "http://s3.localhost:9050",
@@ -44,13 +43,14 @@ for _key, _value in _TEST_ENV_DEFAULTS.items():
 
 # Импорты app/tests.fakes — строго ПОСЛЕ env-bootstrap: ``app`` на импорте строит
 # синглтон ``settings``, которому нужны заполненные env-поля (E402 осознанно).
-from app.auth.application.config import EmailVerificationConfig  # noqa: E402
+from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot, StoredAuthConfig  # noqa: E402
 from app.shared.infra.crypto import get_fernet_secret_cipher  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
-from tests.builders import LONDON_POINT, MOSCOW_POINT, make_city_location  # noqa: E402
+from tests.builders import LONDON_POINT, MOSCOW_POINT, make_auth_config_snapshot, make_city_location  # noqa: E402
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
+    FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
     FakeBackofficeUnitOfWork,
     FakeChallengeRepository,
@@ -70,11 +70,6 @@ from tests.fakes import (  # noqa: E402
     FakeUsersClient,
     FakeUserUnitOfWork,
 )
-
-_EMAIL_VERIFICATION_TTL_MINUTES: Final[int] = 15
-_EMAIL_VERIFICATION_MAX_ATTEMPTS: Final[int] = 5
-_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: Final[int] = 60
-
 
 # Оси маркеров, выводимые из пути файла: tests/<level>/<domain>/...
 # При добавлении нового уровня/домена обнови и эти кортежи, и список ``markers`` в
@@ -159,10 +154,29 @@ def fake_challenge_repository() -> FakeChallengeRepository:
 
 
 @pytest.fixture
+def auth_config_snapshot() -> AuthConfigSnapshot:
+    return make_auth_config_snapshot()
+
+
+@pytest.fixture
+def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> FakeAuthConfigRepository:
+    """Версия 1, записанная развёртыванием: без конфига не работает ни вход, ни отправка кода."""
+    fake_auth_config_repository = FakeAuthConfigRepository()
+    fake_auth_config_repository.versions[1] = StoredAuthConfig(
+        version=1,
+        snapshot=auth_config_snapshot,
+        created_at=dt.datetime.now(tz=dt.UTC),
+        created_by=None,
+    )
+    return fake_auth_config_repository
+
+
+@pytest.fixture
 def fake_auth_uow(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
+    fake_auth_config_repository: FakeAuthConfigRepository,
 ) -> FakeAuthUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
@@ -170,6 +184,7 @@ def fake_auth_uow(
         user_credentials_repository=fake_user_credentials_repository,
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
+        auth_config_repository=fake_auth_config_repository,
     )
 
 
@@ -263,12 +278,3 @@ def fake_journey_uow(fake_journey_repository: FakeJourneyRepository) -> FakeJour
     # Репозиторий — отдельная фикстура того же инстанса: тест сидит/ассертит его состояние
     # по конкретному типу (на uow он под port-типом, без .journeys).
     return FakeJourneyUnitOfWork(fake_journey_repository)
-
-
-@pytest.fixture
-def email_verification_config() -> EmailVerificationConfig:
-    return EmailVerificationConfig(
-        ttl_minutes=_EMAIL_VERIFICATION_TTL_MINUTES,
-        max_attempts=_EMAIL_VERIFICATION_MAX_ATTEMPTS,
-        resend_cooldown_seconds=_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
-    )

@@ -15,6 +15,7 @@ import { setupServer } from "msw/node";
 import type {
   AccountItem,
   AdminGetAccountsResponse,
+  AdminGetAuthConfigResponse,
   AdminGetMediaConfigResponse,
   CitySearchItem,
   GetCurrentAccountResponse,
@@ -36,6 +37,17 @@ export const TEST_MEDIA_CONFIG: AdminGetMediaConfigResponse = {
     avatar: { maxSizeBytes: 30 * MEGABYTE, formats: ["image/jpeg", "image/png"], minSide: 512 },
     journeyPhoto: { maxSizeBytes: 30 * MEGABYTE, formats: ["image/jpeg"], minSide: 1280 },
     journeyVideo: { maxSizeBytes: 200 * MEGABYTE, formats: ["video/mp4"] },
+  },
+};
+
+/** Auth config version 1 with the deploy defaults (no author). */
+export const TEST_AUTH_CONFIG: AdminGetAuthConfigResponse = {
+  version: 1,
+  createdAt: "2026-12-05T09:00:00Z",
+  createdBy: null,
+  snapshot: {
+    emailVerification: { ttlMinutes: 15, maxAttempts: 5, resendCooldownSeconds: 60, retentionDays: 7 },
+    refreshToken: { ttlDays: 30, retentionDays: 7 },
   },
 };
 
@@ -323,6 +335,8 @@ export const handlers = [
   http.get("/v1/admin/media/config/", () => HttpResponse.json(TEST_MEDIA_CONFIG)),
   http.put("/v1/admin/media/config/", () => new HttpResponse(null, { status: 204 })),
   http.get("/v1/media/config/", () => HttpResponse.json(TEST_UPLOAD_RULES)),
+  http.get("/v1/admin/auth/config/", () => HttpResponse.json(TEST_AUTH_CONFIG)),
+  http.put("/v1/admin/auth/config/", () => new HttpResponse(null, { status: 204 })),
   http.get("/v1/admin/auth/accounts/", ({ request }) => {
     const ids = new URL(request.url).searchParams.getAll("ids");
     return HttpResponse.json({ accounts: ids.includes(TEST_ADMIN_ACCOUNT.id) ? [TEST_ADMIN_ACCOUNT] : [] });
