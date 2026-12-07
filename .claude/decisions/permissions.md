@@ -6,7 +6,8 @@
   reads role or plan. Permission names are the token's contract, so they live in `shared/infra/jwt`
   (`PermissionEnum`), not in `auth.domain`, which other domains may not import. `plan` stays a claim
   only for future numeric limits a permission cannot express.
-- Access TTL is 15 minutes: a demotion or an expired plan lives until the token expires.
+- Access TTL is 15 minutes: a demotion or an expired plan lives until the token expires. The TTL is set in env and
+  changes with a deploy, unlike the session TTL in the auth admin config: it bounds how long a revoked right lives.
 - Why: no DB and no network on a guarded route — after the split every such check would otherwise be a
   call to `auth`. New roles, plan rights or per-user grants change only `auth`.
 - Rejected: a DB lookup on guarded routes — a network call to `auth` per route after the split.
@@ -16,11 +17,13 @@
 - Rejected: role in the token plus the map copied into `shared` — every service carries a copy, any role
   change redeploys all.
 - Rejected: a separate `require_plan` guard — plan rights expand into permissions, one mechanism.
+- Rejected: access TTL in the auth admin config — one form field could stretch how long a revoked
+  right lives, with no deploy to review it.
 - Rejected: a permission name as a string literal in each route (until 2026-11-21) — a copy per route, a
   typo caught only by an api test; `PermissionEnum` makes it a type error.
 - Revisit when: the permission list reaches hundreds (header size) — then the token carries role + plan
   and services cache the map from `auth`; routes do not change.
-- Source: role model (#52), 2026-11-12
+- Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07
 
 ## A permission is named `<domain>.<resource>.<action>`; the member name is the value upper-cased
 - `media.config.edit` → `MEDIA_CONFIG_EDIT`, `auth.accounts.read` → `AUTH_ACCOUNTS_READ`. The domain is
