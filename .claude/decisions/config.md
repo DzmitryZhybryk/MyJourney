@@ -42,3 +42,13 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Why: without it a second admin silently overwrites the first one's save.
 - Rejected: last write wins — loses an edit without anyone noticing.
 - Source: #51, 2026-11-21
+
+## Edit limits live on the admin edit request only; a stored snapshot is checked for shape only
+- Bounds and cross-field rules sit in the admin request schema; the snapshot types under `application/ports/` and
+  the admin GET response carry none. The seed file is held to the request schema by
+  `test_config_defaults_file_passes_admin_request_schema`.
+- Why: every use case reads the latest version, so a stored value that fails a read is a 500 on every operation
+  that needs the config. A release that narrows a limit must not turn already-saved values into that.
+- Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is
+  inserted by hand.
+- Source: #81, 2026-12-05
