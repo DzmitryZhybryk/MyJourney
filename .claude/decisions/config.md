@@ -32,9 +32,12 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
   `JSONB` `dict`; the repository builds the value objects key by key (a missing key is `KeyError`, an unknown one
   is not read) and lays them out on insert.
 - Why: the snapshot is the config itself — command input, result field, rules every service reads — not a type of
-  the port's call. A wrong-typed row still fails on read, in the value object rather than in pydantic.
+  the port's call. A wrong-typed row fails on read, in the value object rather than in pydantic, and the check
+  is stricter than pydantic's: a value pydantic coerced (`"30"`, `true`, `30.0` for an `int`) is now an error,
+  so such a row stops the seed step and `app` never starts. The app itself only ever wrote the right types;
+  such a row comes from hand-written SQL only.
 - Rejected: `PydanticJSONB` with pydantic snapshot types (until 2026-12-07) — pydantic on the storage path that
-  SQLAlchemy does not need; the value object's own check fails the same row.
+  SQLAlchemy does not need; the value object's own check rejects every row pydantic rejected.
 - Rejected: snapshot types in the port module (until 2026-12-07) — the port's call is one of six roles it plays.
 - Rejected: the snapshot in `application/config.py` — that file holds deploy-time `*Config` from settings.
 - Rejected: a pydantic document in infra mirroring the value objects, or a `TypeAdapter` over the domain

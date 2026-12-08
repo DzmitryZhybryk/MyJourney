@@ -12,7 +12,7 @@ from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.infra.models import AuthConfigVersion
 from app.auth.infra.repositories import AuthConfigRepository
 from app.auth.infra.uow import AuthUnitOfWork
-from app.shared.domain.field_types import FieldTypeError
+from app.shared.domain.exceptions import FieldTypeError
 from app.shared.versioned_config import ConfigVersionConflictError
 from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot
 
@@ -27,20 +27,26 @@ async def test_find_latest_auth_config_empty_table_returns_none(db_session: Asyn
 async def test_find_latest_auth_config_returns_highest_version_with_snapshot(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Последняя версия — с наибольшим номером; снапшот собирается из JSONB тем же, что был записан."""
+    """Последняя версия — с наибольшим номером; снапшот и время записи читаются теми, что поставила сущность."""
     edited = make_auth_config_snapshot(max_attempts=7)
     async with session_factory() as session:
         repository = AuthConfigRepository(session)
         await repository.insert_auth_config(make_auth_config_entity())
-        await repository.insert_auth_config(make_auth_config_entity(version=2, snapshot=edited, created_by=ADMIN_ID))
+        await repository.insert_auth_config(
+            make_auth_config_entity(version=2, snapshot=edited, created_at=_CREATED_AT, created_by=ADMIN_ID)
+        )
         await session.commit()
 
     async with session_factory() as reader:
         latest = await AuthConfigRepository(reader).find_latest_auth_config()
 
     assert latest is not None
-    assert (latest.version, latest.snapshot, latest.created_by) == (2, edited, ADMIN_ID)
-    assert latest.created_at.tzinfo is not None
+    assert (latest.version, latest.snapshot, latest.created_at, latest.created_by) == (
+        2,
+        edited,
+        _CREATED_AT,
+        ADMIN_ID,
+    )
 
 
 async def test_find_latest_auth_config_row_with_unknown_keys_returns_snapshot(db_session: AsyncSession) -> None:

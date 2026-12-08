@@ -11,7 +11,7 @@ from app.media.application.services.media_config import MediaConfigService
 from app.media.infra.models import MediaConfigVersion
 from app.media.infra.repositories import MediaConfigRepository
 from app.media.infra.uow import MediaUnitOfWork
-from app.shared.domain.field_types import FieldTypeError
+from app.shared.domain.exceptions import FieldTypeError
 from app.shared.types import DictStrAny
 from app.shared.versioned_config import ConfigVersionConflictError
 from tests.builders import ADMIN_ID, make_media_config_entity, make_media_config_snapshot
@@ -44,20 +44,26 @@ async def test_find_latest_media_config_empty_table_returns_none(db_session: Asy
 async def test_find_latest_media_config_returns_highest_version_with_snapshot(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Последняя версия — с наибольшим номером; снапшот собирается из JSONB тем же, что был записан."""
+    """Последняя версия — с наибольшим номером; снапшот и время записи читаются теми, что поставила сущность."""
     edited = make_media_config_snapshot(avatar_max_size_bytes=1_000)
     async with session_factory() as session:
         repository = MediaConfigRepository(session)
         await repository.insert_media_config(make_media_config_entity())
-        await repository.insert_media_config(make_media_config_entity(version=2, snapshot=edited, created_by=ADMIN_ID))
+        await repository.insert_media_config(
+            make_media_config_entity(version=2, snapshot=edited, created_at=_CREATED_AT, created_by=ADMIN_ID)
+        )
         await session.commit()
 
     async with session_factory() as reader:
         latest = await MediaConfigRepository(reader).find_latest_media_config()
 
     assert latest is not None
-    assert (latest.version, latest.snapshot, latest.created_by) == (2, edited, ADMIN_ID)
-    assert latest.created_at.tzinfo is not None
+    assert (latest.version, latest.snapshot, latest.created_at, latest.created_by) == (
+        2,
+        edited,
+        _CREATED_AT,
+        ADMIN_ID,
+    )
 
 
 async def test_insert_media_config_writes_stored_form_with_sorted_formats(db_session: AsyncSession) -> None:

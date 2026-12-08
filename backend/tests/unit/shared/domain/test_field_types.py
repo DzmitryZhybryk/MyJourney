@@ -4,7 +4,8 @@ from enum import StrEnum
 
 import pytest
 
-from app.shared.domain.field_types import FieldTypeError, ensure_field_types
+from app.shared.domain.exceptions import FieldTypeError
+from app.shared.domain.field_types import ensure_field_types
 
 
 class _ColorEnum(StrEnum):

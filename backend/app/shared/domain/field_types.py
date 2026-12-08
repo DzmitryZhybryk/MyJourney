@@ -1,16 +1,10 @@
 import dataclasses
 from typing import TYPE_CHECKING, get_args, get_origin
 
-from app.shared.exceptions import InvariantViolationError
+from app.shared.domain.exceptions import FieldTypeError
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
-
-
-class FieldTypeError(InvariantViolationError):
-    """Значение поля не того типа, что объявлен у поля: оно пришло в обход статической проверки типов."""
-
-    message = "Значение поля не того типа"
 
 
 def ensure_field_types(instance: DataclassInstance) -> None:
