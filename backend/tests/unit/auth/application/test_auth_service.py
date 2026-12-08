@@ -18,7 +18,14 @@ from app.auth.exceptions import (
 from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.versioned_config import ConfigMissingError
-from tests.builders import ADMIN_ID, make_auth_config_snapshot, make_password, make_refresh_token, make_user_credentials
+from tests.builders import (
+    ADMIN_ID,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_password,
+    make_refresh_token,
+    make_user_credentials,
+)
 from tests.fakes import (
     FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
@@ -190,7 +197,9 @@ async def test_register_session_lives_ttl_of_latest_config(
 ) -> None:
     """Refresh-токен новой учётки живёт столько дней, сколько задано в последней версии конфига."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        make_auth_config_entity(
+            version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        )
     )
     command = RegisterCommand(
         username="neo", email="neo@example.com", password=SecretStr("pw"), marketing_emails_consent=False
@@ -338,7 +347,9 @@ async def test_login_session_lives_ttl_of_latest_config(
 ) -> None:
     """Refresh-токен входа живёт столько дней, сколько задано в последней версии конфига."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        make_auth_config_entity(
+            version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        )
     )
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(email="neo@example.com", password=make_password(fake_salted_hasher.hash("pw"))),
@@ -475,7 +486,9 @@ async def test_refresh_new_token_lives_ttl_of_latest_config(
 ) -> None:
     """Обновлённая сессия получает срок из последней версии конфига, а не остаток срока старого токена."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        make_auth_config_entity(
+            version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
+        )
     )
     user_credentials_entity = make_user_credentials()
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)

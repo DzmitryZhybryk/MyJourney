@@ -11,7 +11,7 @@ from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserRoleEnum
 from app.shared.infra.jwt import PermissionEnum
 from app.shared.types import DictStrAny
-from tests.builders import ADMIN_ID, make_auth_config_snapshot, make_user_credentials
+from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot, make_user_credentials
 from tests.fakes import FakeAuthConfigRepository
 
 _ADMIN_PATH: Final[str] = "/v1/admin/auth/config/"
@@ -37,7 +37,7 @@ async def test_get_auth_config_admin_token_returns_200_version_and_author(
 ) -> None:
     """Админ получает последнюю версию с номером, автором и значениями в camelCase."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID
+        make_auth_config_entity(version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID)
     )
     token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
 
@@ -82,7 +82,7 @@ async def test_update_auth_config_stale_version_returns_409(
 ) -> None:
     """409 ``config_version_conflict``, когда правили не последнюю версию."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID
+        make_auth_config_entity(version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID)
     )
     token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
 

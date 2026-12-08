@@ -58,11 +58,11 @@ class EmailVerificationService:
             ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
-            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
-            if stored_auth_config is None:
+            auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
+            if auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
-            email_verification_rules = stored_auth_config.snapshot.email_verification
+            email_verification_rules = auth_config_entity.snapshot.email_verification
             user_credentials_entity = await self._uow.user_credentials_repository.find_user_credentials_by_user_id(
                 user_id
             )
@@ -133,8 +133,8 @@ class EmailVerificationService:
             ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
-            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
-            if stored_auth_config is None:
+            auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
+            if auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
             user_credentials_entity = (
@@ -152,7 +152,7 @@ class EmailVerificationService:
             if challenge_entity is None:
                 raise ChallengeNotFoundError()
 
-            challenge_entity.ensure_can_attempt(stored_auth_config.snapshot.email_verification.max_attempts)
+            challenge_entity.ensure_can_attempt(auth_config_entity.snapshot.email_verification.max_attempts)
 
             stored_code = self._secret_cipher.decrypt(challenge_entity.code_ciphertext)
             # Байты, а не str: схема пропускает не-ASCII цифры, а compare_digest на таких str бросает TypeError.

@@ -1,17 +1,15 @@
 """
 Пределы конфига auth живут в request-схеме правки администратором; тип хранения несёт только форму.
 
-Файл начальных значений пишет конфиг в обход HTTP, поэтому его прогоняет через ту же request-схему тест.
+Начальные значения seed'а пишут конфиг в обход HTTP, поэтому их прогоняет через ту же request-схему тест.
 """
 
+import dataclasses
 import datetime as dt
-from pathlib import Path
-from typing import Final
 
 import pytest
 from pydantic import ValidationError
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot as StoredSnapshot
 from app.auth.application.schemas.results import GetAuthConfigResult
 from app.auth.exceptions import ResendCooldownTooLongError
 from app.auth.presentation.admin.schemas import (
@@ -19,17 +17,14 @@ from app.auth.presentation.admin.schemas import (
     AdminUpdateAuthConfigRequest,
     AuthConfigSnapshot,
 )
+from app.auth.scripts.seed_config import DEFAULT_SNAPSHOT
 from app.shared.types import DictStrAny
 from tests.builders import make_auth_config_snapshot
 
-_DEFAULTS_PATH: Final[Path] = Path(__file__).resolve().parents[5] / "app" / "auth" / "scripts" / "config_defaults.json"
 
-
-def test_config_defaults_file_passes_admin_request_schema() -> None:
-    """Начальные значения деплоя читаются так же, как их читает сид, и подчиняются пределам правки."""
-    stored_snapshot = StoredSnapshot.model_validate_json(_DEFAULTS_PATH.read_text(encoding="utf-8"))
-
-    AuthConfigSnapshot.model_validate(stored_snapshot.model_dump(mode="json"))
+def test_config_defaults_pass_admin_request_schema() -> None:
+    """Начальные значения деплоя подчиняются пределам правки."""
+    AuthConfigSnapshot.model_validate(dataclasses.asdict(DEFAULT_SNAPSHOT))
 
 
 @pytest.mark.parametrize(
@@ -155,21 +150,3 @@ def test_admin_get_auth_config_response_saved_value_outside_edit_limits_rendered
 
     assert response.snapshot.email_verification.max_attempts == 1
     assert response.snapshot.email_verification.resend_cooldown_seconds == 3_600
-
-
-def test_stored_snapshot_extra_key_ignored_on_read() -> None:
-    """Тип хранения читает строку с полем, которого код уже не знает: форма, а не пределы."""
-    snapshot = StoredSnapshot.model_validate(
-        {
-            "email_verification": {
-                "ttl_minutes": 1,
-                "max_attempts": 1,
-                "resend_cooldown_seconds": 1,
-                "retention_days": 1,
-                "retired_field": True,
-            },
-            "refresh_token": {"ttl_days": 1, "retention_days": 1, "retired_field": True},
-        }
-    )
-
-    assert snapshot.refresh_token.ttl_days == 1

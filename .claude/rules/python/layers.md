@@ -14,8 +14,7 @@ paths:
 Each domain is self-contained:
 
 - **`domain/`** — entities and value objects. Pure business logic, no infrastructure imports
-- **`application/`** — use cases (`services/`), their inbound types (`schemas/`), outbound ports
-  (`ports/`) and the domain's config type (`config.py`)
+- **`application/`** — use cases and what they take and call, laid out below
 - **`infra/`** — ORM models plus the implementations of those ports
 - **`presentation/`** — routes, HTTP schemas, dependencies
 
@@ -61,7 +60,7 @@ production image; the app never imports it.
 A tunable fixed at deploy time (a TTL, a limit) reaches a service as a constructor parameter: one
 value — a plain parameter, several — a frozen `*Config` dataclass in `application/config.py`,
 fields named without the domain prefix. A value an operator changes without a redeploy is stored
-data instead: the use case reads it through its own port.
+data instead: the use case reads it through its own port, as a `domain/` entity, never a port type.
 
 **`application` never imports the global settings object.** Mapping settings onto the `*Config` is
 wiring in `presentation/dependencies.py`; tests override that dependency. No `@cache` factory

@@ -4,8 +4,8 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 `<domain>_config` repeats them.
 
 ## A domain's config is one versioned snapshot: insert-only rows, the latest version wins
-- One table per domain (`VersionedConfigModel`): `version` PK, `created_at`, `created_by` (NULL = written by
-  a deploy), the whole config as one JSONB snapshot (`PydanticJSONB`). Admin read and edit under
+- One table per domain (`BaseVersionedConfigModel`): `version` PK, `created_at`, `created_by` (NULL = written by
+  a deploy), the whole config as one JSONB snapshot. Admin read and edit under
   `/v1/admin/{domain}/config/`; a public `GET /v1/{domain}/config/` only where a client reads the values (media
   upload rules; auth has none).
 - The rows are the audit trail: no edit log. No per-domain cache: every use case reads the latest row through its
@@ -25,28 +25,53 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Revisit when: the shared cache (`.plan/ideas/backend-cache.md`) exists.
 - Source: #51, 2026-11-15..21; #81, 2026-12-05
 
+## A config version is a domain entity; the repository maps its JSONB snapshot by hand
+- `<Domain>ConfigEntity` on `BaseVersionedConfigEntity` in `domain/entities/`: `create` mints version 1 by a
+  deploy, `revise` the next version or `ConfigVersionConflictError`. The snapshot's parts are frozen dataclass
+  value objects in `domain/value_objects/` whose `__post_init__` calls `ensure_field_types`. The column is a plain
+  `JSONB` `dict`; the repository builds the value objects key by key (a missing key is `KeyError`, an unknown one
+  is not read) and lays them out on insert.
+- Why: the snapshot is the config itself — command input, result field, rules every service reads — not a type of
+  the port's call. A wrong-typed row still fails on read, in the value object rather than in pydantic.
+- Rejected: `PydanticJSONB` with pydantic snapshot types (until 2026-12-07) — pydantic on the storage path that
+  SQLAlchemy does not need; the value object's own check fails the same row.
+- Rejected: snapshot types in the port module (until 2026-12-07) — the port's call is one of six roles it plays.
+- Rejected: the snapshot in `application/config.py` — that file holds deploy-time `*Config` from settings.
+- Rejected: a pydantic document in infra mirroring the value objects, or a `TypeAdapter` over the domain
+  dataclass — pydantic in storage for its own sake.
+- Rejected: strict JSONB read helpers in infra (a reader with field paths) — heavy for a handful of numbers; the
+  shape belongs to the type (`validation.md`).
+- Rejected: a metaclass checking types in `__call__` — `ty` stops checking construction (a misspelled argument or
+  a wrong type passes), and it clashes with ABC, Protocol, Enum and `slots=True`.
+- Source: #84, 2026-12-07
+
 ## The initial config is written by the migrate one-shot, only into an empty table
 - The seed command runs after `alembic upgrade head` and checks for a row by reading before it inserts;
   a PK conflict from a parallel run is not an error. It is a use case of its own (`seed_<domain>_config`),
   sharing only the repository insert with the admin edit.
+- The initial values are `DEFAULT_SNAPSHOT` in the seed script, built from the domain's snapshot types, so the
+  type checker sees a missing or mistyped field.
 - Why: a redeploy must never overwrite what an admin saved.
 - Rejected: `ON CONFLICT DO UPDATE` — overwrites admin edits on every deploy.
 - Rejected: `ON CONFLICT DO NOTHING` — Postgres logs the conflict as ERROR on every deploy.
 - Rejected: one use case for the seed and the edit — the seed skips a table that has any row, the edit checks
   `editedVersion` and records the admin.
-- Source: #51, 2026-11-19; #81, 2026-12-05
+- Rejected: a `config_defaults.json` beside the script (until 2026-12-07) — it ships inside the image, so it
+  changes only with a release anyway; it existed for pydantic's `model_validate_json`.
+- Rejected: a plain `dict` as the initial values — a field forgotten there reaches a fresh database silently.
+- Source: #51, 2026-11-19; #81, 2026-12-05; #84, 2026-12-07
 
 ## An edit names the version it edited; any other version is 409
 - The request carries `editedVersion`; a stale or a future one is `config_version_conflict`
-  (`next_config_version`), and so is a PK conflict from a parallel save.
+  (`BaseVersionedConfigEntity.revise`), and so is a PK conflict from a parallel save.
 - Why: without it a second admin silently overwrites the first one's save.
 - Rejected: last write wins — loses an edit without anyone noticing.
 - Source: #51, 2026-11-21
 
 ## Edit limits live on the admin edit request only; a stored snapshot is checked for shape only
-- Bounds and cross-field rules sit in the admin request schema; the snapshot types under `application/ports/` and
-  the admin GET response carry none. The seed file is held to the request schema by
-  `test_config_defaults_file_passes_admin_request_schema`.
+- Bounds and cross-field rules sit in the admin request schema; the snapshot value objects under
+  `domain/value_objects/` and the admin GET response carry none. The seed's `DEFAULT_SNAPSHOT` is held to the
+  request schema by `test_config_defaults_pass_admin_request_schema`.
 - Why: every use case reads the latest version, so a stored value that fails a read is a 500 on every operation
   that needs the config. A release that narrows a limit must not turn already-saved values into that.
 - Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is

@@ -2,8 +2,8 @@ import datetime as dt
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.media.application.ports.media_config_repository import MediaConfigSnapshot
 from app.media.domain.enums import ImageFormatEnum, SideAxisEnum, VideoFormatEnum
+from app.media.domain.value_objects import MediaConfigSnapshot
 
 __all__ = ["GetMediaConfigResult", "GetUploadRulesResult", "ImageUploadRules", "VideoUploadRules"]
 

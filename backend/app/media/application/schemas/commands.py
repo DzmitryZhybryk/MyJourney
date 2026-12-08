@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 
-from app.media.application.ports.media_config_repository import MediaConfigSnapshot
+from app.media.domain.value_objects import MediaConfigSnapshot
 
 __all__ = ["SeedMediaConfigCommand", "UpdateMediaConfigCommand"]
 
 
 @dataclass(frozen=True, slots=True)
 class SeedMediaConfigCommand:
-    """Конфиг media из файла начальных значений."""
+    """Начальный конфиг media, который записывает развёртывание."""
 
     snapshot: MediaConfigSnapshot
 

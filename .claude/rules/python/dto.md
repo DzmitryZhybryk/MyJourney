@@ -131,7 +131,7 @@ participation in OpenAPI.
 
 Applies to **transport objects only**. Not to transport schemas (always pydantic — it is the
 system boundary), not to entities or value objects (they carry behavior and invariants, so they
-are plain classes).
+are plain classes), not to storage (a JSON column is a `dict` the repository maps by hand).
 
 ## Immutable by default
 

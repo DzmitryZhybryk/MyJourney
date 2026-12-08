@@ -3,18 +3,13 @@
 для ``StreamingBody`` aiobotocore без сети.
 """
 
-import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
-from uuid import UUID
 
-from app.media.application.ports.media_config_repository import (
-    MediaConfigRepositoryPort,
-    MediaConfigSnapshot,
-    StoredMediaConfig,
-)
+from app.media.application.ports.media_config_repository import MediaConfigRepositoryPort
 from app.media.application.ports.unit_of_work import MediaUnitOfWorkPort
+from app.media.domain.entities import MediaConfigEntity
 from app.shared.versioned_config import ConfigVersionConflictError
 
 
@@ -25,23 +20,16 @@ class FakeMediaConfigRepository(MediaConfigRepositoryPort):
     """
 
     def __init__(self) -> None:
-        self.versions: dict[int, StoredMediaConfig] = {}
+        self.versions: dict[int, MediaConfigEntity] = {}
 
-    async def find_latest_media_config(self) -> StoredMediaConfig | None:
+    async def find_latest_media_config(self) -> MediaConfigEntity | None:
         return self.versions[max(self.versions)] if self.versions else None
 
-    async def insert_media_config(
-        self, *, version: int, snapshot: MediaConfigSnapshot, created_by: UUID | None
-    ) -> None:
-        if version in self.versions:
+    async def insert_media_config(self, media_config_entity: MediaConfigEntity) -> None:
+        if media_config_entity.version in self.versions:
             raise ConfigVersionConflictError()
 
-        self.versions[version] = StoredMediaConfig(
-            version=version,
-            snapshot=snapshot,
-            created_at=dt.datetime.now(tz=dt.UTC),
-            created_by=created_by,
-        )
+        self.versions[media_config_entity.version] = media_config_entity
 
 
 class FakeMediaUnitOfWork(MediaUnitOfWorkPort):

@@ -19,18 +19,14 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.application.ports.auth_config_repository import (
-    AuthConfigRepositoryPort,
-    AuthConfigSnapshot,
-    StoredAuthConfig,
-)
+from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
 from app.auth.application.services.email_verification import EmailVerificationService
-from app.auth.domain.entities import ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
+from app.auth.domain.entities import AuthConfigEntity, ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.shared.versioned_config import ConfigVersionConflictError
 
@@ -143,21 +139,16 @@ class FakeAuthConfigRepository(AuthConfigRepositoryPort):
     """
 
     def __init__(self) -> None:
-        self.versions: dict[int, StoredAuthConfig] = {}
+        self.versions: dict[int, AuthConfigEntity] = {}
 
-    async def find_latest_auth_config(self) -> StoredAuthConfig | None:
+    async def find_latest_auth_config(self) -> AuthConfigEntity | None:
         return self.versions[max(self.versions)] if self.versions else None
 
-    async def insert_auth_config(self, *, version: int, snapshot: AuthConfigSnapshot, created_by: UUID | None) -> None:
-        if version in self.versions:
+    async def insert_auth_config(self, auth_config_entity: AuthConfigEntity) -> None:
+        if auth_config_entity.version in self.versions:
             raise ConfigVersionConflictError()
 
-        self.versions[version] = StoredAuthConfig(
-            version=version,
-            snapshot=snapshot,
-            created_at=dt.datetime.now(tz=dt.UTC),
-            created_by=created_by,
-        )
+        self.versions[auth_config_entity.version] = auth_config_entity
 
 
 class FakeAuthUnitOfWork(AuthUnitOfWorkPort):

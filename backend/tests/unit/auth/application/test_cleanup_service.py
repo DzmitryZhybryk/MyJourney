@@ -3,10 +3,17 @@ import datetime as dt
 import pytest
 from structlog.testing import capture_logs
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.auth.application.services.cleanup import CleanupService
+from app.auth.domain.value_objects import AuthConfigSnapshot
 from app.shared.versioned_config import ConfigMissingError
-from tests.builders import ADMIN_ID, THRESHOLD_MARGIN, make_auth_config_snapshot, make_challenge, make_refresh_token
+from tests.builders import (
+    ADMIN_ID,
+    THRESHOLD_MARGIN,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_challenge,
+    make_refresh_token,
+)
 from tests.fakes import (
     FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
@@ -46,7 +53,9 @@ async def test_delete_expired_refresh_tokens_zero_retention_deletes_every_expire
 ) -> None:
     """Срок хранения из последней версии конфига; ноль — удалить всё истёкшее, живой токен остаётся."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(session_retention_days=0), created_by=ADMIN_ID
+        make_auth_config_entity(
+            version=2, snapshot=make_auth_config_snapshot(session_retention_days=0), created_by=ADMIN_ID
+        )
     )
     for token_hash, expires_at in (
         ("just-expired", dt.datetime.now(tz=dt.UTC) - THRESHOLD_MARGIN),

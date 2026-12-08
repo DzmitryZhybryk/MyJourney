@@ -3,8 +3,9 @@ from uuid import UUID
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import SeedAuthConfigCommand, UpdateAuthConfigCommand
 from app.auth.application.schemas.results import GetAuthConfigResult
+from app.auth.domain.entities import AuthConfigEntity
 from app.shared.logging import get_logger
-from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError, next_config_version
+from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError
 
 logger = get_logger(__name__)
 
@@ -38,19 +39,16 @@ class AuthConfigService:
                 logger.info("auth.config_seed_skipped", reason="config_exists")
                 return
 
+            auth_config_entity = AuthConfigEntity.create(command.snapshot)
             try:
-                await self._uow.auth_config_repository.insert_auth_config(
-                    version=1,
-                    snapshot=command.snapshot,
-                    created_by=None,
-                )
+                await self._uow.auth_config_repository.insert_auth_config(auth_config_entity)
             except ConfigVersionConflictError:
                 logger.info("auth.config_seed_skipped", reason="concurrent_seed")
                 return
 
             await self._uow.commit()
 
-        logger.info("auth.config_seeded", version=1)
+        logger.info("auth.config_seeded", version=auth_config_entity.version)
 
     async def get_auth_config(self) -> GetAuthConfigResult:
         """
@@ -66,16 +64,16 @@ class AuthConfigService:
             ConfigMissingError: Конфиг ещё не записан
         """
         async with self._uow.transaction():
-            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
+            auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
 
-        if stored_auth_config is None:
+        if auth_config_entity is None:
             raise ConfigMissingError(domain="auth")
 
         return GetAuthConfigResult(
-            version=stored_auth_config.version,
-            snapshot=stored_auth_config.snapshot,
-            created_at=stored_auth_config.created_at,
-            created_by=stored_auth_config.created_by,
+            version=auth_config_entity.version,
+            snapshot=auth_config_entity.snapshot,
+            created_at=auth_config_entity.created_at,
+            created_by=auth_config_entity.created_by,
         )
 
     async def update_auth_config(self, *, user_id: UUID, command: UpdateAuthConfigCommand) -> None:
@@ -94,20 +92,17 @@ class AuthConfigService:
             ConfigVersionConflictError: Правили не последнюю версию, или её записали параллельно
         """
         async with self._uow.transaction():
-            latest_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
-            if latest_auth_config is None:
+            latest_auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
+            if latest_auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
-            version = next_config_version(
-                latest_version=latest_auth_config.version,
+            revised_auth_config_entity = latest_auth_config_entity.revise(
                 edited_version=command.edited_version,
+                snapshot=command.snapshot,
+                edited_by=user_id,
             )
-            if command.snapshot == latest_auth_config.snapshot:
+            if command.snapshot == latest_auth_config_entity.snapshot:
                 return
 
-            await self._uow.auth_config_repository.insert_auth_config(
-                version=version,
-                snapshot=command.snapshot,
-                created_by=user_id,
-            )
+            await self._uow.auth_config_repository.insert_auth_config(revised_auth_config_entity)
             await self._uow.commit()

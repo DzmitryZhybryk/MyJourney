@@ -121,7 +121,7 @@ depends_on = ["app.shared"]
 
 [[modules]]
 path = "app.media.domain"
-depends_on = []
+depends_on = ["app.shared"]
 
 [[modules]]
 path = "app.media.application"
@@ -129,11 +129,11 @@ depends_on = ["app.media.domain", "app.shared"]
 
 [[modules]]
 path = "app.media.infra"
-depends_on = ["app.media.application", "app.media.exceptions", "app.shared"]
+depends_on = ["app.media.application", "app.media.domain", "app.media.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.media.scripts"
-depends_on = ["app.media.infra", "app.media.application", "app.shared"]
+depends_on = ["app.media.infra", "app.media.application", "app.media.domain", "app.shared"]
 
 [[modules]]
 path = "app.media.presentation"

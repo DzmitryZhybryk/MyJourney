@@ -28,11 +28,11 @@ class CleanupService:
             ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
-            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
-            if stored_auth_config is None:
+            auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
+            if auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
-            retention_days = stored_auth_config.snapshot.refresh_token.retention_days
+            retention_days = auth_config_entity.snapshot.refresh_token.retention_days
             moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=retention_days)
             deleted_count = await self._uow.refresh_token_repository.delete_refresh_tokens_expired_before(moment)
             await self._uow.commit()
@@ -53,11 +53,11 @@ class CleanupService:
             ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
-            stored_auth_config = await self._uow.auth_config_repository.find_latest_auth_config()
-            if stored_auth_config is None:
+            auth_config_entity = await self._uow.auth_config_repository.find_latest_auth_config()
+            if auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
-            retention_days = stored_auth_config.snapshot.email_verification.retention_days
+            retention_days = auth_config_entity.snapshot.email_verification.retention_days
             moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=retention_days)
             deleted_count = await self._uow.challenge_repository.delete_challenges_expired_before(moment)
             await self._uow.commit()

@@ -1,6 +1,5 @@
 from uuid import UUID
 
-from app.media.application.ports.media_config_repository import ImageKindRules, VideoKindRules
 from app.media.application.ports.unit_of_work import MediaUnitOfWorkPort
 from app.media.application.schemas.commands import SeedMediaConfigCommand, UpdateMediaConfigCommand
 from app.media.application.schemas.results import (
@@ -9,9 +8,11 @@ from app.media.application.schemas.results import (
     ImageUploadRules,
     VideoUploadRules,
 )
+from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.kind_specs import AVATAR_SPEC, JOURNEY_PHOTO_SPEC, ImageKindSpec
+from app.media.domain.value_objects import ImageKindRules, VideoKindRules
 from app.shared.logging import get_logger
-from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError, next_config_version
+from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError
 
 logger = get_logger(__name__)
 
@@ -40,12 +41,12 @@ class MediaConfigService:
             ConfigMissingError: Конфиг ещё не записан
         """
         async with self._uow.transaction():
-            stored_media_config = await self._uow.media_config_repository.find_latest_media_config()
+            media_config_entity = await self._uow.media_config_repository.find_latest_media_config()
 
-        if stored_media_config is None:
+        if media_config_entity is None:
             raise ConfigMissingError(domain="media")
 
-        snapshot = stored_media_config.snapshot
+        snapshot = media_config_entity.snapshot
         return GetUploadRulesResult(
             avatar=_image_upload_rules(kind_rules=snapshot.avatar, kind_spec=AVATAR_SPEC),
             journey_photo=_image_upload_rules(kind_rules=snapshot.journey_photo, kind_spec=JOURNEY_PHOTO_SPEC),
@@ -71,19 +72,16 @@ class MediaConfigService:
                 logger.info("media.config_seed_skipped", reason="config_exists")
                 return
 
+            media_config_entity = MediaConfigEntity.create(command.snapshot)
             try:
-                await self._uow.media_config_repository.insert_media_config(
-                    version=1,
-                    snapshot=command.snapshot,
-                    created_by=None,
-                )
+                await self._uow.media_config_repository.insert_media_config(media_config_entity)
             except ConfigVersionConflictError:
                 logger.info("media.config_seed_skipped", reason="concurrent_seed")
                 return
 
             await self._uow.commit()
 
-        logger.info("media.config_seeded", version=1)
+        logger.info("media.config_seeded", version=media_config_entity.version)
 
     async def get_media_config(self) -> GetMediaConfigResult:
         """
@@ -99,16 +97,16 @@ class MediaConfigService:
             ConfigMissingError: Конфиг ещё не записан
         """
         async with self._uow.transaction():
-            stored_media_config = await self._uow.media_config_repository.find_latest_media_config()
+            media_config_entity = await self._uow.media_config_repository.find_latest_media_config()
 
-        if stored_media_config is None:
+        if media_config_entity is None:
             raise ConfigMissingError(domain="media")
 
         return GetMediaConfigResult(
-            version=stored_media_config.version,
-            snapshot=stored_media_config.snapshot,
-            created_at=stored_media_config.created_at,
-            created_by=stored_media_config.created_by,
+            version=media_config_entity.version,
+            snapshot=media_config_entity.snapshot,
+            created_at=media_config_entity.created_at,
+            created_by=media_config_entity.created_by,
         )
 
     async def update_media_config(self, *, user_id: UUID, command: UpdateMediaConfigCommand) -> None:
@@ -127,22 +125,19 @@ class MediaConfigService:
             ConfigVersionConflictError: Правили не последнюю версию, или её записали параллельно
         """
         async with self._uow.transaction():
-            latest_media_config = await self._uow.media_config_repository.find_latest_media_config()
-            if latest_media_config is None:
+            latest_media_config_entity = await self._uow.media_config_repository.find_latest_media_config()
+            if latest_media_config_entity is None:
                 raise ConfigMissingError(domain="media")
 
-            version = next_config_version(
-                latest_version=latest_media_config.version,
+            revised_media_config_entity = latest_media_config_entity.revise(
                 edited_version=command.edited_version,
+                snapshot=command.snapshot,
+                edited_by=user_id,
             )
-            if command.snapshot == latest_media_config.snapshot:
+            if command.snapshot == latest_media_config_entity.snapshot:
                 return
 
-            await self._uow.media_config_repository.insert_media_config(
-                version=version,
-                snapshot=command.snapshot,
-                created_by=user_id,
-            )
+            await self._uow.media_config_repository.insert_media_config(revised_media_config_entity)
             await self._uow.commit()
 
 

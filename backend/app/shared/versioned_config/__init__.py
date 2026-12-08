@@ -1,8 +1,8 @@
+from app.shared.versioned_config.entity import BaseVersionedConfigEntity
 from app.shared.versioned_config.exceptions import ConfigMissingError, ConfigVersionConflictError
-from app.shared.versioned_config.versions import next_config_version
 
 __all__ = [
+    "BaseVersionedConfigEntity",
     "ConfigMissingError",
     "ConfigVersionConflictError",
-    "next_config_version",
 ]
