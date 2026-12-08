@@ -4,6 +4,8 @@ from app.auth.application.ports.auth_config_repository import AuthConfigReposito
 from app.auth.domain.entities import AuthConfigEntity
 from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
 from app.auth.infra.models import AuthConfigVersion
+from app.shared.domain.exceptions import FieldTypeError
+from app.shared.versioned_config import ConfigUnreadableError
 from app.shared.versioned_config.repository import BaseVersionedConfigRepository
 
 
@@ -47,25 +49,29 @@ class AuthConfigRepository(BaseVersionedConfigRepository[AuthConfigVersion], Aut
             Доменная сущность версии конфига
 
         Raises:
-            KeyError: В JSON нет поля снапшота
-            FieldTypeError: Поле не того типа
+            ConfigUnreadableError: Строка не той формы, что читает код: нет поля, не тот тип, группа — не объект
         """
-        email_verification = auth_config_model.config["email_verification"]
-        refresh_token = auth_config_model.config["refresh_token"]
-        return AuthConfigEntity(
-            version=auth_config_model.version,
-            snapshot=AuthConfigSnapshot(
-                email_verification=EmailVerificationRules(
-                    ttl_minutes=email_verification["ttl_minutes"],
-                    max_attempts=email_verification["max_attempts"],
-                    resend_cooldown_seconds=email_verification["resend_cooldown_seconds"],
-                    retention_days=email_verification["retention_days"],
+        try:
+            email_verification = auth_config_model.config["email_verification"]
+            refresh_token = auth_config_model.config["refresh_token"]
+            return AuthConfigEntity(
+                version=auth_config_model.version,
+                snapshot=AuthConfigSnapshot(
+                    email_verification=EmailVerificationRules(
+                        ttl_minutes=email_verification["ttl_minutes"],
+                        max_attempts=email_verification["max_attempts"],
+                        resend_cooldown_seconds=email_verification["resend_cooldown_seconds"],
+                        retention_days=email_verification["retention_days"],
+                    ),
+                    refresh_token=RefreshTokenRules(
+                        ttl_days=refresh_token["ttl_days"],
+                        retention_days=refresh_token["retention_days"],
+                    ),
                 ),
-                refresh_token=RefreshTokenRules(
-                    ttl_days=refresh_token["ttl_days"],
-                    retention_days=refresh_token["retention_days"],
-                ),
-            ),
-            created_at=auth_config_model.created_at,
-            created_by=auth_config_model.created_by,
-        )
+                created_at=auth_config_model.created_at,
+                created_by=auth_config_model.created_by,
+            )
+        except (KeyError, TypeError, FieldTypeError) as err:
+            raise ConfigUnreadableError(
+                table=auth_config_model.__tablename__, version=auth_config_model.version, cause=err
+            ) from err

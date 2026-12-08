@@ -13,7 +13,7 @@ from app.media.infra.repositories import MediaConfigRepository
 from app.media.infra.uow import MediaUnitOfWork
 from app.shared.domain.exceptions import FieldTypeError
 from app.shared.types import DictStrAny
-from app.shared.versioned_config import ConfigVersionConflictError
+from app.shared.versioned_config import ConfigUnreadableError, ConfigVersionConflictError
 from tests.builders import ADMIN_ID, make_media_config_entity, make_media_config_snapshot
 
 _CREATED_AT: Final[dt.datetime] = dt.datetime(2026, 12, 7, tzinfo=dt.UTC)
@@ -89,23 +89,27 @@ async def test_find_latest_media_config_row_with_unknown_keys_returns_snapshot(d
 
 
 @pytest.mark.parametrize(
-    ("kind", "field", "value", "error", "match"),
+    ("kind", "field", "value", "cause", "detail"),
     [
         ("avatar", "min_side", "512", FieldTypeError, "ImageKindRules.min_side"),
         ("journey_video", "max_size_bytes", True, FieldTypeError, "VideoKindRules.max_size_bytes"),
         ("journey_video", "formats", ["video/avi"], ValueError, "video/avi"),
+        ("journey_video", "formats", 5, TypeError, "not iterable"),
     ],
-    ids=["number-as-string", "bool-as-number", "unknown-format"],
+    ids=["number-as-string", "bool-as-number", "unknown-format", "formats-not-list"],
 )
-async def test_find_latest_media_config_row_with_unreadable_value_raises(
-    db_session: AsyncSession, kind: str, field: str, value: object, error: type[Exception], match: str
+async def test_find_latest_media_config_row_with_unreadable_value_raises_config_unreadable(
+    db_session: AsyncSession, kind: str, field: str, value: object, cause: type[Exception], detail: str
 ) -> None:
-    """Значение не того типа или формат вне перечисления — ошибка чтения, а не правило с мусором внутри."""
+    """Значение не той формы или формат вне перечисления — ошибка чтения с таблицей, версией и причиной."""
     config = _stored_config()
     config[kind][field] = value
     await db_session.execute(sa.insert(MediaConfigVersion).values(version=1, created_at=_CREATED_AT, config=config))
 
-    with pytest.raises(error, match=re.escape(match)):
+    with pytest.raises(
+        ConfigUnreadableError,
+        match=rf"table='media_config', version=1, cause={cause.__name__}\(.*{re.escape(detail)}",
+    ):
         await MediaConfigRepository(db_session).find_latest_media_config()
 
 
@@ -148,7 +152,7 @@ async def test_seed_media_config_latest_row_of_old_shape_fails_and_writes_nothin
         await session.commit()
 
     async with session_factory() as session:
-        with pytest.raises(KeyError, match="min_side"):
+        with pytest.raises(ConfigUnreadableError, match=re.escape("cause=KeyError('min_side')")):
             await MediaConfigService(MediaUnitOfWork(session)).seed_media_config(
                 SeedMediaConfigCommand(make_media_config_snapshot())
             )

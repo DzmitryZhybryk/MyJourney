@@ -29,8 +29,11 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - `<Domain>ConfigEntity` on `BaseVersionedConfigEntity` in `domain/entities/`: `create` mints version 1 by a
   deploy, `revise` the next version or `ConfigVersionConflictError`. The snapshot's parts are frozen dataclass
   value objects in `domain/value_objects/` whose `__post_init__` calls `ensure_field_types`. The column is a plain
-  `JSONB` `dict`; the repository builds the value objects key by key (a missing key is `KeyError`, an unknown one
-  is not read) and lays them out on insert.
+  `JSONB` `dict`; the repository builds the value objects key by key (an unknown key is not read) and lays them out
+  on insert.
+- A row the mapping cannot read — a missing key, a wrong type, a group that is not an object, an unknown enum
+  value — raises `ConfigUnreadableError` (an `InvariantViolationError`) naming the table and the version, the
+  original error as its cause. Each domain's `_to_entity` catches only what its own mapping can raise.
 - Why: the snapshot is the config itself — command input, result field, rules every service reads — not a type of
   the port's call. A wrong-typed row fails on read, in the value object rather than in pydantic, and the check
   is stricter than pydantic's: a value pydantic coerced (`"30"`, `true`, `30.0` for an `int`) is now an error,
@@ -46,7 +49,11 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
   shape belongs to the type (`validation.md`).
 - Rejected: a metaclass checking types in `__call__` — `ty` stops checking construction (a misspelled argument or
   a wrong type passes), and it clashes with ABC, Protocol, Enum and `slots=True`.
-- Source: #84, 2026-12-07
+- Rejected: the mapping's own `KeyError`/`TypeError`/`ValueError`/`FieldTypeError` (until 2026-12-08) — four types
+  for one failure, none naming the table and the version a data migration has to fix.
+- Rejected: one catch in `BaseVersionedConfigRepository` (an abstract `_to_entity` hook or a mapper passed in) —
+  machinery for two domains to save one try/except, and the domains raise different sets.
+- Source: #84, 2026-12-07; PR #271, 2026-12-08
 
 ## The initial config is written by the migrate one-shot, only into an empty table
 - The seed command runs after `alembic upgrade head` and checks for a row by reading before it inserts;

@@ -12,8 +12,7 @@ from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.infra.models import AuthConfigVersion
 from app.auth.infra.repositories import AuthConfigRepository
 from app.auth.infra.uow import AuthUnitOfWork
-from app.shared.domain.exceptions import FieldTypeError
-from app.shared.versioned_config import ConfigVersionConflictError
+from app.shared.versioned_config import ConfigUnreadableError, ConfigVersionConflictError
 from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot
 
 _CREATED_AT: Final[dt.datetime] = dt.datetime(2026, 12, 7, tzinfo=dt.UTC)
@@ -71,15 +70,28 @@ async def test_find_latest_auth_config_row_with_unknown_keys_returns_snapshot(db
     ],
     ids=["email-verification", "refresh-token"],
 )
-async def test_find_latest_auth_config_row_with_wrong_type_raises_field_type_error(
+async def test_find_latest_auth_config_row_with_wrong_type_raises_config_unreadable(
     db_session: AsyncSession, group: str, field: str, error_field: str
 ) -> None:
-    """Число строкой в JSON — ошибка чтения с именем поля, а не правило со строкой внутри."""
+    """Число строкой в JSON — ошибка чтения с таблицей, версией и полем, а не правило со строкой внутри."""
     config = dataclasses.asdict(make_auth_config_snapshot())
     config[group][field] = "5"
     await db_session.execute(sa.insert(AuthConfigVersion).values(version=1, created_at=_CREATED_AT, config=config))
 
-    with pytest.raises(FieldTypeError, match=re.escape(error_field)):
+    with pytest.raises(
+        ConfigUnreadableError,
+        match=rf"table='auth_config', version=1, cause=FieldTypeError\(.*{re.escape(error_field)}",
+    ):
+        await AuthConfigRepository(db_session).find_latest_auth_config()
+
+
+async def test_find_latest_auth_config_group_not_object_raises_config_unreadable(db_session: AsyncSession) -> None:
+    """Число на месте группы полей — ошибка чтения, а не ``TypeError`` без таблицы и версии."""
+    config = dataclasses.asdict(make_auth_config_snapshot())
+    config["refresh_token"] = 30
+    await db_session.execute(sa.insert(AuthConfigVersion).values(version=1, created_at=_CREATED_AT, config=config))
+
+    with pytest.raises(ConfigUnreadableError, match=r"table='auth_config', version=1, cause=TypeError\("):
         await AuthConfigRepository(db_session).find_latest_auth_config()
 
 
@@ -122,7 +134,7 @@ async def test_seed_auth_config_latest_row_of_old_shape_fails_and_writes_nothing
         await session.commit()
 
     async with session_factory() as session:
-        with pytest.raises(KeyError, match="max_attempts"):
+        with pytest.raises(ConfigUnreadableError, match=re.escape("cause=KeyError('max_attempts')")):
             await AuthConfigService(AuthUnitOfWork(session)).seed_auth_config(
                 SeedAuthConfigCommand(make_auth_config_snapshot())
             )

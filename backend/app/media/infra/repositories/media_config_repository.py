@@ -5,7 +5,9 @@ from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import ImageFormatEnum, VideoFormatEnum
 from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
 from app.media.infra.models import MediaConfigVersion
+from app.shared.domain.exceptions import FieldTypeError
 from app.shared.types import DictStrAny
+from app.shared.versioned_config import ConfigUnreadableError
 from app.shared.versioned_config.repository import BaseVersionedConfigRepository
 
 
@@ -45,24 +47,28 @@ class MediaConfigRepository(BaseVersionedConfigRepository[MediaConfigVersion], M
             Доменная сущность версии конфига
 
         Raises:
-            KeyError: В JSON нет поля снапшота
-            ValueError: Формат файла, которого нет в перечислении
-            FieldTypeError: Поле не того типа
+            ConfigUnreadableError: Строка не той формы, что читает код: нет поля, не тот тип, группа — не объект,
+                формат файла вне перечисления
         """
-        journey_video = media_config_model.config["journey_video"]
-        return MediaConfigEntity(
-            version=media_config_model.version,
-            snapshot=MediaConfigSnapshot(
-                avatar=_image_kind_rules_from_json(media_config_model.config["avatar"]),
-                journey_photo=_image_kind_rules_from_json(media_config_model.config["journey_photo"]),
-                journey_video=VideoKindRules(
-                    max_size_bytes=journey_video["max_size_bytes"],
-                    formats=frozenset(VideoFormatEnum(value) for value in journey_video["formats"]),
+        try:
+            journey_video = media_config_model.config["journey_video"]
+            return MediaConfigEntity(
+                version=media_config_model.version,
+                snapshot=MediaConfigSnapshot(
+                    avatar=_image_kind_rules_from_json(media_config_model.config["avatar"]),
+                    journey_photo=_image_kind_rules_from_json(media_config_model.config["journey_photo"]),
+                    journey_video=VideoKindRules(
+                        max_size_bytes=journey_video["max_size_bytes"],
+                        formats=frozenset(VideoFormatEnum(value) for value in journey_video["formats"]),
+                    ),
                 ),
-            ),
-            created_at=media_config_model.created_at,
-            created_by=media_config_model.created_by,
-        )
+                created_at=media_config_model.created_at,
+                created_by=media_config_model.created_by,
+            )
+        except (KeyError, TypeError, ValueError, FieldTypeError) as err:
+            raise ConfigUnreadableError(
+                table=media_config_model.__tablename__, version=media_config_model.version, cause=err
+            ) from err
 
 
 def _image_kind_rules_to_json(image_kind_rules: ImageKindRules) -> DictStrAny:

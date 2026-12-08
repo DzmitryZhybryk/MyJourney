@@ -7,6 +7,12 @@ class ConfigMissingError(InvariantViolationError):
     message = "Нет ни одной версии конфига — запустите запись начального значения"
 
 
+class ConfigUnreadableError(InvariantViolationError):
+    """Строка конфига не той формы, что читает код: её записали вручную или забыли data migration."""
+
+    message = "Последнюю версию конфига не прочитать — нужна data migration с новой версией"
+
+
 class ConfigVersionConflictError(ConflictError):
     """Версию конфига с таким номером уже записали: конфиг изменили, пока его правили."""
 
