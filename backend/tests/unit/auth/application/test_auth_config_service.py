@@ -1,13 +1,12 @@
-from uuid import UUID
-
 import pytest
 from structlog.testing import capture_logs
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot, StoredAuthConfig
 from app.auth.application.schemas.commands import SeedAuthConfigCommand, UpdateAuthConfigCommand
 from app.auth.application.services.auth_config import AuthConfigService
+from app.auth.domain.entities import AuthConfigEntity
+from app.auth.domain.value_objects import AuthConfigSnapshot
 from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError
-from tests.builders import ADMIN_ID, make_auth_config_snapshot
+from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot
 from tests.fakes import (
     FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
@@ -23,7 +22,9 @@ async def test_get_auth_config_returns_latest_version_with_author(
 ) -> None:
     """Админ видит последнюю версию: номер, снапшот и кто её записал."""
     snapshot = make_auth_config_snapshot(max_attempts=7)
-    await fake_auth_config_repository.insert_auth_config(version=2, snapshot=snapshot, created_by=ADMIN_ID)
+    await fake_auth_config_repository.insert_auth_config(
+        make_auth_config_entity(version=2, snapshot=snapshot, created_by=ADMIN_ID)
+    )
 
     result = await auth_config_service.get_auth_config()
 
@@ -66,7 +67,9 @@ async def test_seed_auth_config_existing_config_left_untouched(
 ) -> None:
     """Повторный деплой не трогает конфиг, который админ уже правил."""
     edited = make_auth_config_snapshot(max_attempts=7)
-    await fake_auth_config_repository.insert_auth_config(version=2, snapshot=edited, created_by=ADMIN_ID)
+    await fake_auth_config_repository.insert_auth_config(
+        make_auth_config_entity(version=2, snapshot=edited, created_by=ADMIN_ID)
+    )
 
     with capture_logs() as logs:
         await auth_config_service.seed_auth_config(SeedAuthConfigCommand(make_auth_config_snapshot()))
@@ -85,12 +88,10 @@ async def test_seed_auth_config_concurrent_seed_conflict_is_not_an_error(
     """Параллельный запуск успел записать версию 1 между чтением и вставкой — seed тихо уступает."""
 
     class RacingAuthConfigRepository(FakeAuthConfigRepository):
-        async def find_latest_auth_config(self) -> StoredAuthConfig | None:
+        async def find_latest_auth_config(self) -> AuthConfigEntity | None:
             return None
 
-        async def insert_auth_config(
-            self, *, version: int, snapshot: AuthConfigSnapshot, created_by: UUID | None
-        ) -> None:
+        async def insert_auth_config(self, auth_config_entity: AuthConfigEntity) -> None:
             raise ConfigVersionConflictError()
 
     uow = FakeAuthUnitOfWork(
@@ -148,7 +149,7 @@ async def test_update_auth_config_not_latest_version_raises_conflict(
 ) -> None:
     """Правка устаревшей или несуществующей версии не затирает текущую."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID
+        make_auth_config_entity(version=2, snapshot=make_auth_config_snapshot(max_attempts=7), created_by=ADMIN_ID)
     )
 
     with pytest.raises(ConfigVersionConflictError):

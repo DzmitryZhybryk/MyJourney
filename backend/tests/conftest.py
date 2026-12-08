@@ -15,7 +15,6 @@
    по пути файла (подробности — в его докстринге).
 """
 
-import datetime as dt
 import os
 from typing import Final
 
@@ -43,11 +42,17 @@ for _key, _value in _TEST_ENV_DEFAULTS.items():
 
 # Импорты app/tests.fakes — строго ПОСЛЕ env-bootstrap: ``app`` на импорте строит
 # синглтон ``settings``, которому нужны заполненные env-поля (E402 осознанно).
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot, StoredAuthConfig  # noqa: E402
+from app.auth.domain.value_objects import AuthConfigSnapshot  # noqa: E402
 from app.shared.infra.crypto import get_fernet_secret_cipher  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
-from tests.builders import LONDON_POINT, MOSCOW_POINT, make_auth_config_snapshot, make_city_location  # noqa: E402
+from tests.builders import (  # noqa: E402
+    LONDON_POINT,
+    MOSCOW_POINT,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_city_location,
+)
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
     FakeAuthConfigRepository,
@@ -162,12 +167,7 @@ def auth_config_snapshot() -> AuthConfigSnapshot:
 def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> FakeAuthConfigRepository:
     """Версия 1, записанная развёртыванием: без конфига не работает ни вход, ни отправка кода."""
     fake_auth_config_repository = FakeAuthConfigRepository()
-    fake_auth_config_repository.versions[1] = StoredAuthConfig(
-        version=1,
-        snapshot=auth_config_snapshot,
-        created_at=dt.datetime.now(tz=dt.UTC),
-        created_by=None,
-    )
+    fake_auth_config_repository.versions[1] = make_auth_config_entity(snapshot=auth_config_snapshot)
     return fake_auth_config_repository
 
 

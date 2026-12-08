@@ -4,8 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
+from app.auth.domain.value_objects import AuthConfigSnapshot
 
 __all__ = [
     "Account",

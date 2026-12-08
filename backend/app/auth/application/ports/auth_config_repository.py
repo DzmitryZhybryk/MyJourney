@@ -1,72 +1,14 @@
-import datetime as dt
-from dataclasses import dataclass
 from typing import Protocol
-from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from app.auth.domain.entities import AuthConfigEntity
 
-__all__ = [
-    "AuthConfigRepositoryPort",
-    "AuthConfigSnapshot",
-    "EmailVerificationRules",
-    "RefreshTokenRules",
-    "StoredAuthConfig",
-]
-
-
-class EmailVerificationRules(BaseModel):
-    """
-    Изменяемые правила одноразового кода подтверждения email.
-
-    Только форма: пределы значений проверяет схема того, кто пишет конфиг. Лишние ключи игнорируются —
-    снапшот, сохранённый до удаления поля, читается без ошибки.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    ttl_minutes: int
-    max_attempts: int
-    resend_cooldown_seconds: int
-    retention_days: int
-
-
-class RefreshTokenRules(BaseModel):
-    """
-    Изменяемые правила сессии: сколько живёт refresh-токен и сколько хранится строка истёкшего.
-
-    Только форма: пределы значений проверяет схема того, кто пишет конфиг. Лишние ключи игнорируются —
-    снапшот, сохранённый до удаления поля, читается без ошибки.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    ttl_days: int
-    retention_days: int
-
-
-class AuthConfigSnapshot(BaseModel):
-    """Весь изменяемый конфиг auth одной версии: код подтверждения и сессии."""
-
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    email_verification: EmailVerificationRules
-    refresh_token: RefreshTokenRules
-
-
-@dataclass(frozen=True, slots=True)
-class StoredAuthConfig:
-    """Версия конфига, как она записана: сам снапшот, номер, когда и кем."""
-
-    version: int
-    snapshot: AuthConfigSnapshot
-    created_at: dt.datetime
-    created_by: UUID | None
+__all__ = ["AuthConfigRepositoryPort"]
 
 
 class AuthConfigRepositoryPort(Protocol):
     """Версии конфига auth: строки только добавляются, текущая — с наибольшим номером."""
 
-    async def find_latest_auth_config(self) -> StoredAuthConfig | None:
+    async def find_latest_auth_config(self) -> AuthConfigEntity | None:
         """
         Находит последнюю версию конфига.
 
@@ -82,7 +24,7 @@ class AuthConfigRepositoryPort(Protocol):
         """
         ...
 
-    async def insert_auth_config(self, *, version: int, snapshot: AuthConfigSnapshot, created_by: UUID | None) -> None:
+    async def insert_auth_config(self, auth_config_entity: AuthConfigEntity) -> None:
         """
         Записывает новую версию конфига.
 
@@ -91,9 +33,7 @@ class AuthConfigRepositoryPort(Protocol):
             - правка конфига администратором
 
         Args:
-            version: Номер новой версии
-            snapshot: Весь конфиг
-            created_by: Аккаунт, правивший конфиг; ``None`` — запись развёртыванием
+            auth_config_entity: Новая версия конфига
 
         Raises:
             ConfigVersionConflictError: Версия с таким номером уже есть

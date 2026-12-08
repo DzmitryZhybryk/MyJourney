@@ -1,34 +1,29 @@
 """
 Пределы конфига media живут в request-схеме правки администратором; тип хранения несёт только форму.
 
-Файл начальных значений пишет конфиг в обход HTTP, поэтому его прогоняет через ту же request-схему тест.
+Начальные значения seed'а пишут конфиг в обход HTTP, поэтому их прогоняет через ту же request-схему тест.
 """
 
+import dataclasses
 import datetime as dt
-from pathlib import Path
-from typing import Final
 
 import pytest
 from pydantic import ValidationError
 
-from app.media.application.ports.media_config_repository import MediaConfigSnapshot as StoredSnapshot
 from app.media.application.schemas.results import GetMediaConfigResult
 from app.media.presentation.admin.schemas import (
     AdminGetMediaConfigResponse,
     AdminUpdateMediaConfigRequest,
     MediaConfigSnapshot,
 )
+from app.media.scripts.seed_config import DEFAULT_SNAPSHOT
 from app.shared.types import DictStrAny
 from tests.builders import make_media_config_snapshot
 
-_DEFAULTS_PATH: Final[Path] = Path(__file__).resolve().parents[5] / "app" / "media" / "scripts" / "config_defaults.json"
 
-
-def test_config_defaults_file_passes_admin_request_schema() -> None:
-    """Начальные значения деплоя читаются так же, как их читает сид, и подчиняются пределам правки."""
-    stored_snapshot = StoredSnapshot.model_validate_json(_DEFAULTS_PATH.read_text(encoding="utf-8"))
-
-    MediaConfigSnapshot.model_validate(stored_snapshot.model_dump(mode="json"))
+def test_config_defaults_pass_admin_request_schema() -> None:
+    """Начальные значения деплоя подчиняются пределам правки."""
+    MediaConfigSnapshot.model_validate(dataclasses.asdict(DEFAULT_SNAPSHOT))
 
 
 def test_admin_update_media_config_request_valid_body_accepted(update_media_config_body: DictStrAny) -> None:
@@ -107,18 +102,3 @@ def test_admin_get_media_config_response_saved_value_below_edit_limits_rendered(
     response = AdminGetMediaConfigResponse.model_validate(result, from_attributes=True)
 
     assert response.snapshot.avatar.min_side == 0
-
-
-def test_stored_snapshot_extra_key_ignored_on_read() -> None:
-    """Тип хранения читает строку с полем, которого код уже не знает: форма, а не пределы."""
-    image_rules = {"max_size_bytes": 1, "formats": ["image/png"], "min_side": 1, "retired_field": True}
-
-    snapshot = StoredSnapshot.model_validate(
-        {
-            "avatar": image_rules,
-            "journey_photo": image_rules,
-            "journey_video": {"max_size_bytes": 1, "formats": ["video/mp4"]},
-        }
-    )
-
-    assert snapshot.avatar.max_size_bytes == 1

@@ -7,14 +7,9 @@ from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
 
-from app.auth.application.ports.auth_config_repository import (
-    AuthConfigSnapshot,
-    EmailVerificationRules,
-    RefreshTokenRules,
-)
-from app.auth.domain.entities import ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
+from app.auth.domain.entities import AuthConfigEntity, ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
-from app.auth.domain.value_objects import Password
+from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, Password, RefreshTokenRules
 from app.backoffice.application.ports.account_repository import AccountAuthPart, AccountFilters, AccountProfilePart
 from app.geo.domain.entities import CityEntity
 from app.geo.domain.value_objects import LocalizedNames
@@ -23,8 +18,9 @@ from app.journeys.application.ports.cities_client import CityLocation
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.domain.value_objects import GeoPoint
-from app.media.application.ports.media_config_repository import ImageKindRules, MediaConfigSnapshot, VideoKindRules
+from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import ImageFormatEnum, VideoFormatEnum
+from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
 from app.shared.types import DictStrAny
@@ -292,6 +288,22 @@ def make_auth_config_snapshot(
     )
 
 
+def make_auth_config_entity(
+    *,
+    version: int = 1,
+    snapshot: AuthConfigSnapshot | None = None,
+    created_at: dt.datetime | None = None,
+    created_by: UUID | None = None,
+) -> AuthConfigEntity:
+    """Версия конфига auth; по умолчанию — первая, записанная развёртыванием."""
+    return AuthConfigEntity(
+        version=version,
+        snapshot=snapshot or make_auth_config_snapshot(),
+        created_at=created_at or dt.datetime.now(tz=dt.UTC),
+        created_by=created_by,
+    )
+
+
 def make_media_config_snapshot(
     *,
     avatar_max_size_bytes: int = 31_457_280,
@@ -303,6 +315,22 @@ def make_media_config_snapshot(
         avatar=ImageKindRules(max_size_bytes=avatar_max_size_bytes, formats=image_formats, min_side=avatar_min_side),
         journey_photo=ImageKindRules(max_size_bytes=31_457_280, formats=image_formats, min_side=1280),
         journey_video=VideoKindRules(max_size_bytes=209_715_200, formats=frozenset(VideoFormatEnum)),
+    )
+
+
+def make_media_config_entity(
+    *,
+    version: int = 1,
+    snapshot: MediaConfigSnapshot | None = None,
+    created_at: dt.datetime | None = None,
+    created_by: UUID | None = None,
+) -> MediaConfigEntity:
+    """Версия конфига media; по умолчанию — первая, записанная развёртыванием."""
+    return MediaConfigEntity(
+        version=version,
+        snapshot=snapshot or make_media_config_snapshot(),
+        created_at=created_at or dt.datetime.now(tz=dt.UTC),
+        created_by=created_by,
     )
 
 

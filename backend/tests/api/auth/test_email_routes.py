@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
+from app.auth.domain.value_objects import AuthConfigSnapshot
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from tests.builders import make_challenge, make_user_credentials
 from tests.fakes import (

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.media.infra.models import MediaConfigVersion
 from app.media.infra.uow import MediaUnitOfWork
-from tests.builders import make_media_config_snapshot
+from tests.builders import make_media_config_entity
 
 _COUNT_CONFIG_VERSIONS: Final[sa.Select[int]] = sa.select(sa.func.count()).select_from(MediaConfigVersion)
 
@@ -19,9 +19,7 @@ async def test_media_config_repository_write_is_persisted_by_uow_commit(
     async with session_factory() as session:
         uow = MediaUnitOfWork(session)
         async with uow.transaction():
-            await uow.media_config_repository.insert_media_config(
-                version=1, snapshot=make_media_config_snapshot(), created_by=None
-            )
+            await uow.media_config_repository.insert_media_config(make_media_config_entity())
             await uow.commit()
 
     async with session_factory() as reader:

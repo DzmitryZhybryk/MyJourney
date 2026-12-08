@@ -1,13 +1,11 @@
-from uuid import UUID
-
 import pytest
 
-from app.media.application.ports.media_config_repository import MediaConfigSnapshot, StoredMediaConfig
 from app.media.application.schemas.commands import SeedMediaConfigCommand, UpdateMediaConfigCommand
 from app.media.application.services.media_config import MediaConfigService
+from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import SideAxisEnum
 from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflictError
-from tests.builders import ADMIN_ID, make_media_config_snapshot
+from tests.builders import ADMIN_ID, make_media_config_entity, make_media_config_snapshot
 from tests.fakes import FakeMediaConfigRepository, FakeMediaUnitOfWork
 
 
@@ -16,11 +14,11 @@ async def test_get_upload_rules_latest_version_joins_rules_with_side_axis(
     fake_media_config_repository: FakeMediaConfigRepository,
 ) -> None:
     """Правила берутся из последней версии, ось минимальной стороны — из кода для каждого вида-картинки."""
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
-    await fake_media_config_repository.insert_media_config(
-        version=2, snapshot=make_media_config_snapshot(avatar_max_size_bytes=1_000), created_by=ADMIN_ID
+        make_media_config_entity(
+            version=2, snapshot=make_media_config_snapshot(avatar_max_size_bytes=1_000), created_by=ADMIN_ID
+        )
     )
 
     result = await media_config_service.get_upload_rules()
@@ -43,10 +41,10 @@ async def test_get_media_config_returns_latest_version_with_author(
 ) -> None:
     """Админ видит последнюю версию: номер, снапшот и кто её записал."""
     snapshot = make_media_config_snapshot(avatar_min_side=640)
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
+        make_media_config_entity(version=2, snapshot=snapshot, created_by=ADMIN_ID)
     )
-    await fake_media_config_repository.insert_media_config(version=2, snapshot=snapshot, created_by=ADMIN_ID)
 
     result = await media_config_service.get_media_config()
 
@@ -81,7 +79,9 @@ async def test_seed_media_config_existing_config_left_untouched(
 ) -> None:
     """Повторный деплой не трогает конфиг, который админ уже правил."""
     edited = make_media_config_snapshot(avatar_max_size_bytes=1_000)
-    await fake_media_config_repository.insert_media_config(version=1, snapshot=edited, created_by=ADMIN_ID)
+    await fake_media_config_repository.insert_media_config(
+        make_media_config_entity(snapshot=edited, created_by=ADMIN_ID)
+    )
 
     await media_config_service.seed_media_config(SeedMediaConfigCommand(make_media_config_snapshot()))
 
@@ -94,12 +94,10 @@ async def test_seed_media_config_concurrent_seed_conflict_is_not_an_error() -> N
     """Параллельный запуск успел записать версию 1 между чтением и вставкой — seed тихо уступает."""
 
     class RacingMediaConfigRepository(FakeMediaConfigRepository):
-        async def find_latest_media_config(self) -> StoredMediaConfig | None:
+        async def find_latest_media_config(self) -> MediaConfigEntity | None:
             return None
 
-        async def insert_media_config(
-            self, *, version: int, snapshot: MediaConfigSnapshot, created_by: UUID | None
-        ) -> None:
+        async def insert_media_config(self, media_config_entity: MediaConfigEntity) -> None:
             raise ConfigVersionConflictError()
 
     uow = FakeMediaUnitOfWork(RacingMediaConfigRepository())
@@ -115,9 +113,7 @@ async def test_update_media_config_latest_version_writes_next_version_by_admin(
     fake_media_uow: FakeMediaUnitOfWork,
 ) -> None:
     """Правка последней версии записывается следующим номером с автором из токена."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     edited = make_media_config_snapshot(avatar_max_size_bytes=1_000)
 
     await media_config_service.update_media_config(
@@ -135,9 +131,7 @@ async def test_update_media_config_unchanged_snapshot_writes_no_version(
     fake_media_uow: FakeMediaUnitOfWork,
 ) -> None:
     """Сохранение без изменений не плодит версию и не переписывает автора последней правки."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
 
     await media_config_service.update_media_config(
         user_id=ADMIN_ID,
@@ -157,9 +151,7 @@ async def test_update_media_config_not_latest_version_raises_conflict(
 ) -> None:
     """Правка устаревшей или несуществующей версии не затирает текущую."""
     for version in (1, 2):
-        await fake_media_config_repository.insert_media_config(
-            version=version, snapshot=make_media_config_snapshot(), created_by=None
-        )
+        await fake_media_config_repository.insert_media_config(make_media_config_entity(version=version))
 
     with pytest.raises(ConfigVersionConflictError):
         await media_config_service.update_media_config(

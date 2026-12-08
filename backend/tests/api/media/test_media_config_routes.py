@@ -10,7 +10,7 @@ from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserRoleEnum
 from app.shared.infra.jwt import PermissionEnum
 from app.shared.types import DictStrAny
-from tests.builders import ADMIN_ID, make_media_config_snapshot, make_user_credentials
+from tests.builders import ADMIN_ID, make_media_config_entity, make_user_credentials
 from tests.fakes import FakeMediaConfigRepository
 
 _PUBLIC_PATH: Final[str] = "/v1/media/config/"
@@ -31,9 +31,7 @@ async def test_get_upload_rules_without_token_returns_200_camelcase_rules(
     fake_media_config_repository: FakeMediaConfigRepository,
 ) -> None:
     """Публичные правила отдаются без токена, с осью стороны и без версии и автора."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=ADMIN_ID
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity(created_by=ADMIN_ID))
 
     response = await client.get(_PUBLIC_PATH)
 
@@ -50,9 +48,7 @@ async def test_get_media_config_admin_token_returns_200_version_and_author(
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
     """Админ получает последнюю версию с номером и автором."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=ADMIN_ID
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity(created_by=ADMIN_ID))
     token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
 
     response = await client.get(_ADMIN_PATH, headers={"Authorization": f"Bearer {token}"})
@@ -69,9 +65,7 @@ async def test_update_media_config_admin_token_returns_204_and_writes_next_versi
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
     """204: новая версия записана с автором из токена и значениями из тела."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     admin = make_user_credentials(role=UserRoleEnum.ADMIN)
 
     response = await client.put(
@@ -92,9 +86,7 @@ async def test_update_media_config_stale_version_returns_409(
 ) -> None:
     """409 ``config_version_conflict``, когда правили не последнюю версию."""
     for version in (1, 2):
-        await fake_media_config_repository.insert_media_config(
-            version=version, snapshot=make_media_config_snapshot(), created_by=None
-        )
+        await fake_media_config_repository.insert_media_config(make_media_config_entity(version=version))
     token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
 
     response = await client.put(_ADMIN_PATH, json=_EDIT_BODY, headers={"Authorization": f"Bearer {token}"})
@@ -110,9 +102,7 @@ async def test_update_media_config_out_of_limits_returns_422(
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
     """422 на значение вне пределов; ничего не записано."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     body = {**_EDIT_BODY, "snapshot": {**_EDIT_BODY["snapshot"], "journeyVideo": {"maxSizeBytes": 0, "formats": []}}}
     token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
 
@@ -128,9 +118,7 @@ async def test_admin_media_config_user_token_returns_403(
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
     """403 ``permission_required`` у обычного пользователя — и на чтение, и на правку."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     headers = {"Authorization": f"Bearer {issue_access_token(make_user_credentials(role=UserRoleEnum.USER))}"}
 
     read = await client.get(_ADMIN_PATH, headers=headers)
@@ -147,9 +135,7 @@ async def test_get_media_config_edit_permission_only_returns_403(
     mint_access_token: Callable[..., str],
 ) -> None:
     """Чтение проверяет своё право: одного права на правку мало."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.MEDIA_CONFIG_EDIT.value}))
 
     response = await client.get(_ADMIN_PATH, headers={"Authorization": f"Bearer {token}"})
@@ -163,9 +149,7 @@ async def test_update_media_config_read_permission_only_returns_403(
     mint_access_token: Callable[..., str],
 ) -> None:
     """Право на чтение не даёт править; ничего не записано."""
-    await fake_media_config_repository.insert_media_config(
-        version=1, snapshot=make_media_config_snapshot(), created_by=None
-    )
+    await fake_media_config_repository.insert_media_config(make_media_config_entity())
     token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.MEDIA_CONFIG_READ.value}))
 
     response = await client.put(_ADMIN_PATH, json=_EDIT_BODY, headers={"Authorization": f"Bearer {token}"})

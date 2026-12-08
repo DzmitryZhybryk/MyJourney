@@ -2,14 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.auth.application.ports.auth_config_repository import (
-    AuthConfigSnapshot,
-    EmailVerificationRules,
-    RefreshTokenRules,
-)
 from app.auth.application.schemas.commands import GetAccountsByIdsCommand, UpdateAuthConfigCommand
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth_config import AuthConfigService
+from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
 from app.auth.presentation.admin.responses import (
     GET_ACCOUNT_OPTIONS_RESPONSES,
     GET_ACCOUNTS_BY_IDS_RESPONSES,

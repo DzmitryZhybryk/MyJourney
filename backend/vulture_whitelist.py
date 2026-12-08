@@ -57,7 +57,7 @@ _.exception_type
 _.PRODUCTION
 _.PREMIUM
 _.ADMIN
-# Форматы файлов: pydantic выбирает их по строке из конфига в БД и из тела запроса.
+# Форматы файлов: их выбирают по строке — репозиторий из конфига в БД, pydantic из тела запроса.
 _.JPEG
 _.PNG
 _.WEBP
@@ -65,13 +65,6 @@ _.HEIC
 _.HEIF
 _.MP4
 _.QUICKTIME
-
-# SQLAlchemy TypeDecorator (PydanticJSONB): атрибуты и хуки, которые вызывает SQLAlchemy.
-_.impl
-_.cache_ok
-_.process_bind_param
-_.process_result_value
-_.dialect
 
 # SQLAlchemy DeclarativeBase: ``metadata`` базовой модели домена задаёт схему домена всем его моделям.
 _.metadata

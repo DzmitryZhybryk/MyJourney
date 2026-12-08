@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
+from app.auth.domain.value_objects import AuthConfigSnapshot
 
 __all__ = [
     "GetAccountsByIdsCommand",
@@ -48,7 +48,7 @@ class GetAccountsByIdsCommand:
 
 @dataclass(frozen=True, slots=True)
 class SeedAuthConfigCommand:
-    """Конфиг auth из файла начальных значений."""
+    """Начальный конфиг auth, который записывает развёртывание."""
 
     snapshot: AuthConfigSnapshot
 

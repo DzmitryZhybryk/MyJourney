@@ -1,16 +1,15 @@
-from uuid import UUID
-
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
 from app.shared.infra.db.postgres.repository import BaseDBRepository
+from app.shared.types import DictStrAny
+from app.shared.versioned_config.entity import BaseVersionedConfigEntity
 from app.shared.versioned_config.exceptions import ConfigVersionConflictError
-from app.shared.versioned_config.models import VersionedConfigModel
+from app.shared.versioned_config.models import BaseVersionedConfigModel
 
 
-class BaseVersionedConfigRepository[ModelT: VersionedConfigModel](BaseDBRepository[ModelT]):
+class BaseVersionedConfigRepository[ModelT: BaseVersionedConfigModel](BaseDBRepository[ModelT]):
     """
     Чтение и запись таблицы конфига домена — одна реализация на все такие таблицы.
 
@@ -31,7 +30,9 @@ class BaseVersionedConfigRepository[ModelT: VersionedConfigModel](BaseDBReposito
         query = select(self._model).order_by(self._model.version.desc()).limit(1)
         return await self._fetch_one(query)
 
-    async def _insert_config(self, *, version: int, config: BaseModel, created_by: UUID | None) -> None:
+    async def _insert_config[SnapshotT](
+        self, *, config_entity: BaseVersionedConfigEntity[SnapshotT], config: DictStrAny
+    ) -> None:
         """
         Вставляет новую версию конфига сразу, а не на commit — чтобы конфликт номера всплыл здесь.
 
@@ -44,14 +45,20 @@ class BaseVersionedConfigRepository[ModelT: VersionedConfigModel](BaseDBReposito
             - правка конфига администратором
 
         Args:
-            version: Номер новой версии
-            config: Конфиг по схеме домена
-            created_by: Аккаунт, правивший конфиг; ``None`` — запись развёртыванием
+            config_entity: Новая версия конфига: номер, когда и кем записана
+            config: Снапшот сущности в форме хранения
 
         Raises:
             ConfigVersionConflictError: Версия с таким номером уже есть
         """
-        query = insert(self._model).values({"version": version, "config": config, "created_by": created_by})
+        query = insert(self._model).values(
+            {
+                "version": config_entity.version,
+                "config": config,
+                "created_at": config_entity.created_at,
+                "created_by": config_entity.created_by,
+            }
+        )
         try:
             await self._session.execute(query)
         except IntegrityError as err:

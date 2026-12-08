@@ -6,11 +6,11 @@ from uuid import uuid4
 import pytest
 from pydantic import SecretStr
 
-from app.auth.application.ports.auth_config_repository import AuthConfigSnapshot
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.schemas.commands import VerifyEmailCommand
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.domain.enums import ChallengeTypeEnum
+from app.auth.domain.value_objects import AuthConfigSnapshot
 from app.auth.exceptions import (
     AccountNotFoundError,
     ChallengeAttemptsExceededError,
@@ -23,7 +23,13 @@ from app.auth.exceptions import (
 from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.versioned_config import ConfigMissingError
-from tests.builders import ADMIN_ID, make_auth_config_snapshot, make_challenge, make_user_credentials
+from tests.builders import (
+    ADMIN_ID,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_challenge,
+    make_user_credentials,
+)
 from tests.fakes import (
     FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
@@ -84,7 +90,7 @@ async def test_send_email_verification_new_code_lives_ttl_of_latest_config(
 ) -> None:
     """Новый код живёт столько минут, сколько задано в последней версии конфига."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(ttl_minutes=20), created_by=ADMIN_ID
+        make_auth_config_entity(version=2, snapshot=make_auth_config_snapshot(ttl_minutes=20), created_by=ADMIN_ID)
     )
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
@@ -484,7 +490,7 @@ async def test_verify_email_attempts_limit_of_latest_config_raises_attempts_exce
 ) -> None:
     """Сниженный в последней версии лимит действует сразу — и для кода, отправленного до правки."""
     await fake_auth_config_repository.insert_auth_config(
-        version=2, snapshot=make_auth_config_snapshot(max_attempts=3), created_by=ADMIN_ID
+        make_auth_config_entity(version=2, snapshot=make_auth_config_snapshot(max_attempts=3), created_by=ADMIN_ID)
     )
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)

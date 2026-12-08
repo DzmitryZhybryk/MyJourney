@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth.infra.models import Challenge, RefreshToken
 from app.auth.infra.repositories import AuthConfigRepository, ChallengeRepository, RefreshTokenRepository
 from app.auth.infra.tasks import delete_expired_challenges, delete_expired_refresh_tokens
-from tests.builders import THRESHOLD_MARGIN, make_auth_config_snapshot, make_challenge, make_refresh_token
+from tests.builders import (
+    THRESHOLD_MARGIN,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_challenge,
+    make_refresh_token,
+)
 
 
 async def test_delete_expired_refresh_tokens_deletes_tokens_past_stored_retention(
@@ -23,7 +29,7 @@ async def test_delete_expired_refresh_tokens_deletes_tokens_past_stored_retentio
     snapshot = make_auth_config_snapshot()
     threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=snapshot.refresh_token.retention_days)
     async with session_factory() as writer:
-        await AuthConfigRepository(writer).insert_auth_config(version=1, snapshot=snapshot, created_by=None)
+        await AuthConfigRepository(writer).insert_auth_config(make_auth_config_entity(snapshot=snapshot))
         for token_hash, expires_at in (
             ("past-retention", threshold - THRESHOLD_MARGIN),
             ("within-retention", threshold + THRESHOLD_MARGIN),
@@ -56,7 +62,7 @@ async def test_delete_expired_challenges_deletes_challenges_past_stored_retentio
     )
     within_retention = make_challenge(user_id=user_id, expires_at=threshold + THRESHOLD_MARGIN)
     async with session_factory() as writer:
-        await AuthConfigRepository(writer).insert_auth_config(version=1, snapshot=snapshot, created_by=None)
+        await AuthConfigRepository(writer).insert_auth_config(make_auth_config_entity(snapshot=snapshot))
         for challenge_entity in (past_retention, within_retention):
             await ChallengeRepository(writer).insert_challenge(challenge_entity)
         await writer.commit()
