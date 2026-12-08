@@ -119,7 +119,7 @@ services:
     logging: *default-logging
 
   loki:
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: myjourney_loki
     command: -config.file=/etc/loki/loki.yaml -log.level=error -target=all
     ports:
@@ -133,7 +133,7 @@ services:
     logging: *default-logging
 
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     container_name: myjourney_alloy
     command:
       - run
@@ -152,7 +152,7 @@ services:
     logging: *default-logging
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: myjourney_grafana
     env_file: .env
     environment:
