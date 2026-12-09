@@ -455,6 +455,15 @@ export const zSearchCitiesResponse = z.object({
 });
 
 /**
+ * SendEmailVerificationResponse
+ *
+ * Код ушёл на почту; через сколько секунд можно отправить его снова.
+ */
+export const zSendEmailVerificationResponse = z.object({
+  resendAfterSeconds: z.int()
+});
+
+/**
  * SideAxisEnum
  *
  * Какую сторону картинки сравнивают с минимальным размером вида.
@@ -734,6 +743,11 @@ export const zRefreshResponseBody = zRefreshResponse;
  * Successful Response
  */
 export const zGetCurrentAccountResponseBody = zGetCurrentAccountResponse;
+
+/**
+ * Successful Response
+ */
+export const zSendEmailVerificationResponseBody = zSendEmailVerificationResponse;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 

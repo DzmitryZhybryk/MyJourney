@@ -13,9 +13,7 @@ import { clearCookies, clearSessionStorage, getRefreshCookie, WEBKIT_SECURE_COOK
  *
  * E1 (single-flight on 401 during a protected action) is deliberately NOT in e2e: its logic is
  * exhaustively and deterministically covered by `api/client.test.ts` (including "one /refresh/
- * for parallel calls"), and the only authed UI trigger (send-verification) depends on the resend
- * cooldown from the registration auto-challenge, which is flaky. D2 exercises real refresh token
- * rotation against the backend.
+ * for parallel calls"). D2 exercises real refresh token rotation against the backend.
  */
 
 const REFRESH_URL = "/v1/auth/refresh/";

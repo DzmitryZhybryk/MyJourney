@@ -88,5 +88,13 @@ class GetCurrentAccountResponse(CamelModel):
     email_verified: bool
 
 
+class SendEmailVerificationResponse(CamelModel):
+    """Код ушёл на почту; через сколько секунд можно отправить его снова."""
+
+    model_config = ConfigDict(frozen=True)
+
+    resend_after_seconds: int
+
+
 class VerifyEmailRequest(CamelModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]

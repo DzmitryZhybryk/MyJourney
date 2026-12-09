@@ -103,6 +103,27 @@ async def test_send_email_verification_new_code_lives_ttl_of_latest_config(
     assert sent_after + ttl <= fake_challenge_repository.challenges[0].expires_at <= sent_before + ttl
 
 
+async def test_send_email_verification_new_code_returns_cooldown_of_latest_config(
+    email_verification_service: EmailVerificationService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+) -> None:
+    """Сразу после отправки следующая разрешена через всю паузу из последней версии конфига."""
+    await fake_auth_config_repository.insert_auth_config(
+        make_auth_config_entity(
+            version=2,
+            snapshot=make_auth_config_snapshot(resend_cooldown_seconds=90),
+            created_by=ADMIN_ID,
+        )
+    )
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+
+    result = await email_verification_service.send_email_verification(user_credentials_entity.user_id)
+
+    assert result.resend_after_seconds == 90
+
+
 async def test_send_email_verification_no_config_raises_config_missing(
     email_verification_service: EmailVerificationService,
     fake_auth_config_repository: FakeAuthConfigRepository,
@@ -191,7 +212,7 @@ async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
     fake_task_bus: FakeTaskBus,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """Живой код с последней попыткой после паузы уходит тот же, срок продлевается, нового challenge нет."""
+    """Живой код с последней попыткой после паузы уходит тот же, срок и пауза отсчитываются заново, нового нет."""
     email_verification_rules = auth_config_snapshot.email_verification
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
@@ -206,8 +227,9 @@ async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
     )
     await fake_challenge_repository.insert_challenge(previous)
 
-    await email_verification_service.send_email_verification(user_credentials_entity.user_id)
+    result = await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
+    assert result.resend_after_seconds == email_verification_rules.resend_cooldown_seconds
     assert fake_challenge_repository.challenges == [previous]
     assert previous.used_at is None
     assert previous.expires_at == previous.last_sent_at + dt.timedelta(minutes=email_verification_rules.ttl_minutes)

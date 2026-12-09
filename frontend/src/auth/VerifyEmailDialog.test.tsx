@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getAccessToken } from "./tokenStore";
 import { VerifyEmailDialog } from "./VerifyEmailDialog";
@@ -34,7 +34,19 @@ async function typeCode(user: UserEvent, code: string) {
   }
 }
 
+/**
+ * Stops the countdown's clock. Only `Date` is faked: the real interval keeps ticking, so user-event,
+ * MSW, Mantine and Testing Library waits run on real timers while the shown remainder stands still.
+ */
+function freezeClock() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+}
+
 describe("VerifyEmailDialog", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("на стадии intro показывает пояснение и кнопки", () => {
     renderDialog();
 
@@ -64,7 +76,84 @@ describe("VerifyEmailDialog", () => {
     expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
   });
 
-  it("Send code в cooldown (429) показывает ошибку и остаётся на intro", async () => {
+  it("после отправки кнопка повторной отправки неактивна и показывает паузу из ответа", async () => {
+    freezeClock();
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json({ resendAfterSeconds: 65 }, { status: 202 }),
+      ),
+    );
+    const { user } = renderDialog();
+
+    await gotoCodeStage(user);
+
+    expect(screen.getByRole("button", { name: "New code in 1:05" })).toBeDisabled();
+  });
+
+  it("по окончании отсчёта кнопка снова активна и отправляет код с новым отсчётом", async () => {
+    freezeClock();
+    const { user } = renderDialog();
+    await gotoCodeStage(user);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    const resendButton = await screen.findByRole("button", { name: "Resend code" });
+    expect(resendButton).toBeEnabled();
+    await user.click(resendButton);
+
+    expect(await screen.findByRole("button", { name: "New code in 1:00" })).toBeDisabled();
+  });
+
+  it("Send code в cooldown (429) переводит на ввод кода с остатком паузы на кнопке", async () => {
+    freezeClock();
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_resend_cooldown",
+            message: "ru",
+            details: { retry_after_seconds: 37 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+
+    expect(
+      await screen.findByText("A code was already sent to your email. Enter the 6 digits below."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New code in 0:37" })).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("повторная отправка в cooldown (429) из-за другой вкладки перезапускает отсчёт без ошибки", async () => {
+    freezeClock();
+    const { user } = renderDialog();
+    await gotoCodeStage(user);
+    vi.setSystemTime(Date.now() + 60_000);
+    const resendButton = await screen.findByRole("button", { name: "Resend code" });
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_resend_cooldown",
+            message: "ru",
+            details: { retry_after_seconds: 40 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+
+    await user.click(resendButton);
+
+    expect(await screen.findByRole("button", { name: "New code in 0:40" })).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cooldown (429) без числа показывает общий текст и остаётся на intro", async () => {
     server.use(
       http.post("/v1/auth/email/send-verification/", () =>
         HttpResponse.json({ code: "auth.challenge_resend_cooldown", message: "ru" }, { status: 429 }),

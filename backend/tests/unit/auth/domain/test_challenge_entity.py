@@ -97,16 +97,40 @@ def test_seconds_until_expiry_expired_code_is_zero() -> None:
     assert challenge_entity.seconds_until_expiry() == 0
 
 
-def test_ensure_resend_cooldown_passed_within_cooldown_raises() -> None:
-    """С последней отправки прошло меньше паузы → ``ChallengeResendCooldownError``, хотя код создан давно."""
-    now = dt.datetime.now(tz=dt.UTC)
-    challenge_entity = make_challenge(
-        created_at=now - dt.timedelta(minutes=10),
-        last_sent_at=now - dt.timedelta(seconds=10),
-    )
+def test_seconds_until_resend_rounds_up_from_last_send() -> None:
+    """Остаток паузы считается от последней отправки, целые секунды вверх: 50 с без долей не превращаются в 49."""
+    last_sent_at = dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=10)
+    challenge_entity = make_challenge(last_sent_at=last_sent_at)
 
-    with pytest.raises(ChallengeResendCooldownError):
+    seconds = challenge_entity.seconds_until_resend(_RESEND_COOLDOWN_SECONDS)
+
+    checked_at = dt.datetime.now(tz=dt.UTC)
+    resend_allowed_at = last_sent_at + dt.timedelta(seconds=_RESEND_COOLDOWN_SECONDS)
+    assert math.ceil((resend_allowed_at - checked_at).total_seconds()) <= seconds <= 50
+
+
+def test_seconds_until_resend_after_cooldown_is_zero() -> None:
+    """Пауза давно прошла — остаток ноль, а не отрицательное число."""
+    challenge_entity = make_challenge(last_sent_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(minutes=5))
+
+    assert challenge_entity.seconds_until_resend(_RESEND_COOLDOWN_SECONDS) == 0
+
+
+def test_ensure_resend_cooldown_passed_within_cooldown_raises_with_seconds_until_resend() -> None:
+    """С последней отправки прошло меньше паузы, хотя код создан давно → ``ChallengeResendCooldownError`` с остатком."""
+    now = dt.datetime.now(tz=dt.UTC)
+    last_sent_at = now - dt.timedelta(seconds=10)
+    challenge_entity = make_challenge(created_at=now - dt.timedelta(minutes=10), last_sent_at=last_sent_at)
+
+    with pytest.raises(ChallengeResendCooldownError) as exc_info:
         challenge_entity.ensure_resend_cooldown_passed(_RESEND_COOLDOWN_SECONDS)
+
+    checked_at = dt.datetime.now(tz=dt.UTC)
+    resend_allowed_at = last_sent_at + dt.timedelta(seconds=_RESEND_COOLDOWN_SECONDS)
+    details = exc_info.value.details
+    assert details is not None
+    assert details.keys() == {"retry_after_seconds"}
+    assert math.ceil((resend_allowed_at - checked_at).total_seconds()) <= details["retry_after_seconds"] <= 50
 
 
 def test_ensure_resend_cooldown_passed_after_cooldown_passes() -> None:

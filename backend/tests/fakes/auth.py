@@ -25,6 +25,7 @@ from app.auth.application.ports.refresh_token_repository import RefreshTokenRepo
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
+from app.auth.application.schemas.results import SendEmailVerificationResult
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.domain.entities import AuthConfigEntity, ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.enums import ChallengeTypeEnum
@@ -219,12 +220,15 @@ class FakeEmailVerificationService(EmailVerificationService):
     Подменяет реальный ``EmailVerificationService`` в тестах ``AuthService``.
 
     ``__init__`` без зависимостей; ``send_email_verification`` лишь записывает
-    ``user_id`` в ``requested_user_ids`` — register-флоу проверяет, что верификация
-    была запрошена, не дёргая настоящий сервис.
+    ``user_id`` в ``requested_user_ids`` и отвечает полной паузой — register-флоу
+    проверяет, что верификация была запрошена, не дёргая настоящий сервис.
     """
+
+    resend_after_seconds: int = 60
 
     def __init__(self) -> None:
         self.requested_user_ids: list[UUID] = []
 
-    async def send_email_verification(self, user_id: UUID) -> None:
+    async def send_email_verification(self, user_id: UUID) -> SendEmailVerificationResult:
         self.requested_user_ids.append(user_id)
+        return SendEmailVerificationResult(resend_after_seconds=self.resend_after_seconds)

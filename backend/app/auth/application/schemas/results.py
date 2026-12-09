@@ -17,6 +17,7 @@ __all__ = [
     "LoginResult",
     "RefreshResult",
     "RegisterResult",
+    "SendEmailVerificationResult",
     "TokenPair",
 ]
 
@@ -102,3 +103,10 @@ class RefreshResult:
     """Сессия после ротации refresh-токена."""
 
     token_pair: TokenPair
+
+
+@dataclass(frozen=True, slots=True)
+class SendEmailVerificationResult:
+    """Код ушёл на почту; через сколько секунд можно отправить его снова."""
+
+    resend_after_seconds: int

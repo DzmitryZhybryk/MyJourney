@@ -5,8 +5,12 @@ import { useTranslation } from "react-i18next";
 import { ApiError, type ErrorParams, errorCodeToken, resolveErrorToken } from "../api/errors";
 import { refresh, sendEmailVerification, verifyEmail } from "../api/sdk";
 import { setAccessToken } from "./tokenStore";
+import { useCountdown } from "./useCountdown";
+import "./verify-email-dialog.css";
 
 type Stage = "intro" | "code";
+
+type CodeNotice = "codeSent" | "codeAlreadySent";
 
 type DialogError = Readonly<{ token: string; params?: ErrorParams }>;
 
@@ -18,21 +22,27 @@ interface VerifyEmailDialogProps {
 
 const CODE_LENGTH = 6;
 const ATTEMPTS_EXCEEDED_CODE = "auth.challenge_attempts_exceeded";
+const RESEND_COOLDOWN_CODE = "auth.challenge_resend_cooldown";
 const SECONDS_PER_MINUTE = 60;
 
 export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDialogProps) {
   const { t } = useTranslation(["auth", "errors"]);
   const [stage, setStage] = useState<Stage>("intro");
+  const [codeNotice, setCodeNotice] = useState<CodeNotice>("codeSent");
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<DialogError | null>(null);
+  const resendCountdown = useCountdown();
+  const secondsUntilResend = resendCountdown.secondsLeft;
 
   // Reset in the close handler (not an effect on `opened`) so the next open starts at "intro".
   const handleClose = () => {
     setStage("intro");
+    setCodeNotice("codeSent");
     setCode("");
     setError(null);
     setSubmitting(false);
+    resendCountdown.reset();
     onClose();
   };
 
@@ -40,7 +50,9 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
     setError(null);
     setSubmitting(true);
     try {
-      await sendEmailVerification({ throwOnError: true });
+      const { resendAfterSeconds } = await sendEmailVerification({ throwOnError: true });
+      resendCountdown.start(resendAfterSeconds);
+      setCodeNotice("codeSent");
       setStage("code");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -49,6 +61,16 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
           await syncVerifiedClaim();
           onVerified?.();
           handleClose();
+          return;
+        }
+
+        // The pause is still running, so a live code is already in the mailbox: go straight to
+        // entering it. The reopened dialog and a send from another tab both land here.
+        const cooldownSeconds = err.code === RESEND_COOLDOWN_CODE ? retryAfterSeconds(err) : null;
+        if (cooldownSeconds !== null) {
+          resendCountdown.start(cooldownSeconds);
+          setCodeNotice("codeAlreadySent");
+          setStage("code");
           return;
         }
 
@@ -137,33 +159,39 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
         ) : (
           <>
             <Text size="sm" c="var(--text-muted)">
-              {t("verifyEmail.codeSent")}
+              {t(`verifyEmail.${codeNotice}`)}
             </Text>
 
-            <Group justify="center">
-              <PinInput
-                length={CODE_LENGTH}
-                type="number"
-                oneTimeCode
-                value={code}
-                onChange={(value) => {
-                  setError(null);
-                  setCode(value);
-                }}
-                size="md"
-                aria-label={t("verifyEmail.codeInputLabel")}
-              />
-            </Group>
+            <PinInput
+              length={CODE_LENGTH}
+              type="number"
+              oneTimeCode
+              value={code}
+              onChange={(value) => {
+                setError(null);
+                setCode(value);
+              }}
+              size="lg"
+              styles={{ root: { justifyContent: "space-between" } }}
+              aria-label={t("verifyEmail.codeInputLabel")}
+            />
 
             {error && (
-              <Text size="sm" fw={500} ta="center" c="var(--text-error)" role="alert">
+              <Text size="sm" fw={500} c="var(--text-error)" role="alert">
                 {resolveErrorToken(error.token, error.params)}
               </Text>
             )}
 
             <Group justify="space-between">
-              <Button variant="subtle" onClick={handleSendCode} disabled={submitting}>
-                {t("verifyEmail.resendCode")}
+              <Button
+                variant="subtle"
+                className="verify-email-resend"
+                onClick={handleSendCode}
+                disabled={submitting || secondsUntilResend > 0}
+              >
+                {secondsUntilResend > 0
+                  ? t("verifyEmail.resendCodeIn", { time: formatCountdown(secondsUntilResend) })
+                  : t("verifyEmail.resendCode")}
               </Button>
               <Button onClick={handleVerify} loading={submitting}>
                 {t("verifyEmail.verify")}
@@ -182,13 +210,24 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
  * `{{minutes}}` placeholder.
  */
 function toDialogError(err: ApiError): DialogError {
-  const retryAfterSeconds = err.details?.retry_after_seconds;
-  if (err.code !== ATTEMPTS_EXCEEDED_CODE || typeof retryAfterSeconds !== "number" || retryAfterSeconds < 0) {
+  const waitSeconds = err.code === ATTEMPTS_EXCEEDED_CODE ? retryAfterSeconds(err) : null;
+  if (waitSeconds === null) {
     return { token: errorCodeToken(err.code) };
   }
 
-  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE));
+  const minutes = Math.max(1, Math.ceil(waitSeconds / SECONDS_PER_MINUTE));
   return { token: errorCodeToken(`${ATTEMPTS_EXCEEDED_CODE}_retry`), params: { minutes } };
+}
+
+function retryAfterSeconds(err: ApiError): number | null {
+  const value = err.details?.retry_after_seconds;
+  return typeof value === "number" && value >= 0 ? value : null;
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
 /**

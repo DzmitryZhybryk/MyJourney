@@ -27,9 +27,10 @@ async def test_send_verification_returns_202_and_defers_email(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_task_bus: FakeTaskBus,
+    auth_config_snapshot: AuthConfigSnapshot,
     mint_access_token: Callable[..., str],
 ) -> None:
-    """Неподтверждённая учётка → 202, таска на письмо поставлена в очередь."""
+    """Неподтверждённая учётка → 202 с паузой до следующей отправки, таска на письмо поставлена в очередь."""
     user_credentials_entity = make_user_credentials()
     fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
     token = mint_access_token(user_id=user_credentials_entity.user_id)
@@ -37,6 +38,9 @@ async def test_send_verification_returns_202_and_defers_email(
     response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 202
+    assert response.json() == {
+        "resendAfterSeconds": auth_config_snapshot.email_verification.resend_cooldown_seconds,
+    }
     assert len(fake_task_bus.bound.deferred) == 1
 
 
@@ -86,22 +90,33 @@ async def test_send_verification_already_verified_returns_409(
     assert response.json()["code"] == "auth.email_already_verified"
 
 
-async def test_send_verification_within_cooldown_returns_429(
+async def test_send_verification_within_cooldown_returns_429_with_retry_after(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
+    auth_config_snapshot: AuthConfigSnapshot,
     mint_access_token: Callable[..., str],
 ) -> None:
-    """Свежий активный challenge → 429 ``auth.challenge_resend_cooldown``."""
+    """Код отправлен 10 с назад → 429 ``auth.challenge_resend_cooldown`` с остатком паузы в ``details``."""
     user_credentials_entity = make_user_credentials()
     fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
-    fake_challenge_repository.challenges.append(make_challenge(user_id=user_credentials_entity.user_id))
+    last_sent_at = dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=10)
+    fake_challenge_repository.challenges.append(
+        make_challenge(user_id=user_credentials_entity.user_id, last_sent_at=last_sent_at)
+    )
     token = mint_access_token(user_id=user_credentials_entity.user_id)
 
     response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 429
-    assert response.json()["code"] == "auth.challenge_resend_cooldown"
+    body = response.json()
+    assert body["code"] == "auth.challenge_resend_cooldown"
+    checked_at = dt.datetime.now(tz=dt.UTC)
+    cooldown_seconds = auth_config_snapshot.email_verification.resend_cooldown_seconds
+    resend_allowed_at = last_sent_at + dt.timedelta(seconds=cooldown_seconds)
+    assert body["details"].keys() == {"retry_after_seconds"}
+    seconds = body["details"]["retry_after_seconds"]
+    assert math.ceil((resend_allowed_at - checked_at).total_seconds()) <= seconds <= cooldown_seconds - 10
 
 
 async def test_send_verification_exhausted_live_code_returns_429_with_retry_after(

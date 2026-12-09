@@ -34,6 +34,7 @@ from app.auth.presentation.schemas import (
     RefreshResponse,
     RegisterRequest,
     RegisterResponse,
+    SendEmailVerificationResponse,
     VerifyEmailRequest,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
@@ -134,18 +135,16 @@ async def get_current_account(
 @auth_router.post(
     "/email/send-verification/",
     status_code=status.HTTP_202_ACCEPTED,
+    response_model=SendEmailVerificationResponse,
     responses=SEND_EMAIL_VERIFICATION_RESPONSES,
 )
 async def send_email_verification(
     *,
     user_id: Annotated[UUID, Depends(current_user_id_dependency)],
     email_verification_service: Annotated[EmailVerificationService, Depends(email_verification_service_dependency)],
-) -> Response:
-    await email_verification_service.send_email_verification(user_id)
-    # Явно пустое тело: 202 = «принято в асинхронную обработку» (письмо ставится в
-    # очередь воркеру), клиенту нечего возвращать. Без этого FastAPI сериализовал бы
-    # None в JSON `null` — не пустой, но и бессмысленный payload.
-    return Response(status_code=status.HTTP_202_ACCEPTED)
+) -> SendEmailVerificationResponse:
+    result = await email_verification_service.send_email_verification(user_id)
+    return SendEmailVerificationResponse.model_validate(result, from_attributes=True)
 
 
 @auth_router.post(

@@ -5,6 +5,7 @@ from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import VerifyEmailCommand
+from app.auth.application.schemas.results import SendEmailVerificationResult
 from app.auth.domain.entities import ChallengeEntity
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.auth.exceptions import (
@@ -31,7 +32,7 @@ class EmailVerificationService:
         self._task_bus = task_bus
         self._event_publisher = event_publisher
 
-    async def send_email_verification(self, user_id: UUID) -> None:
+    async def send_email_verification(self, user_id: UUID) -> SendEmailVerificationResult:
         """
         Отправляет код подтверждения email: тот же, пока он жив, или новый.
 
@@ -49,6 +50,9 @@ class EmailVerificationService:
 
         Args:
             user_id: ID пользователя, которому нужен код
+
+        Returns:
+            Через сколько секунд код можно отправить снова
 
         Raises:
             AccountNotFoundError: Если учётной записи с таким ``user_id`` не существует
@@ -106,6 +110,12 @@ class EmailVerificationService:
                 expires_at=challenge_entity.expires_at.isoformat(),
             )
             await self._uow.commit()
+
+        return SendEmailVerificationResult(
+            resend_after_seconds=challenge_entity.seconds_until_resend(
+                email_verification_rules.resend_cooldown_seconds,
+            ),
+        )
 
     async def verify_email(self, *, user_id: UUID, command: VerifyEmailCommand) -> None:
         """

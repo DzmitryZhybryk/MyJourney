@@ -366,7 +366,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SendEmailVerificationResponse"
+                }
               }
             }
           },
@@ -422,10 +424,13 @@
                 },
                 "examples": {
                   "auth.challenge_resend_cooldown": {
-                    "summary": "Cooldown повторной отправки кода ещё не истёк",
+                    "summary": "Cooldown ещё не истёк; отправить снова — через retry_after_seconds",
                     "value": {
                       "code": "auth.challenge_resend_cooldown",
                       "message": "Слишком частая отправка кода, повторите попытку позже",
+                      "details": {
+                        "retry_after_seconds": 37
+                      },
                       "timestamp": "2024-01-01T12:00:00Z"
                     }
                   },
@@ -4185,6 +4190,20 @@
         ],
         "title": "SearchCitiesResponse",
         "description": "Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения)."
+      },
+      "SendEmailVerificationResponse": {
+        "properties": {
+          "resendAfterSeconds": {
+            "type": "integer",
+            "title": "Resendafterseconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resendAfterSeconds"
+        ],
+        "title": "SendEmailVerificationResponse",
+        "description": "Код ушёл на почту; через сколько секунд можно отправить его снова."
       },
       "SideAxisEnum": {
         "type": "string",
