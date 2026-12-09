@@ -265,8 +265,8 @@ export const handlers = [
       { status: 401 },
     ),
   ),
-  // The body must stay: parseSuccess skips validation of an empty 2xx, so an empty mock would let the
-  // countdown read `undefined` and every dialog test would pass with no countdown at all.
+  // The body must stay: the generated client returns `{}` for an empty 2xx without running
+  // `responseValidator`, so an empty mock would let the countdown read `undefined` with no error.
   http.post("/v1/auth/email/send-verification/", () =>
     HttpResponse.json({ resendAfterSeconds: 60 }, { status: 202 }),
   ),
