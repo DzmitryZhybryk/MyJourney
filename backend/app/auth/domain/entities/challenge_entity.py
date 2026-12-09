@@ -143,6 +143,24 @@ class ChallengeEntity(TimestampedEntityMixin):
         remaining_seconds = (self.expires_at - dt.datetime.now(tz=dt.UTC)).total_seconds()
         return max(0, math.ceil(remaining_seconds))
 
+    def seconds_until_resend(self, cooldown_seconds: int) -> int:
+        """
+        Считает, сколько целых секунд осталось до следующей разрешённой отправки кода, с округлением вверх.
+
+        Scenarios:
+            - отправка кода подтверждения email: через сколько можно отправить снова
+            - кнопка «Отправить код повторно» раньше паузы: сколько ещё ждать
+
+        Args:
+            cooldown_seconds: Минимальное число секунд между отправками кода одному пользователю
+
+        Returns:
+            Число секунд, не меньше нуля
+        """
+        resend_allowed_at = self.last_sent_at + dt.timedelta(seconds=cooldown_seconds)
+        remaining_seconds = (resend_allowed_at - dt.datetime.now(tz=dt.UTC)).total_seconds()
+        return max(0, math.ceil(remaining_seconds))
+
     def ensure_resend_cooldown_passed(self, cooldown_seconds: int) -> None:
         """
         Проверяет, что с последней отправки кода прошло достаточно времени, чтобы отправить его снова.
@@ -154,11 +172,11 @@ class ChallengeEntity(TimestampedEntityMixin):
             cooldown_seconds: Минимальное число секунд между отправками кода одному пользователю
 
         Raises:
-            ChallengeResendCooldownError: Cooldown ещё не истёк
+            ChallengeResendCooldownError: Cooldown ещё не истёк; в ``details`` — секунды до следующей отправки
         """
-        elapsed_seconds = (dt.datetime.now(tz=dt.UTC) - self.last_sent_at).total_seconds()
-        if elapsed_seconds < cooldown_seconds:
-            raise ChallengeResendCooldownError()
+        retry_after_seconds = self.seconds_until_resend(cooldown_seconds)
+        if retry_after_seconds > 0:
+            raise ChallengeResendCooldownError(details={"retry_after_seconds": retry_after_seconds})
 
     def ensure_not_exhausted(self, max_attempts: int) -> None:
         """

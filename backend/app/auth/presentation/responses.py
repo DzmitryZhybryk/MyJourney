@@ -25,6 +25,11 @@ _ATTEMPTS_EXCEEDED_EXAMPLE: Final[DictStrAny] = {
     "details": {"retry_after_seconds": 540},
 }
 
+_RESEND_COOLDOWN_EXAMPLE: Final[DictStrAny] = {
+    **error_response_example(ChallengeResendCooldownError),
+    "details": {"retry_after_seconds": 37},
+}
+
 REGISTER_RESPONSES: Final[OpenAPIResponses] = {
     400: {
         "description": "Ошибка валидации",
@@ -174,8 +179,8 @@ SEND_EMAIL_VERIFICATION_RESPONSES: Final[OpenAPIResponses] = {
             "application/json": {
                 "examples": {
                     "auth.challenge_resend_cooldown": {
-                        "summary": "Cooldown повторной отправки кода ещё не истёк",
-                        "value": error_response_example(ChallengeResendCooldownError),
+                        "summary": "Cooldown ещё не истёк; отправить снова — через retry_after_seconds",
+                        "value": _RESEND_COOLDOWN_EXAMPLE,
                     },
                     "auth.challenge_attempts_exceeded": {
                         "summary": "Попытки исчерпаны; новый код — через retry_after_seconds",

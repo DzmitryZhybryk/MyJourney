@@ -12,13 +12,16 @@ import { WEBKIT_SECURE_COOKIE_REASON } from "../helpers/session";
  *
  * Successful verification (enter code -> 204 -> banner disappears, F6/G3) is deliberately NOT in
  * e2e: the code is stored encrypted with a backend-only key (unreachable) and the flow is covered by
- * `VerifyEmailDialog.test.tsx`. For the same reason (resend cooldown from the registration
- * auto-challenge) there is no "Send code -> stage 2" here.
+ * `VerifyEmailDialog.test.tsx`.
+ *
+ * F7 relies on the code registration mails by itself: "Send code" right after it hits the real resend
+ * pause, so the 429 -> code stage -> countdown path runs against the real error contract.
  */
 
 const BANNER_NAME = "Email verification reminder";
 const PROFILE_BUTTON_NAME = "Open profile menu";
 const DISMISS_BUTTON_NAME = "Dismiss reminder for this session";
+const DIALOG_NAME = "Verify your email";
 
 test.describe("Баннер подтверждения email", () => {
   test("F1: после реальной регистрации (email не верифицирован) баннер виден", async ({ authedPage }) => {
@@ -61,5 +64,25 @@ test.describe("Баннер подтверждения email", () => {
     await expect(newTab.getByRole("region", { name: BANNER_NAME })).toBeVisible();
 
     await newTab.close();
+  });
+});
+
+test.describe("Диалог подтверждения email", () => {
+  test("F7: «Send code» сразу после регистрации ведёт на ввод кода с остатком паузы на кнопке", async ({
+    authedPage,
+  }) => {
+    await authedPage
+      .getByRole("region", { name: BANNER_NAME })
+      .getByRole("button", { name: "Verify now" })
+      .click();
+    const dialog = authedPage.getByRole("dialog", { name: DIALOG_NAME });
+
+    await dialog.getByRole("button", { name: "Send code" }).click();
+
+    await expect(
+      dialog.getByText("A code was already sent to your email. Enter the 6 digits below."),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^Resend code in \d+:\d{2}$/u })).toBeDisabled();
+    await expect(dialog.getByRole("alert")).toBeHidden();
   });
 });

@@ -265,9 +265,11 @@ export const handlers = [
       { status: 401 },
     ),
   ),
-  // 202 "accepted for async processing" with an honestly empty body, as the backend returns it
-  // (Response(status_code=202)); parseSuccess tolerates an empty body on any 2xx.
-  http.post("/v1/auth/email/send-verification/", () => new HttpResponse(null, { status: 202 })),
+  // The body must stay: parseSuccess skips validation of an empty 2xx, so an empty mock would let the
+  // countdown read `undefined` and every dialog test would pass with no countdown at all.
+  http.post("/v1/auth/email/send-verification/", () =>
+    HttpResponse.json({ resendAfterSeconds: 60 }, { status: 202 }),
+  ),
   http.post("/v1/auth/email/verify/", () => new HttpResponse(null, { status: 204 })),
   // Geo autocomplete: prefix filtering of the fixture by searchText (mirrors the real search).
   http.get("/v1/geo/cities/search/", ({ request }) => {

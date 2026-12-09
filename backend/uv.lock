@@ -955,7 +955,7 @@ wheels = [
 
 [[package]]
 name = "myjourney"
-version = "7.9.1"
+version = "7.10.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiobotocore" },

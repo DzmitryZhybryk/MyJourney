@@ -920,6 +920,18 @@ export type SearchCitiesResponse = {
 };
 
 /**
+ * SendEmailVerificationResponse
+ *
+ * Код ушёл на почту; через сколько секунд можно отправить его снова.
+ */
+export type SendEmailVerificationResponse = {
+  /**
+   * Resendafterseconds
+   */
+  resendAfterSeconds: number;
+};
+
+/**
  * SideAxisEnum
  *
  * Какую сторону картинки сравнивают с минимальным размером вида.
@@ -1300,8 +1312,10 @@ export type SendEmailVerificationResponses = {
   /**
    * Successful Response
    */
-  202: unknown;
+  202: SendEmailVerificationResponse;
 };
+
+export type SendEmailVerificationResponseBody = SendEmailVerificationResponses[keyof SendEmailVerificationResponses];
 
 export type VerifyEmailData = {
   body: VerifyEmailRequest;
