@@ -17,6 +17,8 @@ only what is specific to this repo.
 - A feature PR merges into `dev` by the method `vcs.md` picks, and its branch is deleted:
   `gh pr merge <n> --merge --delete-branch`, or `gh pr merge <n> --squash --delete-branch --subject
   "<subject>"` with the subject in the commit format below. The `dev → main` release PR keeps `dev`.
+- A PR that finishes a plan or a task under `.plan/` merges only after skill `decision-records`
+  has run on its branch: the entries ship in that PR, not in a follow-up one.
 - If an open PR's base is another PR's branch (a stacked PR), run `gh pr edit <child> --base dev`
   **before** merging the parent. Deleting the parent's branch via `--delete-branch` closes the
   child instead of retargeting it, and changing the base afterwards starts no CI run. Repo-level
