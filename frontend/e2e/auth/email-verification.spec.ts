@@ -82,7 +82,7 @@ test.describe("Диалог подтверждения email", () => {
     await expect(
       dialog.getByText("A code was already sent to your email. Enter the 6 digits below."),
     ).toBeVisible();
-    await expect(dialog.getByRole("button", { name: /^Resend code in \d+:\d{2}$/u })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: /^New code in \d+:\d{2}$/u })).toBeDisabled();
     await expect(dialog.getByRole("alert")).toBeHidden();
   });
 });

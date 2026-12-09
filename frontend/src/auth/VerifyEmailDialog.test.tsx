@@ -87,7 +87,7 @@ describe("VerifyEmailDialog", () => {
 
     await gotoCodeStage(user);
 
-    expect(screen.getByRole("button", { name: "Resend code in 1:05" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New code in 1:05" })).toBeDisabled();
   });
 
   it("по окончании отсчёта кнопка снова активна и отправляет код с новым отсчётом", async () => {
@@ -100,7 +100,7 @@ describe("VerifyEmailDialog", () => {
     expect(resendButton).toBeEnabled();
     await user.click(resendButton);
 
-    expect(await screen.findByRole("button", { name: "Resend code in 1:00" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "New code in 1:00" })).toBeDisabled();
   });
 
   it("Send code в cooldown (429) переводит на ввод кода с остатком паузы на кнопке", async () => {
@@ -124,7 +124,7 @@ describe("VerifyEmailDialog", () => {
     expect(
       await screen.findByText("A code was already sent to your email. Enter the 6 digits below."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resend code in 0:37" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New code in 0:37" })).toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -149,7 +149,7 @@ describe("VerifyEmailDialog", () => {
 
     await user.click(resendButton);
 
-    expect(await screen.findByRole("button", { name: "Resend code in 0:40" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "New code in 0:40" })).toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

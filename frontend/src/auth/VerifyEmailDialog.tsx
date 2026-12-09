@@ -6,6 +6,7 @@ import { ApiError, type ErrorParams, errorCodeToken, resolveErrorToken } from ".
 import { refresh, sendEmailVerification, verifyEmail } from "../api/sdk";
 import { setAccessToken } from "./tokenStore";
 import { useCountdown } from "./useCountdown";
+import "./verify-email-dialog.css";
 
 type Stage = "intro" | "code";
 
@@ -161,23 +162,22 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
               {t(`verifyEmail.${codeNotice}`)}
             </Text>
 
-            <Group justify="center">
-              <PinInput
-                length={CODE_LENGTH}
-                type="number"
-                oneTimeCode
-                value={code}
-                onChange={(value) => {
-                  setError(null);
-                  setCode(value);
-                }}
-                size="md"
-                aria-label={t("verifyEmail.codeInputLabel")}
-              />
-            </Group>
+            <PinInput
+              length={CODE_LENGTH}
+              type="number"
+              oneTimeCode
+              value={code}
+              onChange={(value) => {
+                setError(null);
+                setCode(value);
+              }}
+              size="lg"
+              styles={{ root: { justifyContent: "space-between" } }}
+              aria-label={t("verifyEmail.codeInputLabel")}
+            />
 
             {error && (
-              <Text size="sm" fw={500} ta="center" c="var(--text-error)" role="alert">
+              <Text size="sm" fw={500} c="var(--text-error)" role="alert">
                 {resolveErrorToken(error.token, error.params)}
               </Text>
             )}
@@ -185,10 +185,9 @@ export function VerifyEmailDialog({ opened, onClose, onVerified }: VerifyEmailDi
             <Group justify="space-between">
               <Button
                 variant="subtle"
+                className="verify-email-resend"
                 onClick={handleSendCode}
                 disabled={submitting || secondsUntilResend > 0}
-                // Equal-width digits keep the button from jittering as the countdown ticks.
-                style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {secondsUntilResend > 0
                   ? t("verifyEmail.resendCodeIn", { time: formatCountdown(secondsUntilResend) })
