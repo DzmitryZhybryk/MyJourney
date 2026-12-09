@@ -65,6 +65,7 @@ async def test_get_accounts_passes_query_and_returns_page_without_commit(
         email_verified_at=None,
         registered_at=None,
         deleted_at=None,
+        auth_version=None,
         display_name=None,
         marketing_emails_consent=None,
         terms_accepted_at=None,

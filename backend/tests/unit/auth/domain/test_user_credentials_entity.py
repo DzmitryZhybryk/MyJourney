@@ -4,7 +4,7 @@ import pytest
 
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
-from app.auth.exceptions import EmailAlreadyVerifiedError
+from app.auth.exceptions import AccountDeletedError, EmailAlreadyVerifiedError, RoleTransitionForbiddenError
 from tests.builders import make_password, make_user_credentials
 
 
@@ -76,3 +76,48 @@ def test_mark_email_verified_bumps_version_by_one() -> None:
     user_credentials_entity.mark_email_verified()
 
     assert user_credentials_entity.version == 5
+
+
+def test_ensure_not_deleted_deleted_account_raises_account_deleted() -> None:
+    """Учётная запись удалена → ``AccountDeletedError``."""
+    user_credentials_entity = make_user_credentials(deleted_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC))
+    with pytest.raises(AccountDeletedError):
+        user_credentials_entity.ensure_not_deleted()
+
+
+def test_ensure_not_deleted_live_account_passes() -> None:
+    """Учётная запись не удалена — ошибки нет."""
+    user_credentials_entity = make_user_credentials(deleted_at=None)
+    user_credentials_entity.ensure_not_deleted()
+
+
+@pytest.mark.parametrize(
+    ("role", "new_role"),
+    [
+        (UserRoleEnum.USER, UserRoleEnum.ADMIN),
+        (UserRoleEnum.ADMIN, UserRoleEnum.USER),
+    ],
+)
+def test_change_role_allowed_transition_sets_role_marks_updated_and_bumps_version(
+    role: UserRoleEnum,
+    new_role: UserRoleEnum,
+) -> None:
+    """Разрешённый переход меняет роль, обновляет ``updated_at`` и поднимает версию ровно на единицу."""
+    user_credentials_entity = make_user_credentials(role=role, version=3, updated_at=None)
+
+    user_credentials_entity.change_role(new_role)
+
+    assert user_credentials_entity.role is new_role
+    assert user_credentials_entity.updated_at is not None
+    assert user_credentials_entity.version == 4
+
+
+def test_change_role_forbidden_transition_raises_role_transition_forbidden_and_keeps_state() -> None:
+    """Перехода нет в карте → ``RoleTransitionForbiddenError`` с обеими ролями, роль и версия прежние."""
+    user_credentials_entity = make_user_credentials(role=UserRoleEnum.USER, version=3)
+
+    with pytest.raises(RoleTransitionForbiddenError) as exc_info:
+        user_credentials_entity.change_role(UserRoleEnum.USER)
+
+    assert exc_info.value.details == {"role": "user", "requested_role": "user"}
+    assert (user_credentials_entity.role, user_credentials_entity.version) == (UserRoleEnum.USER, 3)

@@ -15,6 +15,7 @@ ROLE_PERMISSIONS: Final[Mapping[UserRoleEnum, frozenset[PermissionEnum]]] = Mapp
                 PermissionEnum.AUTH_ACCOUNTS_READ,
                 PermissionEnum.AUTH_CONFIG_READ,
                 PermissionEnum.AUTH_CONFIG_EDIT,
+                PermissionEnum.AUTH_ROLES_EDIT,
                 PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
             },
         ),
@@ -35,6 +36,7 @@ def expand_permissions(*, role: UserRoleEnum, plan: UserPlanEnum) -> frozenset[P
 
     Scenarios:
         - регистрация, вход и обновление сессии: набор уходит в access-токен
+        - смена роли аккаунта в админке: право админа перепроверяется по его текущей роли
 
     Args:
         role: Роль пользователя

@@ -19,7 +19,13 @@ async def test_upsert_auth_part_into_empty_table_leaves_profile_columns_empty(
 ) -> None:
     """Первый снимок учётной записи создаёт строку: колонки учётной записи заполнены, профиля — пусты."""
     user_id = UUID(int=1)
-    auth_part = make_account_auth_part(email="neo@example.com", username="neo", role="admin", plan="premium")
+    auth_part = make_account_auth_part(
+        email="neo@example.com",
+        username="neo",
+        role="admin",
+        plan="premium",
+        version=3,
+    )
 
     await account_repository.upsert_account_auth_part(user_id=user_id, auth_part=auth_part)
     page = await account_repository.find_accounts_page(
@@ -38,6 +44,7 @@ async def test_upsert_auth_part_into_empty_table_leaves_profile_columns_empty(
             email_verified_at=None,
             registered_at=auth_part.registered_at,
             deleted_at=None,
+            auth_version=3,
             display_name=None,
             marketing_emails_consent=None,
             terms_accepted_at=None,

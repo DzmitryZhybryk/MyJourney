@@ -1,4 +1,5 @@
 import datetime as dt
+from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -19,6 +20,7 @@ __all__ = [
     "RegisterResult",
     "SendEmailVerificationResult",
     "TokenPair",
+    "UpdateAccountRoleResult",
 ]
 
 
@@ -55,10 +57,23 @@ class GetAccountsByIdsResult:
 
 @dataclass(frozen=True, slots=True)
 class GetAccountOptionsResult:
-    """Все роли и тарифы учётной записи, в порядке объявления."""
+    """
+    Все роли и тарифы учётной записи, в порядке объявления, и разрешённые переходы ролей.
+
+    ``role_transitions`` есть у каждой роли: роли, в которые из неё можно перейти, в порядке объявления.
+    """
 
     roles: tuple[UserRoleEnum, ...]
     plans: tuple[UserPlanEnum, ...]
+    role_transitions: Mapping[UserRoleEnum, tuple[UserRoleEnum, ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateAccountRoleResult:
+    """Роль и версия учётной записи после правки."""
+
+    role: UserRoleEnum
+    version: int
 
 
 class IssuedRefreshToken(BaseModel):

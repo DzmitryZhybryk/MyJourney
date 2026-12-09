@@ -34,7 +34,7 @@ async def apply_account_changed(context: JobContext, *, event: DictStrAny) -> No
     не новее записанного не применяется.
 
     Scenarios:
-        - фоновое обновление списка аккаунтов после регистрации или подтверждения email
+        - фоновое обновление списка аккаунтов после регистрации, подтверждения email или смены роли
 
     Args:
         context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``

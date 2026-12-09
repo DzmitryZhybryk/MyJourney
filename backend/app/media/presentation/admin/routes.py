@@ -23,7 +23,7 @@ media_admin_router = APIRouter()
 async def get_media_config(
     media_config_service: Annotated[MediaConfigService, Depends(media_config_service_dependency)],
 ) -> AdminGetMediaConfigResponse:
-    """Последняя версия конфига для правки. Нужно право `media.config.read`."""
+    """Последняя версия конфига для правки."""
     result = await media_config_service.get_media_config()
     return AdminGetMediaConfigResponse.model_validate(result, from_attributes=True)
 
@@ -39,7 +39,7 @@ async def update_media_config(
     claims: Annotated[AccessTokenClaims, Depends(PermissionChecker(PermissionEnum.MEDIA_CONFIG_EDIT))],
     media_config_service: Annotated[MediaConfigService, Depends(media_config_service_dependency)],
 ) -> Response:
-    """Записывает конфиг новой версией. `editedVersion` не последняя — 409. Нужно право `media.config.edit`."""
+    """Записывает конфиг новой версией."""
     snapshot = body.snapshot
     command = UpdateMediaConfigCommand(
         edited_version=body.edited_version,

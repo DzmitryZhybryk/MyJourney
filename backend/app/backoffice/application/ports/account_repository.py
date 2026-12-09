@@ -54,7 +54,8 @@ class AccountListItem:
     """
     Аккаунт — строка выдачи списка.
 
-    Колонки учётной записи и профиля пусты, пока соответствующий снимок не дошёл до проекции.
+    Колонки учётной записи и профиля пусты, пока соответствующий снимок не дошёл до проекции. ``auth_version`` —
+    версия записанного снимка учётной записи.
     """
 
     user_id: UUID
@@ -65,6 +66,7 @@ class AccountListItem:
     email_verified_at: dt.datetime | None
     registered_at: dt.datetime | None
     deleted_at: dt.datetime | None
+    auth_version: int | None
     display_name: str | None
     marketing_emails_consent: bool | None
     terms_accepted_at: dt.datetime | None
@@ -80,7 +82,7 @@ class AccountRepositoryPort(Protocol):
         Снимок не новее уже записанного пропускается молча: снимки приходят не по порядку и повторно.
 
         Scenarios:
-            - любое изменение учётной записи: регистрация, подтверждение email
+            - любое изменение учётной записи: регистрация, подтверждение email, смена роли
 
         Args:
             user_id: Id аккаунта

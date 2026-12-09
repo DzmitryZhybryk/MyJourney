@@ -3,8 +3,9 @@ from typing import Self
 from uuid import UUID, uuid7
 
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
+from app.auth.domain.role_transitions import ROLE_TRANSITIONS
 from app.auth.domain.value_objects import Password
-from app.auth.exceptions import EmailAlreadyVerifiedError
+from app.auth.exceptions import AccountDeletedError, EmailAlreadyVerifiedError, RoleTransitionForbiddenError
 from app.shared.domain.domain_mixins import TimestampedEntityMixin, VersionedEntityMixin
 
 
@@ -90,5 +91,38 @@ class UserCredentialsEntity(TimestampedEntityMixin, VersionedEntityMixin):
             - верный код в диалоге «Подтвердите email»
         """
         self.email_verified_at = dt.datetime.now(tz=dt.UTC)
+        self._mark_updated()
+        self._bump_version()
+
+    def ensure_not_deleted(self) -> None:
+        """
+        Проверяет, что учётная запись не удалена: удалённой не управляют.
+
+        Scenarios:
+            - смена роли аккаунта в админке
+
+        Raises:
+            AccountDeletedError: Учётная запись удалена
+        """
+        if self.is_deleted:
+            raise AccountDeletedError()
+
+    def change_role(self, role: UserRoleEnum) -> None:
+        """
+        Переводит учётную запись в другую роль, если переход из текущей роли разрешён.
+
+        Scenarios:
+            - смена роли аккаунта в админке
+
+        Args:
+            role: Новая роль
+
+        Raises:
+            RoleTransitionForbiddenError: Из текущей роли в эту перейти нельзя
+        """
+        if role not in ROLE_TRANSITIONS[self.role]:
+            raise RoleTransitionForbiddenError(details={"role": self.role.value, "requested_role": role.value})
+
+        self.role = role
         self._mark_updated()
         self._bump_version()

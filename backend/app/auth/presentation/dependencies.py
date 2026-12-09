@@ -151,9 +151,11 @@ def email_verification_service_dependency(
 
 
 def account_service_dependency(
+    *,
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
+    event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
 ) -> AccountService:
-    return AccountService(uow)
+    return AccountService(uow=uow, event_publisher=event_publisher)
 
 
 def auth_config_service_dependency(

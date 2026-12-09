@@ -31,7 +31,19 @@
 - Why: the owning domain is visible both in code and in the token; one form for every permission.
 - Rejected: `auth.account_read` — a second spelling (underscore) beside the dotted form.
 - Rejected: a name without the domain (`accounts.read`) — the owner of the permission is not visible.
-- Source: admin account emails (#55), 2026-11-22
+- The action is `read` or `edit`; a change of any kind is `edit` (`auth.roles.edit`).
+- Rejected: `assign` and other synonyms of `edit` (until 2026-12-09) — two words for one action.
+- Source: admin account emails (#55), 2026-11-22; action vocabulary (#54), 2026-12-09
+
+## A role change re-checks the actor's current role in the database, not only the token
+- `AccountService.update_account_role` locks the actor's row and expands its stored role and plan; without
+  `auth.roles.edit` there it answers 403 `permission_required`, a deleted actor too. With the own-role ban
+  and both rows locked in id order, role changes never leave zero admins.
+- Why: a right in the token outlives a demotion until the access token expires; in that window a demoted
+  admin could still demote the remaining admins.
+- Rejected: the token's right alone, like every other guarded route — leaves that window open for the one
+  action that changes who holds rights.
+- Source: admin role change (#54), 2026-12-09
 
 ## The `user` role has an empty permission set
 - Login grants the base access (ownership checks cut off other people's rows); the maps list only what

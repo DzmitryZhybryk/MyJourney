@@ -23,6 +23,7 @@ class SessionBoundAuthEventPublisherPort(Protocol):
         Scenarios:
             - регистрация
             - подтверждение email
+            - смена роли аккаунта в админке
 
         Args:
             user_credentials_entity: Учётная запись в состоянии после изменений use case'а

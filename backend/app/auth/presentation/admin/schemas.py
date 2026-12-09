@@ -32,12 +32,35 @@ class AdminGetAccountsByIdsResponse(CamelModel):
 
 
 class AdminGetAccountOptionsResponse(CamelModel):
-    """Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей."""
+    """
+    Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей.
+
+    ``roleTransitions`` — для каждой роли роли, в которые из неё можно перейти, в порядке объявления.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     roles: tuple[UserRoleEnum, ...]
     plans: tuple[UserPlanEnum, ...]
+    role_transitions: dict[UserRoleEnum, tuple[UserRoleEnum, ...]]
+
+
+class AdminUpdateAccountRoleRequest(CamelModel):
+    """Новая роль и версия учётной записи, с которой её видел админ: правка не последней версии — 409."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: UserRoleEnum
+    expected_version: Annotated[int, Field(ge=1)]
+
+
+class AdminUpdateAccountRoleResponse(CamelModel):
+    """Роль и версия учётной записи после правки."""
+
+    model_config = ConfigDict(frozen=True)
+
+    role: UserRoleEnum
+    version: int
 
 
 class EmailVerificationRules(CamelModel):

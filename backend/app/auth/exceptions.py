@@ -5,6 +5,7 @@ from app.shared.exceptions import (
     GoneError,
     InvalidInputError,
     NotFoundError,
+    PermissionDeniedError,
     RateLimitedError,
     UnauthenticatedError,
 )
@@ -37,6 +38,35 @@ class AccountNotFoundError(UnauthenticatedError):
 
     code = "auth.account_not_found"
     message = "Учётная запись не найдена"
+
+
+class OwnRoleChangeForbiddenError(PermissionDeniedError):
+    code = "auth.own_role_change_forbidden"
+    message = "Нельзя менять собственную роль"
+
+
+class TargetAccountNotFoundError(NotFoundError):
+    """Учётной записи, которой управляют из админки, нет; сессия управляющего тут ни при чём."""
+
+    code = "auth.target_account_not_found"
+    message = "Учётная запись не найдена"
+
+
+class AccountDeletedError(GoneError):
+    code = "auth.account_deleted"
+    message = "Учётная запись удалена"
+
+
+class AccountVersionConflictError(ConflictError):
+    """Учётную запись изменили после того, как её прочитали для правки; ``details`` несёт её текущее состояние."""
+
+    code = "auth.account_version_conflict"
+    message = "Учётную запись уже изменили — перечитайте её"
+
+
+class RoleTransitionForbiddenError(ConflictError):
+    code = "auth.role_transition_forbidden"
+    message = "Из текущей роли нельзя перейти в выбранную"
 
 
 class EmailAlreadyExistError(ConflictError):

@@ -104,3 +104,26 @@
   new role would redeploy every service. A domain that decides by role needs a permission instead.
 - Rejected: the enum in `shared/enums.py` or in the event contract — same reason.
 - Source: PR #241, 2026-11-23
+
+## An admin cannot change their own role
+- 403 `auth.own_role_change_forbidden`, checked before any read; the SPA shows the own row as text.
+- Why: the last admin cannot demote themselves, and recovery from zero admins is psql only.
+- Rejected: allowing a self-change — why not recorded.
+- Source: admin role change (#54), 2026-12-09
+
+## Which role may become which is a map over the target's current role
+- `ROLE_TRANSITIONS` in `auth/domain/role_transitions.py`, checked by `UserCredentialsEntity.change_role`
+  (409 `auth.role_transition_forbidden`). The same map reaches the SPA as `roleTransitions` in
+  `account-options`; the role menu offers only those.
+- Why: the owner wants the rule fixed before more roles exist, as data rather than branches.
+- Rejected: checking the actor's authority (which roles it may grant) — why not recorded; today only
+  `admin` holds `auth.roles.edit`.
+- Revisit when: a role holding `auth.roles.edit` without every right of the roles it could grant appears —
+  escalation then needs the actor's authority too.
+- Source: admin role change (#54), 2026-12-09
+
+## A role change does not revoke the account's sessions
+- Why: refresh re-reads the role and re-expands permissions, so the new role arrives with the next access
+  token anyway; revoking refresh tokens only logs the user out and shortens nothing.
+- Rejected: revoking every refresh token of the target on a role change — a forced logout for no gain.
+- Source: admin role change (#54), 2026-12-09

@@ -15,6 +15,8 @@ export const zAccountItem = z.object({
  * AccountListEntry
  *
  * Аккаунт в списке; пустое поле — данные учётной записи или профиля ещё не дошли до списка.
+ *
+ * ``authVersion`` — версия учётной записи, которую показывает строка: правка учётной записи шлёт её как ожидаемую.
  */
 export const zAccountListEntry = z.object({
   userId: z.uuid(),
@@ -25,6 +27,7 @@ export const zAccountListEntry = z.object({
   emailVerifiedAt: z.nullable(z.iso.datetime()),
   registeredAt: z.nullable(z.iso.datetime()),
   deletedAt: z.nullable(z.iso.datetime()),
+  authVersion: z.nullable(z.int()),
   displayName: z.nullable(z.string()),
   marketingEmailsConsent: z.nullable(z.boolean()),
   termsAcceptedAt: z.nullable(z.iso.datetime())
@@ -591,10 +594,33 @@ export const zUserRoleEnum = z.enum(['user', 'admin']);
  * AdminGetAccountOptionsResponse
  *
  * Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей.
+ *
+ * ``roleTransitions`` — для каждой роли роли, в которые из неё можно перейти, в порядке объявления.
  */
 export const zAdminGetAccountOptionsResponse = z.object({
   roles: z.array(zUserRoleEnum),
-  plans: z.array(zUserPlanEnum)
+  plans: z.array(zUserPlanEnum),
+  roleTransitions: z.record(z.string(), z.array(zUserRoleEnum))
+});
+
+/**
+ * AdminUpdateAccountRoleRequest
+ *
+ * Новая роль и версия учётной записи, с которой её видел админ: правка не последней версии — 409.
+ */
+export const zAdminUpdateAccountRoleRequest = z.strictObject({
+  role: zUserRoleEnum,
+  expectedVersion: z.int().check(z.gte(1))
+});
+
+/**
+ * AdminUpdateAccountRoleResponse
+ *
+ * Роль и версия учётной записи после правки.
+ */
+export const zAdminUpdateAccountRoleResponse = z.object({
+  role: zUserRoleEnum,
+  version: z.int()
 });
 
 /**
@@ -884,6 +910,17 @@ export const zGetAccountsByIdsResponseBody = zAdminGetAccountsByIdsResponse;
  * Successful Response
  */
 export const zGetAccountOptionsResponseBody = zAdminGetAccountOptionsResponse;
+
+export const zUpdateAccountRoleBody = zAdminUpdateAccountRoleRequest;
+
+export const zUpdateAccountRolePath = z.object({
+  account_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateAccountRoleResponseBody = zAdminUpdateAccountRoleResponse;
 
 /**
  * Successful Response

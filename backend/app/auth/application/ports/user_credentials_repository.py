@@ -29,6 +29,7 @@ class UserCredentialsRepositoryPort(Protocol):
 
         Scenarios:
             - верный код в диалоге «Подтвердите email»
+            - смена роли аккаунта в админке
 
         Args:
             user_credentials_entity: Учётные данные с уже изменённым состоянием
@@ -41,6 +42,7 @@ class UserCredentialsRepositoryPort(Protocol):
 
         Scenarios:
             - ввод кода в диалоге «Подтвердите email»
+            - смена роли аккаунта в админке: строки админа и аккаунта
 
         Args:
             user_id: Id пользователя

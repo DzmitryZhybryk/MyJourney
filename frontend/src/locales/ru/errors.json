@@ -14,7 +14,12 @@
     "resend_cooldown_too_long": "Пауза должна быть короче срока действия кода",
     "invalid_access_token": "Сессия истекла. Войдите снова",
     "invalid_refresh_token": "Сессия истекла. Войдите снова",
-    "account_not_found": "Сессия истекла. Войдите снова"
+    "account_not_found": "Сессия истекла. Войдите снова",
+    "own_role_change_forbidden": "Свою роль менять нельзя",
+    "target_account_not_found": "Этого аккаунта больше нет",
+    "account_deleted": "Аккаунт удалён",
+    "account_version_conflict": "Аккаунт изменили, пока вы его смотрели. В строке теперь актуальная роль — повторите, если нужно",
+    "role_transition_forbidden": "Из этой роли нельзя перейти в выбранную"
   },
   "users": {
     "user_not_found": "Аккаунт не найден. Войдите снова",

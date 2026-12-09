@@ -53,8 +53,8 @@ def auth_service(
 
 
 @pytest.fixture
-def account_service(fake_auth_uow: FakeAuthUnitOfWork) -> AccountService:
-    return AccountService(fake_auth_uow)
+def account_service(fake_auth_uow: FakeAuthUnitOfWork, fake_event_publisher: FakeEventPublisher) -> AccountService:
+    return AccountService(uow=fake_auth_uow, event_publisher=AuthEventPublisher(fake_event_publisher))
 
 
 @pytest.fixture

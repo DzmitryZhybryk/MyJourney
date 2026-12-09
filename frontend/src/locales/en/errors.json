@@ -14,7 +14,12 @@
     "resend_cooldown_too_long": "The pause must be shorter than the code's lifetime",
     "invalid_access_token": "Your session has expired. Please sign in again",
     "invalid_refresh_token": "Your session has expired. Please sign in again",
-    "account_not_found": "Your session has expired. Please sign in again"
+    "account_not_found": "Your session has expired. Please sign in again",
+    "own_role_change_forbidden": "You can't change your own role",
+    "target_account_not_found": "This account no longer exists",
+    "account_deleted": "This account has been deleted",
+    "account_version_conflict": "The account changed while you were viewing it. The row now shows its current role — try again if needed",
+    "role_transition_forbidden": "This role can't be changed to the one you picked"
   },
   "users": {
     "user_not_found": "Account not found. Sign in again",

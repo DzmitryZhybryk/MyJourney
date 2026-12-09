@@ -26,7 +26,7 @@ async def get_accounts(
     query: Annotated[AdminGetAccountsRequest, Query()],
     account_service: Annotated[AccountService, Depends(account_service_dependency)],
 ) -> AdminGetAccountsResponse:
-    """Страница списка аккаунтов под фильтром и число всех аккаунтов под ним. Право `backoffice.accounts.read`."""
+    """Страница списка аккаунтов под фильтром и число всех аккаунтов под ним."""
     result = await account_service.get_accounts(
         GetAccountsCommand(
             page=OffsetPageQuery(page=query.page, limit=query.limit),

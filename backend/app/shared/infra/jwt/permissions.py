@@ -13,4 +13,5 @@ class PermissionEnum(StrEnum):
     AUTH_ACCOUNTS_READ = "auth.accounts.read"
     AUTH_CONFIG_READ = "auth.config.read"
     AUTH_CONFIG_EDIT = "auth.config.edit"
+    AUTH_ROLES_EDIT = "auth.roles.edit"
     BACKOFFICE_ACCOUNTS_READ = "backoffice.accounts.read"

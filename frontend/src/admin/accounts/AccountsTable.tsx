@@ -1,23 +1,40 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { AccountListEntry, SortDirectionEnum } from "../../api/sdk";
+import type { AccountListEntry, SortDirectionEnum, UserRoleEnum } from "../../api/sdk";
+import { AccountRoleCell } from "./AccountRoleCell";
 import { labelKeyOf, PLAN_LABEL_KEYS, ROLE_LABEL_KEYS } from "./accountLabels";
+import type { RoleChange } from "./ChangeRoleDialog";
 
 const EMPTY_CELL = "—";
+
+export type RoleTransitions = Readonly<Record<string, readonly UserRoleEnum[]>>;
 
 interface AccountsTableProps {
   accounts: readonly AccountListEntry[];
   sortDirection: SortDirectionEnum;
   isStale: boolean;
+  /** The signed-in admin: their own role is never editable. */
+  currentUserId: string | null;
+  /** Unknown until the account options load; until then no role is editable. */
+  roleTransitions: RoleTransitions | undefined;
   onToggleSort: () => void;
+  onPickRole: (change: RoleChange) => void;
 }
 
 /**
  * One page of accounts. The read model fills in from two domains independently, so any value but
  * the id may be missing and shows as a dash.
  */
-export function AccountsTable({ accounts, sortDirection, isStale, onToggleSort }: AccountsTableProps) {
+export function AccountsTable({
+  accounts,
+  sortDirection,
+  isStale,
+  currentUserId,
+  roleTransitions,
+  onToggleSort,
+  onPickRole,
+}: AccountsTableProps) {
   const { t } = useTranslation("admin");
   const formatDate = useDateFormat();
   const sortArrow = sortDirection === "desc" ? "↓" : "↑";
@@ -77,7 +94,15 @@ export function AccountsTable({ accounts, sortDirection, isStale, onToggleSort }
                 )}
               </td>
               <td>{account.displayName ?? EMPTY_CELL}</td>
-              <td>{label(ROLE_LABEL_KEYS, account.role)}</td>
+              <td>
+                <RoleCell
+                  account={account}
+                  currentUserId={currentUserId}
+                  roleTransitions={roleTransitions}
+                  fallback={label(ROLE_LABEL_KEYS, account.role)}
+                  onPickRole={onPickRole}
+                />
+              </td>
               <td>{label(PLAN_LABEL_KEYS, account.plan)}</td>
               <td>
                 <DateCell value={account.emailVerifiedAt} formatDate={formatDate} />
@@ -94,6 +119,45 @@ export function AccountsTable({ accounts, sortDirection, isStale, onToggleSort }
         </tbody>
       </table>
     </div>
+  );
+}
+
+interface RoleCellProps {
+  account: AccountListEntry;
+  currentUserId: string | null;
+  roleTransitions: RoleTransitions | undefined;
+  /** The role as plain text, for a row whose role cannot be changed. */
+  fallback: string;
+  onPickRole: (change: RoleChange) => void;
+}
+
+/**
+ * The role is editable only for another admin's or user's live account whose account data has
+ * reached the list, and only when its role has somewhere to go.
+ */
+function RoleCell({ account, currentUserId, roleTransitions, fallback, onPickRole }: RoleCellProps) {
+  const { userId, email, role, authVersion } = account;
+  if (
+    userId === currentUserId ||
+    account.deletedAt !== null ||
+    email === null ||
+    role === null ||
+    authVersion === null ||
+    roleTransitions === undefined ||
+    !Object.hasOwn(roleTransitions, role)
+  ) {
+    return fallback;
+  }
+
+  const targetRoles = roleTransitions[role];
+  if (targetRoles.length === 0) return fallback;
+
+  return (
+    <AccountRoleCell
+      role={role}
+      targetRoles={targetRoles}
+      onPick={(toRole) => onPickRole({ userId, email, fromRole: role, toRole, expectedVersion: authVersion })}
+    />
   );
 }
 
