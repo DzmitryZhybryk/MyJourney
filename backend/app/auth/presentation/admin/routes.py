@@ -1,8 +1,13 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.auth.application.schemas.commands import GetAccountsByIdsCommand, UpdateAuthConfigCommand
+from app.auth.application.schemas.commands import (
+    GetAccountsByIdsCommand,
+    UpdateAccountRoleCommand,
+    UpdateAuthConfigCommand,
+)
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
@@ -10,6 +15,7 @@ from app.auth.presentation.admin.responses import (
     GET_ACCOUNT_OPTIONS_RESPONSES,
     GET_ACCOUNTS_BY_IDS_RESPONSES,
     GET_AUTH_CONFIG_RESPONSES,
+    UPDATE_ACCOUNT_ROLE_RESPONSES,
     UPDATE_AUTH_CONFIG_RESPONSES,
 )
 from app.auth.presentation.admin.schemas import (
@@ -17,6 +23,8 @@ from app.auth.presentation.admin.schemas import (
     AdminGetAccountsByIdsRequest,
     AdminGetAccountsByIdsResponse,
     AdminGetAuthConfigResponse,
+    AdminUpdateAccountRoleRequest,
+    AdminUpdateAccountRoleResponse,
     AdminUpdateAuthConfigRequest,
 )
 from app.auth.presentation.dependencies import account_service_dependency, auth_config_service_dependency
@@ -37,7 +45,7 @@ async def get_accounts_by_ids(
     query: Annotated[AdminGetAccountsByIdsRequest, Query()],
     account_service: Annotated[AccountService, Depends(account_service_dependency)],
 ) -> AdminGetAccountsByIdsResponse:
-    """Учётные записи по id, удалённые с `isDeleted: true`; id без записи пропускается. Право `auth.accounts.read`."""
+    """Учётные записи по id, удалённые с `isDeleted: true`; id без записи пропускается."""
     result = await account_service.get_accounts_by_ids(GetAccountsByIdsCommand(user_ids=query.ids))
     return AdminGetAccountsByIdsResponse.model_validate(result, from_attributes=True)
 
@@ -51,9 +59,30 @@ async def get_accounts_by_ids(
 async def get_account_options(
     account_service: Annotated[AccountService, Depends(account_service_dependency)],
 ) -> AdminGetAccountOptionsResponse:
-    """Все роли и тарифы учётной записи в порядке объявления. Право `auth.accounts.read`."""
+    """Все роли и тарифы учётной записи в порядке объявления и разрешённые переходы ролей."""
     result = account_service.get_account_options()
     return AdminGetAccountOptionsResponse.model_validate(result, from_attributes=True)
+
+
+@auth_admin_router.patch(
+    "/accounts/{account_id}/role/",
+    response_model=AdminUpdateAccountRoleResponse,
+    responses=UPDATE_ACCOUNT_ROLE_RESPONSES,
+)
+async def update_account_role(
+    *,
+    account_id: UUID,
+    body: AdminUpdateAccountRoleRequest,
+    claims: Annotated[AccessTokenClaims, Depends(PermissionChecker(PermissionEnum.AUTH_ROLES_EDIT))],
+    account_service: Annotated[AccountService, Depends(account_service_dependency)],
+) -> AdminUpdateAccountRoleResponse:
+    """Меняет роль чужой учётной записи и отвечает её ролью и версией."""
+    result = await account_service.update_account_role(
+        user_id=claims.user_id,
+        account_id=account_id,
+        command=UpdateAccountRoleCommand(role=body.role, expected_version=body.expected_version),
+    )
+    return AdminUpdateAccountRoleResponse.model_validate(result, from_attributes=True)
 
 
 @auth_admin_router.get(
@@ -65,7 +94,7 @@ async def get_account_options(
 async def get_auth_config(
     auth_config_service: Annotated[AuthConfigService, Depends(auth_config_service_dependency)],
 ) -> AdminGetAuthConfigResponse:
-    """Последняя версия конфига для правки. Нужно право `auth.config.read`."""
+    """Последняя версия конфига для правки."""
     result = await auth_config_service.get_auth_config()
     return AdminGetAuthConfigResponse.model_validate(result, from_attributes=True)
 
@@ -81,10 +110,7 @@ async def update_auth_config(
     claims: Annotated[AccessTokenClaims, Depends(PermissionChecker(PermissionEnum.AUTH_CONFIG_EDIT))],
     auth_config_service: Annotated[AuthConfigService, Depends(auth_config_service_dependency)],
 ) -> Response:
-    """
-    Записывает конфиг новой версией. Пауза между отправками не короче срока жизни кода — 400, `editedVersion` не
-    последняя — 409. Нужно право `auth.config.edit`.
-    """
+    """Записывает конфиг новой версией."""
     snapshot = body.snapshot
     command = UpdateAuthConfigCommand(
         edited_version=body.edited_version,

@@ -112,6 +112,7 @@ class AccountRepository(BaseDBRepository[Account], AccountRepositoryPort):
                 email_verified_at=account_model.email_verified_at,
                 registered_at=account_model.registered_at,
                 deleted_at=account_model.deleted_at,
+                auth_version=account_model.auth_version,
                 display_name=account_model.display_name,
                 marketing_emails_consent=account_model.marketing_emails_consent,
                 terms_accepted_at=account_model.terms_accepted_at,

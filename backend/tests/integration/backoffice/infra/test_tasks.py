@@ -55,6 +55,7 @@ async def test_apply_tasks_write_both_event_snapshots_into_one_row(
             email_verified_at=account_changed_event.email_verified_at,
             registered_at=account_changed_event.registered_at,
             deleted_at=account_changed_event.deleted_at,
+            auth_version=2,
             display_name="Neo",
             marketing_emails_consent=True,
             terms_accepted_at=profile_changed_event.terms_accepted_at,

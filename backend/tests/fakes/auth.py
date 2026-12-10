@@ -33,10 +33,16 @@ from app.shared.versioned_config import ConfigVersionConflictError
 
 
 class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
-    """Фейк хранилища учётных данных поверх ``dict`` по ``user_id``."""
+    """
+    Фейк хранилища учётных данных поверх ``dict`` по ``user_id``.
+
+    ``locked_user_ids`` — id в порядке взятия блокировок: порядок решает, будет ли deadlock у двух
+    конкурентных транзакций, а фейк блокировок не берёт.
+    """
 
     def __init__(self) -> None:
         self.by_user_id: dict[UUID, UserCredentialsEntity] = {}
+        self.locked_user_ids: list[UUID] = []
 
     async def insert_user_credentials(self, user_credentials_entity: UserCredentialsEntity) -> None:
         self.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
@@ -45,6 +51,7 @@ class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
         self.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
 
     async def find_user_credentials_by_user_id_for_update(self, user_id: UUID) -> UserCredentialsEntity | None:
+        self.locked_user_ids.append(user_id)
         return self.by_user_id.get(user_id)
 
     async def find_user_credentials_by_user_id(self, user_id: UUID) -> UserCredentialsEntity | None:

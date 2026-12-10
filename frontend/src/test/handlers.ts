@@ -73,6 +73,7 @@ export const TEST_ACCOUNTS_PAGE: AdminGetAccountsResponse = {
       emailVerifiedAt: "2026-11-02T10:00:00Z",
       registeredAt: "2026-11-01T10:00:00Z",
       deletedAt: null,
+      authVersion: 4,
       displayName: "Neo",
       marketingEmailsConsent: true,
       termsAcceptedAt: "2026-11-01T10:00:00Z",
@@ -86,6 +87,7 @@ export const TEST_ACCOUNTS_PAGE: AdminGetAccountsResponse = {
       emailVerifiedAt: null,
       registeredAt: "2026-10-20T10:00:00Z",
       deletedAt: "2026-11-21T10:00:00Z",
+      authVersion: 2,
       displayName: null,
       marketingEmailsConsent: null,
       termsAcceptedAt: null,
@@ -344,8 +346,17 @@ export const handlers = [
     return HttpResponse.json({ accounts: ids.includes(TEST_ADMIN_ACCOUNT.id) ? [TEST_ADMIN_ACCOUNT] : [] });
   }),
   http.get("/v1/admin/auth/account-options/", () =>
-    HttpResponse.json({ roles: ["user", "admin"], plans: ["free", "premium"] }),
+    HttpResponse.json({
+      roles: ["user", "admin"],
+      plans: ["free", "premium"],
+      roleTransitions: { user: ["admin"], admin: ["user"] },
+    }),
   ),
+  // A role change succeeds and bumps the version, like the backend; a test overrides for 409 and other errors.
+  http.patch("/v1/admin/auth/accounts/:accountId/role/", async ({ request }) => {
+    const body = (await request.json()) as { role: string; expectedVersion: number };
+    return HttpResponse.json({ role: body.role, version: body.expectedVersion + 1 });
+  }),
   // The account list ignores the query: a test that checks what the page asks for captures the request.
   http.get("/v1/admin/backoffice/accounts/", () => HttpResponse.json(TEST_ACCOUNTS_PAGE)),
 ];

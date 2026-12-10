@@ -1,14 +1,14 @@
 # Decision records
 
-Settled decisions live in `.claude/decisions/`, one file per area. Before changing an area below
-or proposing an alternative, read its file: the alternative may already have been rejected.
+One file per area in `.claude/decisions/`. Before changing an area below or proposing an
+alternative, read its file: the alternative may already be rejected.
 
 | File | Questions it answers |
 |---|---|
-| `accounts.md` | which domain stores email, username and the profile; what a valid token without an account gets; how registration spans auth and users; where user preferences live; how one-time codes are resent, stored and locked out; how access and the first admin work; how other domains see role and plan |
-| `permissions.md` | how a route checks a permission; how one is named; what `user` gets; what a missing one answers |
+| `accounts.md` | which domain stores email, username and the profile; what a valid token without an account gets; how registration spans auth and users; where user preferences live; how one-time codes are resent, stored and locked out; how access and the first admin work; how other domains see role and plan; role changes: who, into which, sessions |
+| `permissions.md` | how a route checks a permission; how one is named; what `user` gets; what a missing one answers; when the token is not enough |
 | `admin.md` | where admin routes live; admin schemas and names; whose rows an admin route may read; the SPA admin |
-| `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call |
+| `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call; how a projection screen edits |
 | `config.md` | how a domain stores, seeds, edits config |
 | `domains.md` | whether tables of different domains may reference each other; where an HTTP status is decided; what PUT and PATCH answer; how others learn of a change; what an event carries; who builds an event; which Postgres schema a table goes into |
 | `geo.md` | how a city differs from a place; what a journey stores about a city and where names come from; how gazetteer names are stored per language; where gazetteer data comes from and what a provider must allow |

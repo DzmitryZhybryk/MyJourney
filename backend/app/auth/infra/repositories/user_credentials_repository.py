@@ -151,6 +151,7 @@ class UserCredentialsRepository(BaseDBRepository[UserCredentials], UserCredentia
         Scenarios:
             - регистрация
             - верный код в диалоге «Подтвердите email»
+            - смена роли аккаунта в админке
 
         Args:
             user_credentials_entity: Доменная сущность учётных данных
@@ -182,6 +183,7 @@ class UserCredentialsRepository(BaseDBRepository[UserCredentials], UserCredentia
             - отправка и ввод кода в диалоге «Подтвердите email»
             - данные входа текущего пользователя
             - подпись аккаунта по его id в админке
+            - смена роли аккаунта в админке
 
         Args:
             user_credentials_model: ORM-модель из БД

@@ -80,7 +80,7 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 |---|---|
 | `.claude/rules/common/coding-style.md` | KISS/DRY, иммутабельность, размеры файлов и функций, нейминг |
 | `.claude/rules/common/security.md` | чек-лист безопасности перед коммитом, секреты |
-| `.claude/rules/common/decisions.md` | оглавление принятых решений (`.claude/decisions/`): что прочитать, прежде чем менять область |
+| `.claude/rules/common/decisions.md` | оглавление принятых решений (`.claude/decisions/`) |
 
 ### Rules по путям
 

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from app.auth.domain.enums import UserRoleEnum
 from app.auth.domain.value_objects import AuthConfigSnapshot
 
 __all__ = [
@@ -10,6 +11,7 @@ __all__ = [
     "LoginCommand",
     "RegisterCommand",
     "SeedAuthConfigCommand",
+    "UpdateAccountRoleCommand",
     "UpdateAuthConfigCommand",
     "VerifyEmailCommand",
 ]
@@ -44,6 +46,14 @@ class GetAccountsByIdsCommand:
     """Id учётных записей, которые нужно показать в админке."""
 
     user_ids: frozenset[UUID]
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateAccountRoleCommand:
+    """Новая роль учётной записи и версия, с которой админ её видел: правка не последней версии — 409."""
+
+    role: UserRoleEnum
+    expected_version: int
 
 
 @dataclass(frozen=True, slots=True)

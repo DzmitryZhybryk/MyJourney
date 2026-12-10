@@ -101,6 +101,7 @@ def test_build_token_pair_access_token_decodes_back_to_user(
                     PermissionEnum.AUTH_ACCOUNTS_READ,
                     PermissionEnum.AUTH_CONFIG_READ,
                     PermissionEnum.AUTH_CONFIG_EDIT,
+                    PermissionEnum.AUTH_ROLES_EDIT,
                     PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
                 },
             ),

@@ -27,7 +27,11 @@ class AdminGetAccountsRequest(OffsetPaginationFields):
 
 
 class AccountListEntry(CamelModel):
-    """Аккаунт в списке; пустое поле — данные учётной записи или профиля ещё не дошли до списка."""
+    """
+    Аккаунт в списке; пустое поле — данные учётной записи или профиля ещё не дошли до списка.
+
+    ``authVersion`` — версия учётной записи, которую показывает строка: правка учётной записи шлёт её как ожидаемую.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -39,6 +43,7 @@ class AccountListEntry(CamelModel):
     email_verified_at: dt.datetime | None
     registered_at: dt.datetime | None
     deleted_at: dt.datetime | None
+    auth_version: int | None
     display_name: str | None
     marketing_emails_consent: bool | None
     terms_accepted_at: dt.datetime | None

@@ -76,7 +76,16 @@
     "empty": "No accounts match the filters.",
     "emptyAll": "No accounts yet.",
     "pageEmpty": "There are no accounts on this page.",
-    "toFirstPage": "Go to the first page"
+    "toFirstPage": "Go to the first page",
+    "roleChange": {
+      "trigger": "Change role (now: {{role}})",
+      "menuLabel": "Change to",
+      "title": "Change role?",
+      "body": "The role of {{email}} will change from “{{from}}” to “{{to}}”.",
+      "note": "The new rights take effect when this account's session next refreshes, within a few minutes.",
+      "cancel": "Cancel",
+      "confirm": "Change role"
+    }
   },
   "loadError": "Couldn't load the upload rules. Reload the page.",
   "version": {

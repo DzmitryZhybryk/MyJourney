@@ -2,7 +2,7 @@ from app.shared.exceptions import PermissionDeniedError, UnauthenticatedError
 
 
 class PermissionRequiredError(PermissionDeniedError):
-    """В access-токене нет права, которого требует маршрут."""
+    """Нет права, которого требует действие: его нет в access-токене, или его уже отняли, а токен ещё не истёк."""
 
     code = "permission_required"
     message = "Недостаточно прав"

@@ -26,6 +26,8 @@ export type AccountItem = {
  * AccountListEntry
  *
  * Аккаунт в списке; пустое поле — данные учётной записи или профиля ещё не дошли до списка.
+ *
+ * ``authVersion`` — версия учётной записи, которую показывает строка: правка учётной записи шлёт её как ожидаемую.
  */
 export type AccountListEntry = {
   /**
@@ -61,6 +63,10 @@ export type AccountListEntry = {
    */
   deletedAt: string | null;
   /**
+   * Authversion
+   */
+  authVersion: number | null;
+  /**
    * Displayname
    */
   displayName: string | null;
@@ -78,6 +84,8 @@ export type AccountListEntry = {
  * AdminGetAccountOptionsResponse
  *
  * Все роли и тарифы учётной записи в порядке объявления: варианты фильтра и ключи подписей.
+ *
+ * ``roleTransitions`` — для каждой роли роли, в которые из неё можно перейти, в порядке объявления.
  */
 export type AdminGetAccountOptionsResponse = {
   /**
@@ -88,6 +96,12 @@ export type AdminGetAccountOptionsResponse = {
    * Plans
    */
   plans: Array<UserPlanEnum>;
+  /**
+   * Roletransitions
+   */
+  roleTransitions: {
+    [key in UserRoleEnum]?: Array<UserRoleEnum>;
+  };
 };
 
 /**
@@ -158,6 +172,32 @@ export type AdminGetMediaConfigResponse = {
    * Createdby
    */
   createdBy: string | null;
+};
+
+/**
+ * AdminUpdateAccountRoleRequest
+ *
+ * Новая роль и версия учётной записи, с которой её видел админ: правка не последней версии — 409.
+ */
+export type AdminUpdateAccountRoleRequest = {
+  role: UserRoleEnum;
+  /**
+   * Expectedversion
+   */
+  expectedVersion: number;
+};
+
+/**
+ * AdminUpdateAccountRoleResponse
+ *
+ * Роль и версия учётной записи после правки.
+ */
+export type AdminUpdateAccountRoleResponse = {
+  role: UserRoleEnum;
+  /**
+   * Version
+   */
+  version: number;
 };
 
 /**
@@ -2028,6 +2068,60 @@ export type GetAccountOptionsResponses = {
 };
 
 export type GetAccountOptionsResponseBody = GetAccountOptionsResponses[keyof GetAccountOptionsResponses];
+
+export type UpdateAccountRoleData = {
+  body: AdminUpdateAccountRoleRequest;
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: string;
+  };
+  query?: never;
+  url: '/v1/admin/auth/accounts/{account_id}/role/';
+};
+
+export type UpdateAccountRoleErrors = {
+  /**
+   * Невалидный или истёкший access-токен, или учётной записи админа нет
+   */
+  401: ErrorResponse;
+  /**
+   * Нет права на смену ролей — в токене или уже в текущей роли админа, или админ меняет свою роль
+   */
+  403: ErrorResponse;
+  /**
+   * Учётной записи нет
+   */
+  404: ErrorResponse;
+  /**
+   * Учётную запись изменили, пока админ её смотрел (`details`: текущие `role` и `version`), или из текущей роли в выбранную перейти нельзя
+   */
+  409: ErrorResponse;
+  /**
+   * Учётная запись удалена
+   */
+  410: ErrorResponse;
+  /**
+   * Ошибка валидации запроса
+   */
+  422: ErrorResponse;
+  /**
+   * Внутренняя ошибка сервера
+   */
+  500: ErrorResponse;
+};
+
+export type UpdateAccountRoleError = UpdateAccountRoleErrors[keyof UpdateAccountRoleErrors];
+
+export type UpdateAccountRoleResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminUpdateAccountRoleResponse;
+};
+
+export type UpdateAccountRoleResponseBody = UpdateAccountRoleResponses[keyof UpdateAccountRoleResponses];
 
 export type GetAuthConfigData = {
   body?: never;

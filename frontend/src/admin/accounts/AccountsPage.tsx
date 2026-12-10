@@ -1,11 +1,17 @@
 import { Button, Loader, Pagination, Text } from "@mantine/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
-import { getAccountsOptions } from "../../api/sdk";
+import { errorCodeToken, resolveErrorToken } from "../../api/errors";
+import { getAccountOptionsOptions, getAccountsOptions, type AdminGetAccountsResponse } from "../../api/sdk";
+import { useAuth } from "../../auth/useAuth";
+import { useKnownAccountRoles, withKnownRoles } from "./accountsCache";
 import { AccountsFilters } from "./AccountsFilters";
 import { AccountsTable } from "./AccountsTable";
+import { ACCOUNT_VERSION_CONFLICT_CODE } from "./accountVersionConflict";
+import { ChangeRoleDialog, type RoleChange } from "./ChangeRoleDialog";
 import {
   hasFilters,
   NO_FILTERS,
@@ -28,11 +34,33 @@ export function AccountsPage() {
   const [params, setParams] = useSearchParams();
   const search = readAccountsSearch(params);
   const isFiltered = hasFilters(search);
+  const knownRoles = useKnownAccountRoles();
+  const showKnownRoles = useCallback(
+    (page: AdminGetAccountsResponse) => withKnownRoles(page, knownRoles),
+    [knownRoles],
+  );
   // The previous page stays on screen while the next one loads, instead of the table blinking out.
   const accounts = useQuery({
     ...getAccountsOptions({ query: toGetAccountsQuery(search) }),
     placeholderData: keepPreviousData,
+    select: showKnownRoles,
   });
+  const options = useQuery({ ...getAccountOptionsOptions(), staleTime: Infinity });
+  const { claims } = useAuth();
+  const [roleChange, setRoleChange] = useState<RoleChange | null>(null);
+  const [isRoleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [noticeToken, setNoticeToken] = useState<string | null>(null);
+
+  const pickRole = (change: RoleChange) => {
+    setNoticeToken(null);
+    setRoleChange(change);
+    setRoleDialogOpen(true);
+  };
+
+  const showConflict = () => {
+    setRoleDialogOpen(false);
+    setNoticeToken(errorCodeToken(ACCOUNT_VERSION_CONFLICT_CODE));
+  };
 
   const navigate = (next: AccountsSearch, { replace }: { replace: boolean }) => {
     const nextParams = writeAccountsSearch(next);
@@ -75,14 +103,30 @@ export function AccountsPage() {
       )}
       {accounts.isPending && <Loader className="accounts-card__loader" />}
 
+      {noticeToken !== null && (
+        <Text size="sm" fw={500} c="var(--text-error)" role="alert" mt="md">
+          {resolveErrorToken(noticeToken)}
+        </Text>
+      )}
+
       {data && data.items.length > 0 && (
         <AccountsTable
           accounts={data.items}
           sortDirection={search.sortDirection}
           isStale={accounts.isPlaceholderData}
+          currentUserId={claims?.sub ?? null}
+          roleTransitions={options.data?.roleTransitions}
           onToggleSort={toggleSort}
+          onPickRole={pickRole}
         />
       )}
+
+      <ChangeRoleDialog
+        opened={isRoleDialogOpen}
+        change={roleChange}
+        onClose={() => setRoleDialogOpen(false)}
+        onConflict={showConflict}
+      />
 
       {data && data.items.length === 0 && (
         <div className="accounts-card__empty">
