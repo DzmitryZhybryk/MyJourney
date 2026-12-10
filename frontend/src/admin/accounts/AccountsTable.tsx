@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AccountListEntry, SortDirectionEnum, UserRoleEnum } from "../../api/sdk";
 import { AccountRoleCell } from "./AccountRoleCell";
-import { labelKeyOf, PLAN_LABEL_KEYS, ROLE_LABEL_KEYS } from "./accountLabels";
+import { PLAN_LABEL_KEYS, ROLE_LABEL_KEYS, useListLabel } from "./accountLabels";
 import type { RoleChange } from "./ChangeRoleDialog";
 
 const EMPTY_CELL = "—";
@@ -36,14 +36,12 @@ export function AccountsTable({
   onPickRole,
 }: AccountsTableProps) {
   const { t } = useTranslation("admin");
+  const listLabel = useListLabel();
   const formatDate = useDateFormat();
   const sortArrow = sortDirection === "desc" ? "↓" : "↑";
 
-  const label = (labelKeys: Readonly<Record<string, string>>, value: string | null) => {
-    if (value === null) return EMPTY_CELL;
-    const key = labelKeyOf(labelKeys, value);
-    return key === null ? value : t(key);
-  };
+  const label = (labelKeys: Readonly<Record<string, string>>, value: string | null) =>
+    value === null ? EMPTY_CELL : listLabel(labelKeys, value);
 
   const consent = (value: boolean | null) => {
     if (value === null) return EMPTY_CELL;

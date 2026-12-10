@@ -13,16 +13,20 @@ export const PLAN_LABEL_KEYS = {
   premium: "accounts.plans.premium",
 } as const satisfies Record<UserPlanEnum, string>;
 
-/** The i18n key of a value from the list, or `null` for a value this build does not know yet. */
-export function labelKeyOf<K extends string>(labelKeys: Readonly<Record<K, string>>, value: string): string | null {
+function labelKeyOf<K extends string>(labelKeys: Readonly<Record<K, string>>, value: string): string | null {
   return Object.hasOwn(labelKeys, value) ? labelKeys[value as K] : null;
 }
 
-/** The label of a role; a role this build does not know yet shows as its raw value. */
-export function useRoleLabel(): (role: string) => string {
+/** The label of a value from the list; a value this build does not know yet shows as its raw value. */
+export function useListLabel(): (labelKeys: Readonly<Record<string, string>>, value: string) => string {
   const { t } = useTranslation("admin");
-  return (role) => {
-    const key = labelKeyOf(ROLE_LABEL_KEYS, role);
-    return key === null ? role : t(key);
+  return (labelKeys, value) => {
+    const key = labelKeyOf(labelKeys, value);
+    return key === null ? value : t(key);
   };
+}
+
+export function useRoleLabel(): (role: string) => string {
+  const listLabel = useListLabel();
+  return (role) => listLabel(ROLE_LABEL_KEYS, role);
 }

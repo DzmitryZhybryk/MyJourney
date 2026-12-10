@@ -33,8 +33,8 @@ interface ChangeRoleDialogProps {
 /**
  * Confirmation before changing an account's role: a role grants rights, one misclick must not.
  *
- * Success and a version conflict both write the role and version from the answer into the list,
- * so the row is right even while the list itself still lags behind.
+ * Success and a version conflict both remember the role and version from the answer; the list
+ * shows them over its own older rows, so the row is right even while the list still lags behind.
  */
 export function ChangeRoleDialog({ opened, change, onClose, onConflict }: ChangeRoleDialogProps) {
   const { t } = useTranslation("admin");

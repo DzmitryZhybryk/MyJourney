@@ -1,60 +1,34 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import { getAccountsQueryKey, type AdminGetAccountsResponse } from "../../api/sdk";
 import { TEST_ACCOUNTS_PAGE } from "../../test/handlers";
-import { writeAccountRole } from "./accountsCache";
+import { withKnownRoles } from "./accountsCache";
 
 const [NEO, SMITH] = TEST_ACCOUNTS_PAGE.items;
-const FIRST_PAGE_KEY = getAccountsQueryKey({ query: { page: 1 } });
-const SECOND_PAGE_KEY = getAccountsQueryKey({ query: { page: 2 } });
 
-function seed(): QueryClient {
-  const queryClient = new QueryClient();
-  queryClient.setQueryData<AdminGetAccountsResponse>(FIRST_PAGE_KEY, TEST_ACCOUNTS_PAGE);
-  queryClient.setQueryData<AdminGetAccountsResponse>(SECOND_PAGE_KEY, { items: [NEO], total: 2 });
-  return queryClient;
-}
+describe("withKnownRoles", () => {
+  it("показывает известную роль и версию в строке со старой версией, не трогая другие строки", () => {
+    const page = withKnownRoles(TEST_ACCOUNTS_PAGE, new Map([[NEO.userId, { role: "user", authVersion: 5 }]]));
 
-function rowsOf(queryClient: QueryClient, userId: string) {
-  return [FIRST_PAGE_KEY, SECOND_PAGE_KEY].flatMap(
-    (key) => queryClient.getQueryData<AdminGetAccountsResponse>(key)?.items.filter((row) => row.userId === userId) ?? [],
-  );
-}
-
-describe("writeAccountRole", () => {
-  it("пишет роль и версию в строку аккаунта на каждой загруженной странице, не трогая другие строки", () => {
-    const queryClient = seed();
-
-    writeAccountRole(queryClient, NEO.userId, { role: "user", authVersion: 5 });
-
-    expect(rowsOf(queryClient, NEO.userId).map(({ role, authVersion }) => ({ role, authVersion }))).toEqual([
-      { role: "user", authVersion: 5 },
-      { role: "user", authVersion: 5 },
-    ]);
-    expect(rowsOf(queryClient, SMITH.userId)).toEqual([SMITH]);
+    expect(page).toEqual({ ...TEST_ACCOUNTS_PAGE, items: [{ ...NEO, role: "user", authVersion: 5 }, SMITH] });
   });
 
   it.each([
     { name: "та же версия", authVersion: 4 },
-    { name: "старая версия", authVersion: 3 },
-  ])("не перезаписывает строку, когда пришла $name", ({ authVersion }) => {
-    const queryClient = seed();
+    { name: "версия новее известной", authVersion: 5 },
+  ])("оставляет строку как есть, когда в ней $name", ({ authVersion }) => {
+    const row = { ...NEO, authVersion };
 
-    writeAccountRole(queryClient, NEO.userId, { role: "user", authVersion });
+    const page = withKnownRoles({ items: [row], total: 1 }, new Map([[NEO.userId, { role: "user", authVersion: 4 }]]));
 
-    expect(rowsOf(queryClient, NEO.userId)).toEqual([NEO, NEO]);
+    expect(page.items).toEqual([row]);
   });
 
-  it("строку без версии перезаписывает любой версией", () => {
-    const queryClient = new QueryClient();
-    queryClient.setQueryData<AdminGetAccountsResponse>(FIRST_PAGE_KEY, {
-      items: [{ ...NEO, authVersion: null }],
-      total: 1,
-    });
+  it("строку без версии показывает с известной ролью", () => {
+    const page = withKnownRoles(
+      { items: [{ ...NEO, authVersion: null }], total: 1 },
+      new Map([[NEO.userId, { role: "user", authVersion: 1 }]]),
+    );
 
-    writeAccountRole(queryClient, NEO.userId, { role: "user", authVersion: 1 });
-
-    expect(rowsOf(queryClient, NEO.userId)).toEqual([{ ...NEO, role: "user", authVersion: 1 }]);
+    expect(page.items).toEqual([{ ...NEO, role: "user", authVersion: 1 }]);
   });
 });

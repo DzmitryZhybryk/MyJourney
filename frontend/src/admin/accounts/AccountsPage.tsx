@@ -1,12 +1,13 @@
 import { Button, Loader, Pagination, Text } from "@mantine/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
 import { errorCodeToken, resolveErrorToken } from "../../api/errors";
-import { getAccountOptionsOptions, getAccountsOptions } from "../../api/sdk";
+import { getAccountOptionsOptions, getAccountsOptions, type AdminGetAccountsResponse } from "../../api/sdk";
 import { useAuth } from "../../auth/useAuth";
+import { useKnownAccountRoles, withKnownRoles } from "./accountsCache";
 import { AccountsFilters } from "./AccountsFilters";
 import { AccountsTable } from "./AccountsTable";
 import { ACCOUNT_VERSION_CONFLICT_CODE } from "./accountVersionConflict";
@@ -33,10 +34,16 @@ export function AccountsPage() {
   const [params, setParams] = useSearchParams();
   const search = readAccountsSearch(params);
   const isFiltered = hasFilters(search);
+  const knownRoles = useKnownAccountRoles();
+  const showKnownRoles = useCallback(
+    (page: AdminGetAccountsResponse) => withKnownRoles(page, knownRoles),
+    [knownRoles],
+  );
   // The previous page stays on screen while the next one loads, instead of the table blinking out.
   const accounts = useQuery({
     ...getAccountsOptions({ query: toGetAccountsQuery(search) }),
     placeholderData: keepPreviousData,
+    select: showKnownRoles,
   });
   const options = useQuery({ ...getAccountOptionsOptions(), staleTime: Infinity });
   const { claims } = useAuth();
