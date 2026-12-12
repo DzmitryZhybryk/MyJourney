@@ -30,6 +30,8 @@
   import); `shared/infra/jwt` verifies (`JWTAccessTokenVerifier`) with `JWT_PUBLIC_KEY` alone, as will an
   extracted service or Centrifugo. `JWT_ALGORITHM` is `Literal["ES256"]`, and `Settings` refuses to start
   unless the two keys are one P-256 pair.
+- In compose only backend containers read the whole `.env`; every other service (Postgres, Grafana,
+  Centrifugo) gets an explicit `environment:` list and no `env_file`.
 - Why: with one HS256 secret whoever verifies can also sign — Centrifugo, facing the internet, could mint an
   admin token, and an extracted domain would need the signing key.
 - Rejected: HS256 with one shared secret (until 2026-12-12) — never chosen deliberately; see Why.
@@ -38,8 +40,10 @@
 - Rejected: RS256 — longer tokens and much slower signing for a smaller security margin.
 - Rejected: ML-DSA (post-quantum) — neither PyJWT nor Centrifugo supports it yet.
 - Rejected: signing in `shared` — every domain could import the signer and mint tokens.
+- Rejected: `env_file: .env` on every service (until 2026-12-12) — never chosen deliberately; it put the
+  signing key into Postgres and Grafana, where a database superuser reads it via `COPY … FROM PROGRAM 'env'`.
 - Revisit when: PyJWT and Centrifugo support ML-DSA.
-- Source: asymmetric access tokens (#92), 2026-12-11
+- Source: asymmetric access tokens (#92), 2026-12-11; compose env scope, PR #276, 2026-12-12
 
 ## A permission is named `<domain>.<resource>.<action>`; the member name is the value upper-cased
 - `media.config.edit` → `MEDIA_CONFIG_EDIT`, `auth.accounts.read` → `AUTH_ACCOUNTS_READ`. The domain is
