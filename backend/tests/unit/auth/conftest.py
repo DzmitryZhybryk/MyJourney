@@ -1,3 +1,5 @@
+from typing import Final
+
 import pytest
 
 from app.auth.application.services.account import AccountService
@@ -6,10 +8,11 @@ from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.application.services.cleanup import CleanupService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
+from app.auth.infra.access_token_signer import JWTAccessTokenSigner
 from app.auth.infra.event_publisher import AuthEventPublisher
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
-from app.shared.infra.jwt.service import JWTService
+from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER
 from tests.fakes import (
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
@@ -19,12 +22,29 @@ from tests.fakes import (
     FakeUsersClient,
 )
 
+_ACCESS_TOKEN_EXPIRE_MINUTES: Final[int] = 15
+
 
 @pytest.fixture
-def token_issuer(deterministic_hasher: Sha256DeterministicHasher, jwt_service: JWTService) -> TokenIssuer:
+def access_token_signer(jwt_key_pair: tuple[str, str]) -> JWTAccessTokenSigner:
+    private_key_pem, _ = jwt_key_pair
+    return JWTAccessTokenSigner(
+        private_key=private_key_pem,
+        algorithm="ES256",
+        issuer=ACCESS_TOKEN_ISSUER,
+        audience=ACCESS_TOKEN_AUDIENCE,
+        access_token_expire_minutes=_ACCESS_TOKEN_EXPIRE_MINUTES,
+    )
+
+
+@pytest.fixture
+def token_issuer(
+    deterministic_hasher: Sha256DeterministicHasher,
+    access_token_signer: JWTAccessTokenSigner,
+) -> TokenIssuer:
     return TokenIssuer(
         deterministic_hasher=deterministic_hasher,
-        access_token_issuer=jwt_service,
+        access_token_signer=access_token_signer,
     )
 
 

@@ -4,29 +4,29 @@ from uuid import UUID
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.shared.infra.jwt.exceptions import InvalidAccessTokenError
-from app.shared.infra.jwt.ports import AccessTokenClaims
-from app.shared.infra.jwt.service import JWTDecodeError, JWTService, get_jwt_service
+from app.shared.infra.jwt.claims import AccessTokenClaims
+from app.shared.infra.jwt.exceptions import InvalidAccessTokenError, JWTDecodeError
+from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier, get_access_token_verifier
 from app.shared.logging import bind_log_context
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def jwt_service_dependency() -> JWTService:
-    return get_jwt_service()
+def access_token_verifier_dependency() -> JWTAccessTokenVerifier:
+    return get_access_token_verifier()
 
 
 async def current_user_claims_dependency(
     *,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    jwt_service: Annotated[JWTService, Depends(jwt_service_dependency)],
+    access_token_verifier: Annotated[JWTAccessTokenVerifier, Depends(access_token_verifier_dependency)],
 ) -> AccessTokenClaims:
     """
-    Декодирует Bearer access-токен и привязывает ``user_id`` к строкам лога запроса.
+    Проверяет Bearer access-токен и привязывает ``user_id`` к строкам лога запроса.
 
     Заголовок ``Authorization: Bearer <token>`` обязателен — отсутствие
-    или невалидный токен (просроченная подпись, искажённый формат, чужой
-    secret, claim неверного типа) приводят к 401 ``InvalidAccessTokenError``.
+    или невалидный токен (истёкший срок, искажённый формат, чужой ключ,
+    издатель или аудитория, claim неверного типа) приводят к 401 ``InvalidAccessTokenError``.
 
     Функция асинхронная намеренно: синхронную зависимость FastAPI выполняет в потоке с копией
     контекста, и привязанный к логу ``user_id`` пропал бы вместе с копией.
@@ -40,7 +40,7 @@ async def current_user_claims_dependency(
 
     Args:
         credentials: Распарсенный ``Authorization`` (или ``None`` если заголовка нет)
-        jwt_service: Сервис подписи/декодирования JWT
+        access_token_verifier: Проверка access-токена
 
     Returns:
         Содержимое токена
@@ -52,7 +52,7 @@ async def current_user_claims_dependency(
         raise InvalidAccessTokenError()
 
     try:
-        claims = jwt_service.decode_access_token(credentials.credentials)
+        claims = access_token_verifier.verify_access_token(credentials.credentials)
     except JWTDecodeError as exc:
         raise InvalidAccessTokenError() from exc
 

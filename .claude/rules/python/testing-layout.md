@@ -57,7 +57,7 @@ consumer:
 - `tests/conftest.py` — suite-wide setup (env bootstrap, the marker hook) and fixtures reused
   across **levels**.
 - `tests/unit/conftest.py` — cross-domain, **unit-only** fixtures: stateless infra built with an
-  explicit test config that bypasses `settings` (`jwt_service` with a literal secret).
+  explicit test config that bypasses `settings` (`access_token_verifier` on a test key pair).
   api and integration cannot reuse these, since the app decodes with `settings`. Also a service on
   fakes that another domain's tests need.
 - `tests/unit/<domain>/conftest.py` — the domain's service-under-test wired on fakes.

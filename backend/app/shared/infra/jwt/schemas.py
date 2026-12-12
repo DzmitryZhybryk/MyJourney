@@ -19,5 +19,7 @@ class AccessTokenPayload(BaseModel):
     plan: str
     email_verified: bool
     permissions: list[str]
+    iss: str
+    aud: str
     iat: int
     exp: int
