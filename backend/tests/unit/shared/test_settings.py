@@ -1,8 +1,11 @@
 import pytest
 from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from cryptography.hazmat.primitives.serialization import BestAvailableEncryption, Encoding, PrivateFormat
 from pydantic import SecretStr, ValidationError
 
-from app.shared.settings import ChallengeSettings, JWTSettings, PostgresSettings
+from app.shared.settings import ChallengeSettings, JWTSignerSettings, JWTVerifierSettings, PostgresSettings, Settings
+from tests.builders import make_pem_key_pair
 
 
 def test_postgres_settings_password_hidden_in_repr_but_present_in_dsn() -> None:
@@ -18,11 +21,106 @@ def test_postgres_settings_password_hidden_in_repr_but_present_in_dsn() -> None:
     assert postgres_settings.postgres_libpq_dsn == "postgresql://user:s3cret-pw@localhost:5432/db"
 
 
-def test_jwt_settings_secret_key_hidden_in_repr() -> None:
-    """Ключ подписи JWT не попадает в repr настроек."""
-    jwt_settings = JWTSettings(JWT_SECRET_KEY=SecretStr("signing-key"))
+def test_jwt_signer_settings_accepts_key_pair_and_hides_private_key_in_repr(jwt_key_pair: tuple[str, str]) -> None:
+    """Пара P-256 принимается, алгоритм — ES256, закрытый ключ не попадает в repr настроек."""
+    private_key_pem, public_key_pem = jwt_key_pair
 
-    assert "signing-key" not in repr(jwt_settings)
+    jwt_settings = JWTSignerSettings(JWT_PRIVATE_KEY=SecretStr(private_key_pem), JWT_PUBLIC_KEY=public_key_pem)
+
+    assert jwt_settings.JWT_ALGORITHM == "ES256"
+    assert private_key_pem not in repr(jwt_settings)
+
+
+def test_jwt_verifier_settings_accepts_public_key_without_private_key(jwt_key_pair: tuple[str, str]) -> None:
+    """Для проверки токенов хватает открытого ключа: закрытого настройки не требуют."""
+    _, public_key_pem = jwt_key_pair
+
+    verifier_settings = JWTVerifierSettings(JWT_PUBLIC_KEY=public_key_pem)
+
+    assert public_key_pem == verifier_settings.JWT_PUBLIC_KEY
+
+
+@pytest.mark.parametrize("unreadable_field", ["JWT_PRIVATE_KEY", "JWT_PUBLIC_KEY"])
+def test_jwt_signer_settings_unreadable_key_raises(jwt_key_pair: tuple[str, str], unreadable_field: str) -> None:
+    """Один из ключей не читается как PEM → настройки не собираются, ошибка называет этот ключ."""
+    private_key_pem, public_key_pem = jwt_key_pair
+    fields = {"JWT_PRIVATE_KEY": private_key_pem, "JWT_PUBLIC_KEY": public_key_pem, unreadable_field: "not-a-pem"}
+
+    with pytest.raises(
+        ValidationError,
+        match=f"{unreadable_field} не читается как PEM: сгенерируй пару через `make jwt-keys`",
+    ):
+        JWTSignerSettings.model_validate(fields)
+
+
+def test_jwt_signer_settings_passphrase_protected_private_key_raises() -> None:
+    """Закрытый ключ под паролем не читается: пароль настройкам не передать."""
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    _, public_key_pem = make_pem_key_pair(private_key)
+    encrypted_private_key_pem = private_key.private_bytes(
+        Encoding.PEM,
+        PrivateFormat.PKCS8,
+        BestAvailableEncryption(b"passphrase"),
+    ).decode()
+
+    with pytest.raises(ValidationError, match="JWT_PRIVATE_KEY не читается как PEM"):
+        JWTSignerSettings(JWT_PRIVATE_KEY=SecretStr(encrypted_private_key_pem), JWT_PUBLIC_KEY=public_key_pem)
+
+
+@pytest.mark.parametrize(
+    "private_key",
+    [ec.generate_private_key(ec.SECP384R1()), ed25519.Ed25519PrivateKey.generate()],
+    ids=["ec-p384", "ed25519"],
+)
+def test_jwt_verifier_settings_key_not_p256_raises(
+    private_key: ec.EllipticCurvePrivateKey | ed25519.Ed25519PrivateKey,
+) -> None:
+    """Открытый ключ читается, но это не EC P-256 → настройки не собираются."""
+    _, public_key_pem = make_pem_key_pair(private_key)
+
+    with pytest.raises(
+        ValidationError, match="JWT_PUBLIC_KEY — не ключ EC P-256: сгенерируй пару через `make jwt-keys`"
+    ):
+        JWTVerifierSettings(JWT_PUBLIC_KEY=public_key_pem)
+
+
+@pytest.mark.parametrize(
+    "foreign_private_key",
+    [
+        ec.generate_private_key(ec.SECP256R1()),
+        ec.generate_private_key(ec.SECP384R1()),
+        ed25519.Ed25519PrivateKey.generate(),
+    ],
+    ids=["ec-p256", "ec-p384", "ed25519"],
+)
+def test_jwt_signer_settings_private_key_from_other_pair_raises(
+    jwt_key_pair: tuple[str, str],
+    foreign_private_key: ec.EllipticCurvePrivateKey | ed25519.Ed25519PrivateKey,
+) -> None:
+    """Закрытый ключ не от этого открытого → настройки не собираются, а не 401 на каждый запрос."""
+    _, public_key_pem = jwt_key_pair
+    foreign_private_key_pem, _ = make_pem_key_pair(foreign_private_key)
+
+    with pytest.raises(ValidationError, match="не одна пара: сгенерируй её через `make jwt-keys`"):
+        JWTSignerSettings(JWT_PRIVATE_KEY=SecretStr(foreign_private_key_pem), JWT_PUBLIC_KEY=public_key_pem)
+
+
+def test_jwt_verifier_settings_algorithm_other_than_es256_raises(jwt_key_pair: tuple[str, str]) -> None:
+    """Алгоритм подписи не переключается: любое значение, кроме ES256, отклоняется."""
+    _, public_key_pem = jwt_key_pair
+
+    with pytest.raises(ValidationError, match="ES256"):
+        JWTVerifierSettings.model_validate({"JWT_PUBLIC_KEY": public_key_pem, "JWT_ALGORITHM": "HS256"})
+
+
+def test_settings_rejected_value_absent_from_error_text() -> None:
+    """Отклонённое значение не печатается в тексте ошибки старта — секрет не уходит в лог."""
+    leaked_value = "leaked-secret-value"
+
+    with pytest.raises(ValidationError, match="CHALLENGE_CODE_ENCRYPTION_KEY должен быть ключом Fernet") as exc_info:
+        Settings(CHALLENGE_CODE_ENCRYPTION_KEY=leaked_value)
+
+    assert leaked_value not in str(exc_info.value)
 
 
 def test_challenge_settings_accepts_fernet_key_and_hides_it_in_repr() -> None:

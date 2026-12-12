@@ -3,6 +3,8 @@ import hashlib
 from typing import Final
 from uuid import UUID, uuid4
 
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
@@ -44,6 +46,8 @@ LONDON_POINT: Final[GeoPoint] = GeoPoint(
 CITY_CSV_HEADER: Final[str] = "external_id,name_en,name_ru,country_code,latitude,longitude,population"
 PLACE_CSV_HEADER: Final[str] = "external_id,kind,name_en,name_ru,country_codes,latitude,longitude,notability"
 THRESHOLD_MARGIN: Final[dt.timedelta] = dt.timedelta(hours=1)
+ACCESS_TOKEN_ISSUER: Final[str] = "test-issuer"
+ACCESS_TOKEN_AUDIENCE: Final[str] = "test-audience"
 
 
 def make_password(hash: str = "argon2-hash") -> Password:
@@ -371,6 +375,13 @@ def make_account_profile_part(
         terms_accepted_at=terms_accepted_at,
         version=version,
     )
+
+
+def make_pem_key_pair(private_key: ec.EllipticCurvePrivateKey | ed25519.Ed25519PrivateKey) -> tuple[str, str]:
+    """Закрытый (PKCS8, без пароля) и открытый ключ в PEM — в том виде, в каком их пишет ``make jwt-keys``."""
+    private_key_pem = private_key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
+    public_key_pem = private_key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
+    return private_key_pem, public_key_pem
 
 
 def make_account_filters(

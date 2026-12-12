@@ -1,8 +1,8 @@
 """
 Фикстуры unit-уровня, нужные больше чем одному домену.
 
-``jwt_service`` собран с литеральным секретом в обход ``settings``; api-уровень его переиспользовать не
-может — приложение декодирует токен секретом из ``settings``.
+``access_token_verifier`` собран на паре ключей ``jwt_key_pair`` в обход ``settings``; api-уровень его
+переиспользовать не может — приложение проверяет токен ключом из ``settings``.
 """
 
 import importlib
@@ -12,36 +12,33 @@ from types import ModuleType
 from typing import Final
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from app.geo.application.services.city import CityService
-from app.shared.infra.jwt.service import JWTService
+from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from app.users.application.services.user import UserService
 from app.users.infra.event_publisher import UserEventPublisher
+from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, make_pem_key_pair
 from tests.fakes import FakeEventPublisher, FakeGeoUnitOfWork, FakeUserUnitOfWork
 
 # tests/unit/<этот файл> → backend/
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
-_JWT_SECRET: Final[str] = "unit-test-secret-at-least-32-bytes-long"
-_JWT_ALGORITHM: Final[str] = "HS256"
-_ACCESS_TOKEN_EXPIRE_MINUTES: Final[int] = 15
 
 
 @pytest.fixture
-def jwt_secret() -> str:
-    return _JWT_SECRET
+def jwt_key_pair() -> tuple[str, str]:
+    """Закрытый и открытый ключ ES256 в PEM — пара, которой подписывают и проверяют токены теста."""
+    return make_pem_key_pair(ec.generate_private_key(ec.SECP256R1()))
 
 
 @pytest.fixture
-def jwt_algorithm() -> str:
-    return _JWT_ALGORITHM
-
-
-@pytest.fixture
-def jwt_service() -> JWTService:
-    return JWTService(
-        secret=_JWT_SECRET,
-        algorithm=_JWT_ALGORITHM,
-        access_token_expire_minutes=_ACCESS_TOKEN_EXPIRE_MINUTES,
+def access_token_verifier(jwt_key_pair: tuple[str, str]) -> JWTAccessTokenVerifier:
+    _, public_key_pem = jwt_key_pair
+    return JWTAccessTokenVerifier(
+        public_key=public_key_pem,
+        algorithm="ES256",
+        issuer=ACCESS_TOKEN_ISSUER,
+        audience=ACCESS_TOKEN_AUDIENCE,
     )
 
 

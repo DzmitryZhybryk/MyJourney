@@ -9,7 +9,7 @@ from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.infra.jwt import PermissionEnum
-from app.shared.infra.jwt.service import JWTService
+from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from tests.builders import make_user_credentials
 
 _TTL_DAYS: Final[int] = 2
@@ -65,7 +65,7 @@ def test_issue_refresh_token_secret_is_unpredictable(token_issuer: TokenIssuer) 
 
 def test_build_token_pair_access_token_decodes_back_to_user(
     token_issuer: TokenIssuer,
-    jwt_service: JWTService,
+    access_token_verifier: JWTAccessTokenVerifier,
 ) -> None:
     """Access-токен декодируется обратно в user_id; refresh-секрет и срок пробрасываются."""
     user_credentials_entity = make_user_credentials()
@@ -81,7 +81,7 @@ def test_build_token_pair_access_token_decodes_back_to_user(
         refresh_token_entity=refresh_token_entity,
     )
 
-    claims = jwt_service.decode_access_token(pair.access_token.get_secret_value())
+    claims = access_token_verifier.verify_access_token(pair.access_token.get_secret_value())
     assert claims.user_id == user_credentials_entity.user_id
     assert pair.refresh_token.secret.get_secret_value() == refresh_secret
     assert pair.refresh_token.expires_at == refresh_token_entity.expires_at
@@ -110,7 +110,7 @@ def test_build_token_pair_access_token_decodes_back_to_user(
 )
 def test_build_token_pair_access_token_carries_role_plan_and_expanded_permissions(
     token_issuer: TokenIssuer,
-    jwt_service: JWTService,
+    access_token_verifier: JWTAccessTokenVerifier,
     role: UserRoleEnum,
     plan: UserPlanEnum,
     expected_permissions: frozenset[str],
@@ -129,7 +129,7 @@ def test_build_token_pair_access_token_carries_role_plan_and_expanded_permission
         refresh_token_entity=refresh_token_entity,
     )
 
-    claims = jwt_service.decode_access_token(pair.access_token.get_secret_value())
+    claims = access_token_verifier.verify_access_token(pair.access_token.get_secret_value())
     assert claims.role == role.value
     assert claims.plan == plan.value
     assert claims.permissions == expected_permissions

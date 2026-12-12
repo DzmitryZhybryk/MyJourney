@@ -1,6 +1,6 @@
 .PHONY: help hooks check test test-back test-front test-integration test-e2e test-e2e-dev e2e-clean test-infra \
         run watch stop restart logs ps prod-config prod-pull prod-up prod-down prod-set-admin-role \
-        migrate-create migrate-upgrade migrate-downgrade migrate-history migrate-current geo-load set-admin-role
+        migrate-create migrate-upgrade migrate-downgrade migrate-history migrate-current geo-load set-admin-role jwt-keys
 
 .DEFAULT_GOAL := help
 
@@ -100,6 +100,15 @@ geo-load: ## Догрузить недостающие датасеты газе
 set-admin-role: ## Сделать аккаунт первым админом в дев-стеке: make set-admin-role email=<email>
 	@test -n "$(email)" || (echo "usage: make set-admin-role email=<email>" && exit 1)
 	@$(COMPOSE) exec app python -m app.auth.scripts.set_admin_role --email "$(email)"
+
+# Пустая строка первой: дописывание в .env без перевода строки в конце не склеит его последнюю строку с ключом.
+# named_curve: LibreSSL (/usr/bin/openssl на macOS) иначе пишет явные параметры кривой, их не разбирает Go (Centrifugo).
+jwt-keys: ## Пара ключей ES256 для access-токенов строками .env: make jwt-keys >> .env
+	@set -e; \
+	key="$$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve)"; \
+	echo; \
+	printf 'JWT_PRIVATE_KEY="%s"\n' "$$key"; \
+	printf 'JWT_PUBLIC_KEY="%s"\n' "$$(printf '%s\n' "$$key" | openssl pkey -pubout)"
 
 # --- Prod-стек (образы из GHCR; .env с прод-секретами лежит на сервере) ---
 prod-config: ## Валидация прод-compose (раскрытие anchor + проверка)

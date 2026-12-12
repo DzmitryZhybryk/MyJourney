@@ -10,7 +10,9 @@
    Значения — мусорные заглушки, чтобы ``Settings()`` не падал на коллекции;
    unit-тесты читают конфиг из конструктора, а не из синглтона (см.
    ``.claude/rules/python/testing.md``). ``setdefault`` оставляет приоритет за
-   реальным окружением/CI.
+   реальным окружением/CI. Исключение — ключи JWT: ``Settings`` проверяет, что это
+   пара P-256, поэтому пара генерируется здесь же. Билдер ``make_pem_key_pair``
+   здесь не годится: ``tests.builders`` импортирует ``app`` раньше bootstrap.
 2. **Авто-маркировка** — хук ``pytest_collection_modifyitems`` проставляет маркеры
    по пути файла (подробности — в его докстринге).
 """
@@ -19,7 +21,10 @@ import os
 from typing import Final
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
+_JWT_SIGNING_KEY: Final[ec.EllipticCurvePrivateKey] = ec.generate_private_key(ec.SECP256R1())
 _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "POSTGRES_USER": "test",
     "POSTGRES_PASSWORD": "test",
@@ -27,7 +32,10 @@ _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "HOST": "localhost",
     "PORT": "8000",
     "ENVIRONMENT": "local",
-    "JWT_SECRET_KEY": "test-secret-key-at-least-32-bytes-long",
+    "JWT_PRIVATE_KEY": _JWT_SIGNING_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode(),
+    "JWT_PUBLIC_KEY": _JWT_SIGNING_KEY.public_key()
+    .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    .decode(),
     "CHALLENGE_CODE_ENCRYPTION_KEY": "oh_PRYy2ap1CNNTxWoeJY-mNqAOYdnFYPEB7df0H63k=",
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
