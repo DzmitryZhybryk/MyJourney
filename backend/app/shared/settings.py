@@ -1,9 +1,12 @@
 from functools import cache
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal, Self
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.fernet import Fernet
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import load_pem_private_key, load_pem_public_key
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.shared.enums import AppEnvEnum
@@ -88,10 +91,82 @@ class WebSettings(BaseModel):
     RELOAD: bool = False
 
 
-class JWTSettings(BaseModel):
-    JWT_SECRET_KEY: SecretStr
-    JWT_ALGORITHM: str = "HS256"
+class JWTVerifierSettings(BaseModel):
+    """
+    Проверка access-токенов — только открытый ключ.
+
+    Отдельно от подписи, чтобы процесс, который токены не выпускает, собирал настройки без закрытого ключа.
+    """
+
+    JWT_PUBLIC_KEY: str
+    JWT_ALGORITHM: Literal["ES256"] = "ES256"
+    JWT_ISSUER: str = "myjourney-auth"
+    JWT_AUDIENCE: str = "myjourney-api"
+
+    @field_validator("JWT_PUBLIC_KEY")
+    @classmethod
+    def _ensure_p256_public_key(cls, value: str) -> str:
+        """
+        Проверяет, что открытый ключ access-токенов — EC P-256 в PEM.
+
+        Scenarios:
+            - запуск процесса, проверяющего токены: негодный ключ останавливает старт, а не даёт 401 на каждый запрос
+
+        Args:
+            value: Открытый ключ из окружения
+
+        Returns:
+            Тот же ключ
+
+        Raises:
+            ValueError: Ключ не читается как PEM или не EC P-256
+        """
+        try:
+            public_key = load_pem_public_key(value.encode())
+        except (ValueError, TypeError, UnsupportedAlgorithm) as error:
+            message = "JWT_PUBLIC_KEY не читается как PEM: сгенерируй пару через `make jwt-keys`"
+            raise ValueError(message) from error
+
+        is_p256 = isinstance(public_key, ec.EllipticCurvePublicKey) and isinstance(public_key.curve, ec.SECP256R1)
+        if not is_p256:
+            message = "JWT_PUBLIC_KEY — не ключ EC P-256: сгенерируй пару через `make jwt-keys`"
+            raise ValueError(message)
+
+        return value
+
+
+class JWTSignerSettings(JWTVerifierSettings):
+    """Подпись access-токенов: закрытый ключ из одной пары с открытым и срок жизни токена."""
+
+    JWT_PRIVATE_KEY: SecretStr
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+
+    @model_validator(mode="after")
+    def _ensure_key_pair(self) -> Self:
+        """
+        Проверяет, что закрытый ключ access-токенов — из одной пары с открытым.
+
+        Scenarios:
+            - запуск процесса, выпускающего токены: ключи не из одной пары останавливают старт, а не дают 401 на
+              каждый запрос
+
+        Returns:
+            Те же настройки
+
+        Raises:
+            ValueError: Закрытый ключ не читается как PEM или не из одной пары с открытым
+        """
+        try:
+            private_key = load_pem_private_key(self.JWT_PRIVATE_KEY.get_secret_value().encode(), password=None)
+        except (ValueError, TypeError, UnsupportedAlgorithm) as error:
+            message = "JWT_PRIVATE_KEY не читается как PEM: сгенерируй пару через `make jwt-keys`"
+            raise ValueError(message) from error
+
+        if private_key.public_key() != load_pem_public_key(self.JWT_PUBLIC_KEY.encode()):
+            message = "JWT_PRIVATE_KEY и JWT_PUBLIC_KEY — не одна пара: сгенерируй её через `make jwt-keys`"
+            raise ValueError(message)
+
+        return self
 
 
 class ResendSettings(BaseModel):
@@ -163,14 +238,14 @@ class ProcrastinateSettings(PostgresSettings):
 class Settings(
     BaseSettings,
     WebSettings,
-    JWTSettings,
+    JWTSignerSettings,
     ResendSettings,
     ChallengeSettings,
     GeoDatasetsSettings,
     MediaStorageSettings,
     ProcrastinateSettings,
 ):
-    model_config = SettingsConfigDict(frozen=True, env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(frozen=True, env_file=".env", extra="ignore", hide_input_in_errors=True)
 
 
 @cache

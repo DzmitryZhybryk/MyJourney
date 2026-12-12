@@ -4,12 +4,13 @@ from uuid import UUID
 
 from pydantic import SecretStr
 
+from app.auth.application.ports.access_token_signer import AccessTokenSignerPort
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.schemas.results import IssuedRefreshToken, TokenPair
 from app.auth.domain.entities import RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.permissions import expand_permissions
 from app.shared.infra.crypto import DeterministicHasherPort
-from app.shared.infra.jwt import AccessTokenClaims, AccessTokenIssuerPort
+from app.shared.infra.jwt import AccessTokenClaims
 
 _REFRESH_TOKEN_SECRET_BYTES: Final[int] = 32
 
@@ -27,10 +28,10 @@ class TokenIssuer:
         self,
         *,
         deterministic_hasher: DeterministicHasherPort,
-        access_token_issuer: AccessTokenIssuerPort,
+        access_token_signer: AccessTokenSignerPort,
     ) -> None:
         self._deterministic_hasher = deterministic_hasher
-        self._access_token_issuer = access_token_issuer
+        self._access_token_signer = access_token_signer
 
     def hash_refresh_secret(self, refresh_secret: str) -> str:
         """
@@ -111,7 +112,7 @@ class TokenIssuer:
         Returns:
             Готовый к отдаче через presentation-слой результат
         """
-        access_token = self._access_token_issuer.create_access_token(
+        access_token = self._access_token_signer.sign_access_token(
             AccessTokenClaims(
                 user_id=user_credentials_entity.user_id,
                 role=user_credentials_entity.role.value,

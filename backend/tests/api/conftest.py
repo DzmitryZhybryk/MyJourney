@@ -9,10 +9,11 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.domain.entities import UserCredentialsEntity
+from app.auth.infra.access_token_signer import get_access_token_signer
 from app.main import create_app, create_default_app
 from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
-from app.shared.infra.jwt import AccessTokenClaims, get_jwt_service
+from app.shared.infra.jwt import AccessTokenClaims
 from app.shared.schemas.base import BFastAPI
 from app.shared.types import DictStrAny
 from tests.builders import make_refresh_token
@@ -111,12 +112,12 @@ def past() -> dt.datetime:
 @pytest.fixture
 def mint_access_token() -> Callable[..., str]:
     """
-    Фабрика валидных access-токенов через реальный ``get_jwt_service()``.
+    Фабрика валидных access-токенов через реальный ``get_access_token_signer()``.
 
-    Токен подписывается тем же секретом из ``settings``, которым приложение его и декодит,
-    поэтому Bearer проходит настоящий ``current_user_id_dependency`` без override'а.
+    Токен подписывается закрытым ключом из ``settings``, а приложение проверяет его открытым ключом
+    оттуда же, поэтому Bearer проходит настоящий ``current_user_id_dependency`` без override'а.
     """
-    jwt_service = get_jwt_service()
+    access_token_signer = get_access_token_signer()
 
     def _mint(
         *,
@@ -126,7 +127,7 @@ def mint_access_token() -> Callable[..., str]:
         permissions: frozenset[str] = frozenset(),
         email_verified: bool = False,
     ) -> str:
-        return jwt_service.create_access_token(
+        return access_token_signer.sign_access_token(
             AccessTokenClaims(
                 user_id=user_id,
                 role=role,
@@ -149,7 +150,7 @@ def issue_access_token(deterministic_hasher: Sha256DeterministicHasher) -> Calla
     """
     token_issuer = TokenIssuer(
         deterministic_hasher=deterministic_hasher,
-        access_token_issuer=get_jwt_service(),
+        access_token_signer=get_access_token_signer(),
     )
 
     def _issue(user_credentials_entity: UserCredentialsEntity) -> str:

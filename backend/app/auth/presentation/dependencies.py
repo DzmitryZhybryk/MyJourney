@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.application.ports.access_token_signer import AccessTokenSignerPort
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
@@ -10,6 +11,7 @@ from app.auth.application.services.auth_config import AuthConfigService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.exceptions import InvalidRefreshTokenError
+from app.auth.infra.access_token_signer import get_access_token_signer
 from app.auth.infra.clients.internal_users_client import InternalUsersClient
 from app.auth.infra.event_publisher import AuthEventPublisher
 from app.auth.infra.uow import AuthUnitOfWork
@@ -25,8 +27,6 @@ from app.shared.infra.crypto import (
     get_sha256_deterministic_hasher,
 )
 from app.shared.infra.db.postgres.dependency import db_session_dependency
-from app.shared.infra.jwt.dependency import jwt_service_dependency
-from app.shared.infra.jwt.service import JWTService
 from app.shared.infra.procrastinate import TaskBusPort
 from app.shared.infra.procrastinate.bus import ProcrastinateTaskBus
 from app.shared.schemas.base import BFastAPI
@@ -104,6 +104,19 @@ def deterministic_hasher_dependency() -> DeterministicHasherPort:
     return get_sha256_deterministic_hasher()
 
 
+def access_token_signer_dependency() -> AccessTokenSignerPort:
+    """
+    Возвращает подпись access-токенов.
+
+    Stateless singleton на процесс (см. ``get_access_token_signer``).
+    Через override этой dependency тесты подменяют реализацию.
+
+    Scenarios:
+        - выдача пары токенов: регистрация, вход, обновление сессии
+    """
+    return get_access_token_signer()
+
+
 def optional_refresh_secret_dependency(request: Request) -> str | None:
     """
     Возвращает plaintext-секрет refresh-токена из cookie или ``None``: выход идемпотентен и
@@ -167,11 +180,11 @@ def auth_config_service_dependency(
 def token_issuer_dependency(
     *,
     deterministic_hasher: Annotated[DeterministicHasherPort, Depends(deterministic_hasher_dependency)],
-    jwt_service: Annotated[JWTService, Depends(jwt_service_dependency)],
+    access_token_signer: Annotated[AccessTokenSignerPort, Depends(access_token_signer_dependency)],
 ) -> TokenIssuer:
     return TokenIssuer(
         deterministic_hasher=deterministic_hasher,
-        access_token_issuer=jwt_service,
+        access_token_signer=access_token_signer,
     )
 
 

@@ -19,3 +19,7 @@ class InvalidAccessTokenError(UnauthenticatedError):
 
     code = "auth.invalid_access_token"
     message = "Невалидный или истёкший access-токен"
+
+
+class JWTDecodeError(Exception):
+    """Access-токен не прошёл проверку — подпись/exp/издатель/аудитория/формат."""

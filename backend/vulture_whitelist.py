@@ -93,7 +93,9 @@ _.WATER
 # DTO карты путешествий: поле читает pydantic через from_attributes при сборке ответа.
 _.cities
 
-# Payload access-токена: поля читает model_dump при выпуске и PyJWT при проверке срока.
+# Payload access-токена: поля читает model_dump при выпуске и PyJWT при проверке срока, издателя и аудитории.
+_.iss
+_.aud
 _.iat
 _.exp
 
