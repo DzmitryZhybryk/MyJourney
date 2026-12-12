@@ -133,18 +133,20 @@ def test_verify_access_token_foreign_key_signature_raises(access_token_verifier:
 
 
 def test_verify_access_token_unsigned_raises(access_token_verifier: JWTAccessTokenVerifier) -> None:
-    """Токен с ``alg: none`` и пустой подписью → JWTDecodeError."""
+    """Токен с ``alg: none`` → JWTDecodeError: его отвергает пин ES256, а не проверка ключа в PyJWT."""
     token = jwt.encode({"sub": str(uuid4()), **_VALID_CLAIMS}, "", algorithm="none")
 
-    with pytest.raises(JWTDecodeError):
+    with pytest.raises(JWTDecodeError) as exc_info:
         access_token_verifier.verify_access_token(token)
+
+    assert isinstance(exc_info.value.__cause__, jwt.InvalidAlgorithmError)
 
 
 def test_verify_access_token_hs256_keyed_with_public_key_raises(
     access_token_verifier: JWTAccessTokenVerifier,
     jwt_key_pair: tuple[str, str],
 ) -> None:
-    """Подмена алгоритма: HS256, где секрет HMAC — открытый ключ, → JWTDecodeError."""
+    """HS256, где секрет HMAC — открытый ключ, → JWTDecodeError: его отвергает пин ES256, а не проверка ключа."""
     _, public_key_pem = jwt_key_pair
     payload = {"sub": str(uuid4()), **_VALID_CLAIMS}
     signing_input = (
@@ -156,8 +158,10 @@ def test_verify_access_token_hs256_keyed_with_public_key_raises(
     token = (signing_input + b"." + signature).decode()
     assert jwt.decode(token, options={"verify_signature": False}) == payload
 
-    with pytest.raises(JWTDecodeError):
+    with pytest.raises(JWTDecodeError) as exc_info:
         access_token_verifier.verify_access_token(token)
+
+    assert isinstance(exc_info.value.__cause__, jwt.InvalidAlgorithmError)
 
 
 def test_verify_access_token_expired_raises(
