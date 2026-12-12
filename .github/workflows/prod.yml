@@ -77,9 +77,10 @@ jobs:
         run: npx playwright install --with-deps
 
       # e2e-стек ждёт корневой .env (env_file: .env в ops/docker-compose.base.yaml). В репозитории
-      # .env нет (в .gitignore) — кладём тестовые значения из ops/.env.e2e (не секреты, tmpfs-БД).
+      # .env нет (в .gitignore) — кладём тестовые значения из ops/.env.e2e (не секреты, tmpfs-БД)
+      # и одноразовую пару ключей JWT.
       - name: Provide .env for ephemeral e2e stack (test-only values)
-        run: cp ops/.env.e2e .env
+        run: cp ops/.env.e2e .env && make jwt-keys >> .env
 
       # geo-load e2e-стека берёт датасет мест из backend/.geo-cache и качает с GitHub Releases
       # только при промахе. Ключ — манифест: новый датасет = новый ключ.

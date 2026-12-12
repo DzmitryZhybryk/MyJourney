@@ -1,9 +1,12 @@
 from functools import cache
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal, Self
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.fernet import Fernet
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import load_pem_private_key, load_pem_public_key
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.shared.enums import AppEnvEnum
@@ -89,9 +92,40 @@ class WebSettings(BaseModel):
 
 
 class JWTSettings(BaseModel):
-    JWT_SECRET_KEY: SecretStr
-    JWT_ALGORITHM: str = "HS256"
+    JWT_PRIVATE_KEY: SecretStr
+    JWT_PUBLIC_KEY: str
+    JWT_ALGORITHM: Literal["ES256"] = "ES256"
+    JWT_ISSUER: str = "myjourney-auth"
+    JWT_AUDIENCE: str = "myjourney-api"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+
+    @model_validator(mode="after")
+    def _ensure_key_pair(self) -> Self:
+        """
+        Проверяет, что ключи access-токенов — пара EC P-256.
+
+        Scenarios:
+            - запуск API и воркера: ключи не из одной пары останавливают старт, а не дают 401 на каждый запрос
+
+        Returns:
+            Те же настройки
+
+        Raises:
+            ValueError: Ключ не читается как PEM, не EC P-256 или ключи не из одной пары
+        """
+        try:
+            private_key = load_pem_private_key(self.JWT_PRIVATE_KEY.get_secret_value().encode(), password=None)
+            public_key = load_pem_public_key(self.JWT_PUBLIC_KEY.encode())
+        except (ValueError, TypeError, UnsupportedAlgorithm) as error:
+            message = "JWT_PRIVATE_KEY или JWT_PUBLIC_KEY не читается как PEM: сгенерируй пару через `make jwt-keys`"
+            raise ValueError(message) from error
+
+        is_p256 = isinstance(private_key, ec.EllipticCurvePrivateKey) and isinstance(private_key.curve, ec.SECP256R1)
+        if not is_p256 or private_key.public_key() != public_key:
+            message = "JWT_PRIVATE_KEY и JWT_PUBLIC_KEY — не пара EC P-256: сгенерируй её через `make jwt-keys`"
+            raise ValueError(message)
+
+        return self
 
 
 class ResendSettings(BaseModel):
@@ -170,7 +204,7 @@ class Settings(
     MediaStorageSettings,
     ProcrastinateSettings,
 ):
-    model_config = SettingsConfigDict(frozen=True, env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(frozen=True, env_file=".env", extra="ignore", hide_input_in_errors=True)
 
 
 @cache

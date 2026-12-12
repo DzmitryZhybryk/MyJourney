@@ -71,10 +71,12 @@ async def test_guarded_route_malformed_permissions_claim_returns_401(
             "plan": "free",
             "email_verified": True,
             "permissions": guarded_permission,
+            "iss": settings.JWT_ISSUER,
+            "aud": settings.JWT_AUDIENCE,
             "iat": int(now.timestamp()),
             "exp": int((now + dt.timedelta(minutes=5)).timestamp()),
         },
-        settings.JWT_SECRET_KEY.get_secret_value(),
+        settings.JWT_PRIVATE_KEY.get_secret_value(),
         algorithm=settings.JWT_ALGORITHM,
     )
 

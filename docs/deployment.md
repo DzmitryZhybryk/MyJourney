@@ -87,7 +87,7 @@ cp .env.example .env
 
 ```bash
 # сгенерировать секреты
-openssl rand -hex 32      # -> JWT_SECRET_KEY
+make jwt-keys >> .env     # -> JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (пара ES256, сразу в .env)
 openssl rand -base64 32 | tr '+/' '-_'   # -> CHALLENGE_CODE_ENCRYPTION_KEY
 openssl rand -base64 32   # -> POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD
 ```
