@@ -1,36 +1,32 @@
-"""
-Фикстура-фабрика ``BaseHTTPClient`` для unit-тестов HTTP-клиента.
-
-Создаёт клиентов на общий тест-``base_url`` и гарантированно закрывает каждый
-(``aclose``) в teardown — раньше это делали вручную лишь 2 из ~11 тестов, остальные
-текли. Тест зовёт ``make_http_client()`` после ``install_mock_transport(handler)``.
-"""
+"""``make_http_client()`` зовётся после ``install_mock_transport(handler)``: тот подменяет конструктор клиента httpx."""
 
 from collections.abc import AsyncIterator, Callable
+from typing import Final
 
 import pytest
 
 from app.shared.infra.http.client import BaseHTTPClient
 from app.shared.infra.http.config import HTTPClientConfig
 
-_BASE_URL = "https://api.example.test"
+_BASE_URL: Final[str] = "https://api.example.test"
 
 
 @pytest.fixture
-async def make_http_client() -> AsyncIterator[Callable[[], BaseHTTPClient]]:
+async def make_http_client() -> AsyncIterator[Callable[..., BaseHTTPClient]]:
     """
-    Возвращает ``make()`` — фабрику ``BaseHTTPClient`` на тест-``base_url``.
+    Возвращает ``make(client_class=BaseHTTPClient)`` — фабрику клиента на тест-``base_url``.
 
     Каждый созданный клиент регистрируется и закрывается (``aclose``) в teardown,
-    поэтому тесту не нужно звать ``aclose`` вручную.
+    поэтому тесту не нужно звать ``aclose`` вручную. ``client_class`` — подкласс
+    со своими правилами провайдера, если тест проверяет их.
 
     Returns:
-        Callable без аргументов, возвращающий свежий ``BaseHTTPClient``
+        Фабрика, возвращающая свежий клиент
     """
     clients: list[BaseHTTPClient] = []
 
-    def _make() -> BaseHTTPClient:
-        client = BaseHTTPClient(config=HTTPClientConfig(base_url=_BASE_URL))
+    def _make(client_class: type[BaseHTTPClient] = BaseHTTPClient) -> BaseHTTPClient:
+        client = client_class(config=HTTPClientConfig(base_url=_BASE_URL))
         clients.append(client)
         return client
 

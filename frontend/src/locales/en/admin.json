@@ -1,0 +1,133 @@
+{
+  "title": "Admin",
+  "sections": {
+    "mediaConfig": "Upload rules",
+    "authConfig": "Codes and sessions",
+    "accounts": "Accounts"
+  },
+  "authConfig": {
+    "loadError": "Couldn't load the settings. Reload the page.",
+    "groups": {
+      "emailVerification": "Email verification code",
+      "refreshToken": "Sessions"
+    },
+    "rules": {
+      "codeTtl": "Code is valid for",
+      "maxAttempts": "Entry attempts",
+      "resendCooldown": "Resend allowed after",
+      "codeRetention": "Expired code kept for",
+      "sessionTtl": "Idle session lasts",
+      "sessionRetention": "Expired session kept for"
+    },
+    "hints": {
+      "codeTtl": "For new and resent codes",
+      "maxAttempts": "Right away, codes already sent included",
+      "resendCooldown": "From the next send",
+      "retention": "From the nightly cleanup",
+      "sessionTtl": "At each session's next refresh"
+    }
+  },
+  "accounts": {
+    "loadError": "Couldn't load the accounts. Reload the page.",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "pagination": "Account list pages",
+    "filters": {
+      "region": "Account filters",
+      "email": "Email",
+      "emailPlaceholder": "Part of the address",
+      "name": "Name",
+      "namePlaceholder": "Part of the name",
+      "role": "Role",
+      "anyRole": "All roles",
+      "consent": "Marketing emails",
+      "consentAny": "All",
+      "consentYes": "Yes",
+      "consentNo": "No",
+      "includeDeleted": "Show deleted",
+      "reset": "Reset filters"
+    },
+    "columns": {
+      "account": "Email and username",
+      "name": "Name",
+      "role": "Role",
+      "plan": "Plan",
+      "emailVerified": "Email verified",
+      "consent": "Marketing emails",
+      "terms": "Terms accepted",
+      "registered": "Registered"
+    },
+    "sort": {
+      "desc": "Newest first",
+      "asc": "Oldest first"
+    },
+    "deleted": "deleted {{date}}",
+    "consent": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "roles": {
+      "user": "User",
+      "admin": "Administrator"
+    },
+    "plans": {
+      "free": "Free",
+      "premium": "Premium"
+    },
+    "empty": "No accounts match the filters.",
+    "emptyAll": "No accounts yet.",
+    "pageEmpty": "There are no accounts on this page.",
+    "toFirstPage": "Go to the first page",
+    "roleChange": {
+      "trigger": "Change role (now: {{role}})",
+      "menuLabel": "Change to",
+      "title": "Change role?",
+      "body": "The role of {{email}} will change from “{{from}}” to “{{to}}”.",
+      "note": "The new rights take effect when this account's session next refreshes, within a few minutes.",
+      "cancel": "Cancel",
+      "confirm": "Change role"
+    }
+  },
+  "loadError": "Couldn't load the upload rules. Reload the page.",
+  "version": {
+    "number": "Version",
+    "savedAt": "Saved",
+    "savedBy": "By",
+    "initial": "Initial value"
+  },
+  "account": {
+    "missing": "Deleted account",
+    "deleted": "{{email}} (deleted)"
+  },
+  "kinds": {
+    "avatar": "Avatar",
+    "journeyPhoto": "Journey photos",
+    "journeyVideo": "Journey videos"
+  },
+  "rules": {
+    "maxSize": "Size up to",
+    "formats": "Formats",
+    "minSide": {
+      "short": "Short side from",
+      "long": "Long side from",
+      "any": "Side from"
+    },
+    "positiveNumber": "Enter a number greater than zero",
+    "wholeNumber": "Enter a whole number",
+    "atLeast": "At least {{min}}",
+    "atMost": "At most {{max}}"
+  },
+  "units": {
+    "megabytes": "MB",
+    "pixels": "px",
+    "minutes": "min",
+    "seconds": "s",
+    "days": "d"
+  },
+  "save": {
+    "region": "Unsaved changes",
+    "pending_one": "{{count}} change not saved",
+    "pending_other": "{{count}} changes not saved",
+    "discard": "Discard",
+    "submit": "Save"
+  }
+}

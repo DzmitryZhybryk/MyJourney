@@ -1,13 +1,15 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getAccessToken } from "./tokenStore";
 import { VerifyEmailDialog } from "./VerifyEmailDialog";
+import { i18n } from "../i18n";
+import ruErrors from "../locales/ru/errors.json";
 import { makeAccessToken, server } from "../test/handlers";
-import { renderWithProviders, screen } from "../test/render";
+import { act, renderWithProviders, screen } from "../test/render";
 import type { UserEvent } from "@testing-library/user-event";
 
-/** Монтирует диалог открытым со спайами onClose/onVerified. */
+/** Mounts the dialog open with onClose/onVerified spies. */
 function renderDialog() {
   const onClose = vi.fn();
   const onVerified = vi.fn();
@@ -18,13 +20,13 @@ function renderDialog() {
   return { ...view, onClose, onVerified };
 }
 
-/** Переводит диалог со стадии intro на стадию ввода кода (Send code → 202). */
+/** Moves the dialog from the intro stage to code entry (Send code -> 202). */
 async function gotoCodeStage(user: UserEvent) {
   await user.click(screen.getByRole("button", { name: "Send code" }));
   await screen.findByRole("button", { name: "Verify" });
 }
 
-/** Вводит код по одной цифре в каждый input PinInput. */
+/** Types the code one digit into each PinInput input. */
 async function typeCode(user: UserEvent, code: string) {
   const inputs = screen.getAllByRole("textbox");
   for (let index = 0; index < code.length; index += 1) {
@@ -32,7 +34,19 @@ async function typeCode(user: UserEvent, code: string) {
   }
 }
 
+/**
+ * Stops the countdown's clock. Only `Date` is faked: the real interval keeps ticking, so user-event,
+ * MSW, Mantine and Testing Library waits run on real timers while the shown remainder stands still.
+ */
+function freezeClock() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+}
+
 describe("VerifyEmailDialog", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("на стадии intro показывает пояснение и кнопки", () => {
     renderDialog();
 
@@ -62,7 +76,84 @@ describe("VerifyEmailDialog", () => {
     expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
   });
 
-  it("Send code в cooldown (429) показывает ошибку и остаётся на intro", async () => {
+  it("после отправки кнопка повторной отправки неактивна и показывает паузу из ответа", async () => {
+    freezeClock();
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json({ resendAfterSeconds: 65 }, { status: 202 }),
+      ),
+    );
+    const { user } = renderDialog();
+
+    await gotoCodeStage(user);
+
+    expect(screen.getByRole("button", { name: "New code in 1:05" })).toBeDisabled();
+  });
+
+  it("по окончании отсчёта кнопка снова активна и отправляет код с новым отсчётом", async () => {
+    freezeClock();
+    const { user } = renderDialog();
+    await gotoCodeStage(user);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    const resendButton = await screen.findByRole("button", { name: "Resend code" });
+    expect(resendButton).toBeEnabled();
+    await user.click(resendButton);
+
+    expect(await screen.findByRole("button", { name: "New code in 1:00" })).toBeDisabled();
+  });
+
+  it("Send code в cooldown (429) переводит на ввод кода с остатком паузы на кнопке", async () => {
+    freezeClock();
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_resend_cooldown",
+            message: "ru",
+            details: { retry_after_seconds: 37 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+
+    expect(
+      await screen.findByText("A code was already sent to your email. Enter the 6 digits below."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New code in 0:37" })).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("повторная отправка в cooldown (429) из-за другой вкладки перезапускает отсчёт без ошибки", async () => {
+    freezeClock();
+    const { user } = renderDialog();
+    await gotoCodeStage(user);
+    vi.setSystemTime(Date.now() + 60_000);
+    const resendButton = await screen.findByRole("button", { name: "Resend code" });
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_resend_cooldown",
+            message: "ru",
+            details: { retry_after_seconds: 40 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+
+    await user.click(resendButton);
+
+    expect(await screen.findByRole("button", { name: "New code in 0:40" })).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cooldown (429) без числа показывает общий текст и остаётся на intro", async () => {
     server.use(
       http.post("/v1/auth/email/send-verification/", () =>
         HttpResponse.json({ code: "auth.challenge_resend_cooldown", message: "ru" }, { status: 429 }),
@@ -73,7 +164,7 @@ describe("VerifyEmailDialog", () => {
     await user.click(screen.getByRole("button", { name: "Send code" }));
 
     expect(
-      await screen.findByText("Please wait before requesting a new code"),
+      await screen.findByText("Please wait before resending the code"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send code" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
@@ -143,6 +234,82 @@ describe("VerifyEmailDialog", () => {
       await screen.findByText("The code has expired. Request a new one"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send code" })).toBeInTheDocument();
+  });
+
+  it("исчерпанные попытки (429) показывают минуты до нового кода и откатывают на intro", async () => {
+    server.use(
+      http.post("/v1/auth/email/verify/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_attempts_exceeded",
+            message: "ru",
+            details: { retry_after_seconds: 481 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    const { user } = renderDialog();
+    await gotoCodeStage(user);
+
+    await typeCode(user, "123456");
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+
+    expect(
+      await screen.findByText("Too many attempts. You can request a new code in 9 min"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeInTheDocument();
+  });
+
+  it("исчерпанные попытки (429) без числа показывают общий текст, а не плейсхолдер", async () => {
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          { code: "auth.challenge_attempts_exceeded", message: "ru" },
+          { status: 429 },
+        ),
+      ),
+    );
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+
+    expect(
+      await screen.findByText("Too many attempts. You can request a new code later"),
+    ).toBeInTheDocument();
+  });
+
+  it("минуты в ошибке переживают смену языка", async () => {
+    i18n.addResourceBundle("ru", "errors", ruErrors, true, true);
+    server.use(
+      http.post("/v1/auth/email/send-verification/", () =>
+        HttpResponse.json(
+          {
+            code: "auth.challenge_attempts_exceeded",
+            message: "ru",
+            details: { retry_after_seconds: 120 },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    const { user } = renderDialog();
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await screen.findByText("Too many attempts. You can request a new code in 2 min");
+
+    try {
+      await act(async () => {
+        await i18n.changeLanguage("ru");
+      });
+
+      expect(
+        screen.getByText("Слишком много попыток. Новый код можно запросить через 2 мин"),
+      ).toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+    }
   });
 
   it("верный код (204) синкает токен, зовёт onVerified и закрывает диалог", async () => {

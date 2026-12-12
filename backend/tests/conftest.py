@@ -10,25 +10,38 @@
    Значения — мусорные заглушки, чтобы ``Settings()`` не падал на коллекции;
    unit-тесты читают конфиг из конструктора, а не из синглтона (см.
    ``.claude/rules/python/testing.md``). ``setdefault`` оставляет приоритет за
-   реальным окружением/CI.
+   реальным окружением/CI. Исключение — ключи JWT: ``Settings`` проверяет, что это
+   пара P-256, поэтому пара генерируется здесь же. Билдер ``make_pem_key_pair``
+   здесь не годится: ``tests.builders`` импортирует ``app`` раньше bootstrap.
 2. **Авто-маркировка** — хук ``pytest_collection_modifyitems`` проставляет маркеры
    по пути файла (подробности — в его докстринге).
 """
 
 import os
+from typing import Final
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
-_TEST_ENV_DEFAULTS = {
+_JWT_SIGNING_KEY: Final[ec.EllipticCurvePrivateKey] = ec.generate_private_key(ec.SECP256R1())
+_TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "POSTGRES_USER": "test",
     "POSTGRES_PASSWORD": "test",
     "POSTGRES_DB": "test",
     "HOST": "localhost",
     "PORT": "8000",
     "ENVIRONMENT": "local",
-    "JWT_SECRET_KEY": "test-secret-key-at-least-32-bytes-long",
+    "JWT_PRIVATE_KEY": _JWT_SIGNING_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode(),
+    "JWT_PUBLIC_KEY": _JWT_SIGNING_KEY.public_key()
+    .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    .decode(),
+    "CHALLENGE_CODE_ENCRYPTION_KEY": "oh_PRYy2ap1CNNTxWoeJY-mNqAOYdnFYPEB7df0H63k=",
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
+    "MEDIA_S3_ENDPOINT_URL": "http://s3.localhost:9050",
+    "MEDIA_S3_ACCESS_KEY_ID": "test-access-key",
+    "MEDIA_S3_SECRET_ACCESS_KEY": "test-secret-key",
 }
 
 for _key, _value in _TEST_ENV_DEFAULTS.items():
@@ -37,31 +50,62 @@ for _key, _value in _TEST_ENV_DEFAULTS.items():
 
 # Импорты app/tests.fakes — строго ПОСЛЕ env-bootstrap: ``app`` на импорте строит
 # синглтон ``settings``, которому нужны заполненные env-поля (E402 осознанно).
-from app.auth.application.settings import EmailVerificationConfig  # noqa: E402
-from app.shared.infra.crypto import Sha256DeterministicHasher  # noqa: E402
+from app.auth.domain.value_objects import AuthConfigSnapshot  # noqa: E402
+from app.shared.infra.crypto import get_fernet_secret_cipher  # noqa: E402
+from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
+from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
+from tests.builders import (  # noqa: E402
+    LONDON_POINT,
+    MOSCOW_POINT,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_city_location,
+)
 from tests.fakes import (  # noqa: E402
+    FakeAccountRepository,
+    FakeAuthConfigRepository,
     FakeAuthUnitOfWork,
+    FakeBackofficeUnitOfWork,
     FakeChallengeRepository,
+    FakeCitiesClient,
+    FakeCityRepository,
+    FakeEventPublisher,
+    FakeGeoUnitOfWork,
     FakeJourneyRepository,
     FakeJourneyUnitOfWork,
-    FakePlaceRepository,
+    FakeMediaConfigRepository,
+    FakeMediaUnitOfWork,
     FakeRefreshTokenRepository,
     FakeSaltedHasher,
     FakeTaskBus,
     FakeUserCredentialsRepository,
+    FakeUserRepository,
     FakeUsersClient,
+    FakeUserUnitOfWork,
 )
-
-_EMAIL_VERIFICATION_TTL_MINUTES = 15
-_EMAIL_VERIFICATION_MAX_ATTEMPTS = 5
-_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS = 60
-
 
 # Оси маркеров, выводимые из пути файла: tests/<level>/<domain>/...
 # При добавлении нового уровня/домена обнови и эти кортежи, и список ``markers`` в
 # pyproject.toml (``--strict-markers`` запрещает незарегистрированные маркеры).
-_LEVEL_MARKERS = ("unit", "integration", "api")
-_DOMAIN_MARKERS = ("auth", "users", "shared", "journeys", "geo", "health")
+_LEVEL_MARKERS: Final[tuple[str, ...]] = ("unit", "integration", "api")
+_DOMAIN_MARKERS: Final[tuple[str, ...]] = (
+    "auth",
+    "users",
+    "shared",
+    "journeys",
+    "geo",
+    "health",
+    "media",
+    "backoffice",
+)
+
+# Потолок времени на один тест по уровню. Integration считает только сам тест: подъём
+# контейнера в session-фикстуре приходится на setup первого теста и в лимит не входит.
+_LEVEL_TIMEOUTS: Final[dict[str, pytest.MarkDecorator]] = {
+    "unit": pytest.mark.timeout(timeout=1),
+    "api": pytest.mark.timeout(timeout=1),
+    "integration": pytest.mark.timeout(timeout=30, func_only=True),
+}
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -83,6 +127,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     - ``pytest -m users`` / ``make test-users`` — все тесты домена users (любой уровень);
     - ``uv run pytest -m "unit and users"`` — пересечение осей (отдельного make-таргета нет).
 
+    Заодно по уровню ставит потолок времени на тест (``_LEVEL_TIMEOUTS``): тест, упёршийся в
+    него, сначала разбирают; поднимают лимит понемногу и только по объективной причине.
+
     Args:
         items: Собранные pytest'ом тест-элементы; маркеры добавляются in-place.
     """
@@ -92,6 +139,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         for marker_name in known_markers:
             if marker_name in path_segments:
                 item.add_marker(getattr(pytest.mark, marker_name))
+
+        level = next((name for name in _LEVEL_MARKERS if name in path_segments), None)
+        if level is not None:
+            item.add_marker(_LEVEL_TIMEOUTS[level])
 
 
 # Фикстуры, переиспользуемые между УРОВНЯМИ (unit + api). Каталоги нарезаны
@@ -116,10 +167,24 @@ def fake_challenge_repository() -> FakeChallengeRepository:
 
 
 @pytest.fixture
-def fake_uow(
+def auth_config_snapshot() -> AuthConfigSnapshot:
+    return make_auth_config_snapshot()
+
+
+@pytest.fixture
+def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> FakeAuthConfigRepository:
+    """Версия 1, записанная развёртыванием: без конфига не работает ни вход, ни отправка кода."""
+    fake_auth_config_repository = FakeAuthConfigRepository()
+    fake_auth_config_repository.versions[1] = make_auth_config_entity(snapshot=auth_config_snapshot)
+    return fake_auth_config_repository
+
+
+@pytest.fixture
+def fake_auth_uow(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
+    fake_auth_config_repository: FakeAuthConfigRepository,
 ) -> FakeAuthUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
@@ -127,6 +192,7 @@ def fake_uow(
         user_credentials_repository=fake_user_credentials_repository,
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
+        auth_config_repository=fake_auth_config_repository,
     )
 
 
@@ -136,13 +202,46 @@ def fake_users_client() -> FakeUsersClient:
 
 
 @pytest.fixture
+def fake_user_repository() -> FakeUserRepository:
+    return FakeUserRepository()
+
+
+@pytest.fixture
+def fake_user_uow(fake_user_repository: FakeUserRepository) -> FakeUserUnitOfWork:
+    # Репозиторий — отдельная фикстура того же инстанса: тест сидит/ассертит его состояние
+    # по конкретному типу (на uow он под port-типом, без .by_user_id).
+    return FakeUserUnitOfWork(fake_user_repository)
+
+
+@pytest.fixture
 def fake_salted_hasher() -> FakeSaltedHasher:
     return FakeSaltedHasher()
 
 
 @pytest.fixture
+def secret_cipher() -> FernetSecretCipher:
+    # Ключ из settings, а не литерал: в api-тестах код шифрует сам тест, а расшифровывает приложение.
+    return get_fernet_secret_cipher()
+
+
+@pytest.fixture
 def fake_task_bus() -> FakeTaskBus:
     return FakeTaskBus()
+
+
+@pytest.fixture
+def fake_event_publisher() -> FakeEventPublisher:
+    return FakeEventPublisher()
+
+
+@pytest.fixture
+def fake_account_repository() -> FakeAccountRepository:
+    return FakeAccountRepository()
+
+
+@pytest.fixture
+def fake_backoffice_uow(fake_account_repository: FakeAccountRepository) -> FakeBackofficeUnitOfWork:
+    return FakeBackofficeUnitOfWork(fake_account_repository)
 
 
 @pytest.fixture
@@ -152,8 +251,29 @@ def deterministic_hasher() -> Sha256DeterministicHasher:
 
 
 @pytest.fixture
-def fake_place_repository() -> FakePlaceRepository:
-    return FakePlaceRepository()
+def fake_city_repository() -> FakeCityRepository:
+    return FakeCityRepository()
+
+
+@pytest.fixture
+def fake_geo_uow(fake_city_repository: FakeCityRepository) -> FakeGeoUnitOfWork:
+    return FakeGeoUnitOfWork(fake_city_repository)
+
+
+@pytest.fixture
+def fake_media_config_repository() -> FakeMediaConfigRepository:
+    return FakeMediaConfigRepository()
+
+
+@pytest.fixture
+def fake_media_uow(fake_media_config_repository: FakeMediaConfigRepository) -> FakeMediaUnitOfWork:
+    return FakeMediaUnitOfWork(fake_media_config_repository)
+
+
+@pytest.fixture
+def fake_cities_client() -> FakeCitiesClient:
+    """Справочник с Москвой и Лондоном — в порядке запроса поездки Москва → Лондон."""
+    return FakeCitiesClient((make_city_location(MOSCOW_POINT), make_city_location(LONDON_POINT)))
 
 
 @pytest.fixture
@@ -165,13 +285,4 @@ def fake_journey_repository() -> FakeJourneyRepository:
 def fake_journey_uow(fake_journey_repository: FakeJourneyRepository) -> FakeJourneyUnitOfWork:
     # Репозиторий — отдельная фикстура того же инстанса: тест сидит/ассертит его состояние
     # по конкретному типу (на uow он под port-типом, без .journeys).
-    return FakeJourneyUnitOfWork(journey_repository=fake_journey_repository)
-
-
-@pytest.fixture
-def email_verification_settings() -> EmailVerificationConfig:
-    return EmailVerificationConfig(
-        email_verification_ttl_minutes=_EMAIL_VERIFICATION_TTL_MINUTES,
-        email_verification_max_attempts=_EMAIL_VERIFICATION_MAX_ATTEMPTS,
-        email_verification_resend_cooldown_seconds=_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
-    )
+    return FakeJourneyUnitOfWork(fake_journey_repository)
