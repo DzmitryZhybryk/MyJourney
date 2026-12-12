@@ -25,6 +25,22 @@
   and services cache the map from `auth`; routes do not change.
 - Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07
 
+## Access tokens are signed with ES256; only `auth` holds the private key, verifiers only the public one
+- `auth` signs (`AccessTokenSignerPort`, `JWTAccessTokenSigner` in `auth/infra`, which other domains may not
+  import); `shared/infra/jwt` verifies (`JWTAccessTokenVerifier`) with `JWT_PUBLIC_KEY` alone, as will an
+  extracted service or Centrifugo. `JWT_ALGORITHM` is `Literal["ES256"]`, and `Settings` refuses to start
+  unless the two keys are one P-256 pair.
+- Why: with one HS256 secret whoever verifies can also sign — Centrifugo, facing the internet, could mint an
+  admin token, and an extracted domain would need the signing key.
+- Rejected: HS256 with one shared secret (until 2026-12-12) — never chosen deliberately; see Why.
+- Rejected: EdDSA — barely stronger than ES256, slower to verify in PyJWT, supported by fewer JWT libraries
+  and gateways.
+- Rejected: RS256 — longer tokens and much slower signing for a smaller security margin.
+- Rejected: ML-DSA (post-quantum) — neither PyJWT nor Centrifugo supports it yet.
+- Rejected: signing in `shared` — every domain could import the signer and mint tokens.
+- Revisit when: PyJWT and Centrifugo support ML-DSA.
+- Source: asymmetric access tokens (#92), 2026-12-11
+
 ## A permission is named `<domain>.<resource>.<action>`; the member name is the value upper-cased
 - `media.config.edit` → `MEDIA_CONFIG_EDIT`, `auth.accounts.read` → `AUTH_ACCOUNTS_READ`. The domain is
   the one that owns the data the route serves.
