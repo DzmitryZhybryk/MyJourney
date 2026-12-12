@@ -1,6 +1,6 @@
 [project]
 name = "MyJourney"
-version = "7.11.0"
+version = "7.11.1"
 description = "Personal travel atlas: journeys, cities and routes on a globe"
 authors = [
     { name = "Dzmitry Zhybryk", email = "mr.zhybryk@gmail.com" }
@@ -11,7 +11,6 @@ readme = "README.md"
 dependencies = [
     "fastapi[standard]>=0.159.1",
     "alembic>=1.20.1",
-    "orjson>=3.13.0",
     "pydantic-settings>=2.16.1",
     "sqlalchemy[asyncio]>=2.1.6",
     "structlog>=26.1.0",
