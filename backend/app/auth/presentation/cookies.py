@@ -34,7 +34,7 @@ def set_refresh_token_cookie(*, response: Response, token_pair: TokenPair) -> No
         secure=True,
         samesite=_COOKIE_SAMESITE,
         path=_COOKIE_PATH,
-        expires=int(token_pair.refresh_token.expires_at.timestamp()),
+        expires=token_pair.refresh_token.expires_at,
     )
 
 
