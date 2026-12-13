@@ -30,6 +30,10 @@ HTTP-контракт не менялся.
 
 - FastAPI обновлён до 0.168.0, вместе с ним Starlette до 1.10.0. FastAPI 0.168 импортирует логи OpenTelemetry из `opentelemetry.logs`, а не из `opentelemetry._logs`, который с OpenTelemetry 1.46 при импорте выдаёт `DeprecationWarning`
 
+### Project
+
+- Решение: момент времени в процессе — `datetime` с часовым поясом UTC, в JSON (события, аргументы задач, HTTP) — ISO-8601 со смещением; целое число — только где формат задан не нами (JWT `iat`/`exp`, `timestamp` периодических задач procrastinate). Unix-время в своих payload'ах и `datetime` без пояса отвергнуты (`.claude/decisions/backend.md`)
+
 ## 2026-12-12
 
 ### Backend 7.12.0

@@ -221,6 +221,20 @@
 - Rejected: `uuid4` (until 2026-12-02) — random inserts into the primary-key index.
 - Source: task #78, 2026-12-01
 
+## A moment is an aware UTC `datetime`; in JSON it is ISO-8601 with an offset, an integer only where a protocol fixes it
+- In the process: `dt.datetime.now(tz=dt.UTC)`, columns `DateTime(timezone=True)`; nothing creates a naive one. Events,
+  task arguments and HTTP schemas carry it as ISO-8601 with an offset (pydantic `mode="json"` or `.isoformat()`); a
+  reader that parses by hand rejects a value without one (`ChallengeExpiryWithoutTimezoneError`).
+- An integer timestamp only where the format is not ours: JWT `iat`/`exp` (RFC 7519), the `timestamp` procrastinate
+  passes to periodic tasks.
+- Why: one form for every moment; an ISO string carries its unit and offset, an integer neither — the refresh cookie
+  lived until 2083 because an absolute timestamp was read as seconds from now.
+- Rejected: a Unix timestamp in our own payloads — seconds vs milliseconds or absolute vs relative goes wrong silently
+  (cookie `expires`, until 2026-12-13).
+- Rejected: a naive `datetime` assumed to be UTC — nothing on the wire says so, and comparing it with an aware one
+  raises `TypeError`.
+- Source: PR #281, PR #285, 2026-12-13
+
 ## Feeds page by keyset, tables with page numbers page by offset
 - `app/shared/pagination/cursor/` for feeds, `offset/` (with `total`) for tables.
 - Why: an operator table needs page numbers and a total; a feed needs stable "load more".
