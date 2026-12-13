@@ -3,7 +3,7 @@
  * order of @mantine/core/styles.css. That file is the concatenation of the per-component ones, so
  * a subset in the same order keeps the cascade of every kept rule unchanged.
  *
- * Needed = the global stylesheets + one per `<Name>.module.mjs` reachable in Mantine's ESM import
+ * Needed = the global stylesheets + one per `<Name>.module.css.mjs` reachable in Mantine's ESM import
  * graph from the components the app imports (each such module maps 1:1 to styles/<Name>.css).
  * A missing file renders a component unstyled, which neither tsc nor tests notice.
  *
@@ -21,7 +21,7 @@ const ESM_INDEX = join(MANTINE, "esm/index.mjs");
 const STYLES_DIR = join(MANTINE, "styles");
 const FULL_STYLESHEET = join(MANTINE, "styles.css");
 const GLOBAL_STYLESHEETS = ["baseline.css", "default-css-variables.css", "global.css"];
-const CSS_MODULE_SUFFIX = ".module.mjs";
+const CSS_MODULE_SUFFIX = ".module.css.mjs";
 
 const MANTINE_NAMED_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["']@mantine\/core["']/gu;
 const MANTINE_REFERENCE = /(?:from\s*|import\s*\(\s*)["']@mantine\/core["']/gu;
