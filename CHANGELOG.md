@@ -11,6 +11,14 @@
 
 CHANGELOG остаётся один. Новые записи группируются по дате, внутри — под-секции `### Backend X.Y.Z` / `### Frontend X.Y.Z` (а для repo-уровневых изменений — `### Project` без номера версии). Исторические записи ниже — общая продуктовая нумерация до разделения, помеченная областью (`· Backend` / `· Frontend` / `· Project`).
 
+## 2026-12-13
+
+### Backend 7.12.1
+
+HTTP-контракт не менялся.
+
+- FastAPI обновлён до 0.168.0, вместе с ним Starlette до 1.10.0. FastAPI 0.168 импортирует логи OpenTelemetry из `opentelemetry.logs`, а не из `opentelemetry._logs`, который с OpenTelemetry 1.46 при импорте выдаёт `DeprecationWarning`
+
 ## 2026-12-12
 
 ### Backend 7.12.0
