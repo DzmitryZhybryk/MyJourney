@@ -33,7 +33,7 @@ depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.auth.infra"
-depends_on = ["app.auth.domain", "app.shared", "app.users.application", "app.auth.application"]
+depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared", "app.users.application", "app.auth.application"]
 
 [[modules]]
 path = "app.auth.presentation"

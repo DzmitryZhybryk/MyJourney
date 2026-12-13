@@ -18,6 +18,7 @@ from procrastinate import Blueprint, JobContext, RetryStrategy
 
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.services.cleanup import CleanupService
+from app.auth.exceptions import ChallengeExpiryWithoutTimezoneError
 from app.auth.infra.email_renderer import render_verification_email
 from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.exceptions import TemporaryError
@@ -70,9 +71,14 @@ async def send_verification_email(
             (lock задаётся при defer'е в сервисе, не здесь)
         email: Адрес получателя; в лог не пишется
         code_ciphertext: Шифротекст кода; расшифровывается здесь, в аргументах задачи кода в открытом виде нет
-        expires_at: Срок действия кода, ISO-8601 с часовым поясом
+        expires_at: Срок действия кода, ISO-8601 с часовым поясом; без пояса —
+            ``ChallengeExpiryWithoutTimezoneError``
     """
-    if dt.datetime.fromisoformat(expires_at) <= dt.datetime.now(tz=dt.UTC):
+    expiry = dt.datetime.fromisoformat(expires_at)
+    if expiry.tzinfo is None:
+        raise ChallengeExpiryWithoutTimezoneError(expires_at=expires_at)
+
+    if expiry <= dt.datetime.now(tz=dt.UTC):
         logger.info("auth.verification_email.skipped_expired", user_id=user_id)
         return
 
