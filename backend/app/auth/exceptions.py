@@ -4,6 +4,7 @@ from app.shared.exceptions import (
     ConflictError,
     GoneError,
     InvalidInputError,
+    InvariantViolationError,
     NotFoundError,
     PermissionDeniedError,
     RateLimitedError,
@@ -110,3 +111,9 @@ class ChallengeAttemptsExceededError(RateLimitedError):
 class ChallengeResendCooldownError(RateLimitedError):
     code = "auth.challenge_resend_cooldown"
     message = "Слишком частая отправка кода, повторите попытку позже"
+
+
+class ChallengeExpiryWithoutTimezoneError(InvariantViolationError):
+    """Срок кода пришёл в задачу без часового пояса: его не с чем сравнить с текущим моментом в UTC."""
+
+    message = "Срок кода в аргументах задачи без часового пояса"

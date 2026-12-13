@@ -5,6 +5,7 @@ import pytest
 from procrastinate import JobContext
 from structlog.testing import capture_logs
 
+from app.auth.exceptions import ChallengeExpiryWithoutTimezoneError
 from app.auth.infra.tasks import send_verification_email
 from app.shared.exceptions import TemporaryError
 from app.shared.infra.crypto.fernet import FernetSecretCipher
@@ -74,6 +75,26 @@ async def test_send_verification_email_skips_expired_code(
 
     assert fake_email_transport.sent == []
     assert logs == [{"event": "auth.verification_email.skipped_expired", "user_id": "user-1", "log_level": "info"}]
+
+
+async def test_send_verification_email_expires_at_without_timezone_raises_challenge_expiry_without_timezone_error(
+    job_context: JobContext,
+    fake_email_transport: FakeEmailTransport,
+    secret_cipher: FernetSecretCipher,
+) -> None:
+    """Срок без часового пояса → ``ChallengeExpiryWithoutTimezoneError``, письма нет."""
+    naive_expires_at = (dt.datetime.now(tz=dt.UTC) + dt.timedelta(hours=1)).replace(tzinfo=None).isoformat()
+
+    with pytest.raises(ChallengeExpiryWithoutTimezoneError):
+        await send_verification_email(
+            job_context,
+            user_id="user-1",
+            email="user@example.com",
+            code_ciphertext=secret_cipher.encrypt("123456"),
+            expires_at=naive_expires_at,
+        )
+
+    assert fake_email_transport.sent == []
 
 
 async def test_send_verification_email_propagates_temporary_error(
