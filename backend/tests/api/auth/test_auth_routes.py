@@ -1,5 +1,6 @@
 import datetime as dt
 from collections.abc import Callable
+from email.utils import parsedate_to_datetime
 from uuid import uuid4
 
 import pytest
@@ -240,6 +241,32 @@ async def test_login_valid_credentials_returns_200_with_token_and_cookie(
     assert body["accessToken"]
     assert body["tokenType"] == "bearer"
     assert find_set_cookie(response=response, name="refresh_token") is not None
+
+
+async def test_login_refresh_cookie_expires_with_refresh_token_returns_200(
+    client: AsyncClient,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    fake_salted_hasher: FakeSaltedHasher,
+    find_set_cookie: Callable[..., str | None],
+) -> None:
+    """Refresh-cookie истекает в тот же момент, что и выданный refresh-токен."""
+    secret = "password123"
+    user_credentials_entity = make_user_credentials(
+        email="user@example.com",
+        username="user",
+        password=make_password(fake_salted_hasher.hash(secret)),
+    )
+    fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
+
+    response = await client.post("/v1/auth/login/", json={"login": "user@example.com", "password": secret})
+
+    assert response.status_code == 200
+    (refresh_token_entity,) = fake_refresh_token_repository.by_hash.values()
+    set_cookie = find_set_cookie(response=response, name="refresh_token")
+    assert set_cookie is not None
+    attributes = dict(part.split("=", 1) for part in set_cookie.split("; ")[1:] if "=" in part)
+    assert parsedate_to_datetime(attributes["expires"]) == refresh_token_entity.expires_at.replace(microsecond=0)
 
 
 async def test_login_with_surrounding_spaces_finds_account_returns_200(
