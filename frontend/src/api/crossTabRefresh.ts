@@ -54,6 +54,18 @@ export async function refreshAcrossTabs(refresh: () => Promise<RefreshOutcome>):
   }
 }
 
+/**
+ * Runs `action` holding the refresh lock, broadcasting nothing: it waits for a refresh in flight in any
+ * tab, and a refresh asked for meanwhile waits for it.
+ */
+export async function runUnderRefreshLock<T>(action: () => Promise<T>): Promise<T> {
+  if (!("locks" in navigator)) {
+    return action();
+  }
+
+  return navigator.locks.request(REFRESH_LOCK_NAME, action);
+}
+
 function listenForAnswer(channel: BroadcastChannel): AnswerFromAnotherTab {
   const controller = new AbortController();
   let received: RefreshOutcome | null = null;

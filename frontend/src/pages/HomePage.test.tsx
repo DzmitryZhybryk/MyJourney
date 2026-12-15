@@ -1,6 +1,12 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  holdRefreshLockAsAnotherTab,
+  installWebLocks,
+  queuedForRefreshLock,
+  uninstallWebLocks,
+} from "../test/crossTab";
 import { server } from "../test/handlers";
 import { findMenuItem, makeAuthValue, makeVerifiedAuthValue, renderRoutes, screen, waitFor } from "../test/render";
 import type { AuthContextValue } from "../auth/useAuth";
@@ -18,6 +24,10 @@ function renderHome(authValue: AuthContextValue) {
   });
 }
 
+afterEach(() => {
+  uninstallWebLocks();
+});
+
 describe("HomePage", () => {
   it("логотип ведёт сразу на /home, без хопа через редирект с корня", () => {
     renderHome(makeVerifiedAuthValue());
@@ -31,6 +41,22 @@ describe("HomePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));
     await user.click(await findMenuItem("Logout"));
+
+    expect(await screen.findByText("login-landing")).toBeInTheDocument();
+    expect(authValue.clearSession).toHaveBeenCalledOnce();
+  });
+
+  it("logout ждёт, пока другая вкладка обновит токен, и выходит после неё", async () => {
+    installWebLocks();
+    const release = await holdRefreshLockAsAnotherTab();
+    const authValue = makeVerifiedAuthValue();
+    const { user } = renderHome(authValue);
+
+    await user.click(screen.getByRole("button", { name: "Open profile menu" }));
+    await user.click(await findMenuItem("Logout"));
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    expect(authValue.clearSession).not.toHaveBeenCalled();
+    release();
 
     expect(await screen.findByText("login-landing")).toBeInTheDocument();
     expect(authValue.clearSession).toHaveBeenCalledOnce();

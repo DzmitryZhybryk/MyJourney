@@ -334,16 +334,6 @@ export const zErrorResponse = z.object({
 });
 
 /**
- * RefreshResponse
- *
- * Новый access-токен; новый refresh-токен — в cookie.
- */
-export const zRefreshResponse = z.object({
-  accessToken: z.string(),
-  tokenType: z._default(z.optional(z.string()), 'bearer')
-});
-
-/**
  * RefreshTokenRules
  *
  * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
@@ -759,11 +749,6 @@ export const zLoginResponseBody = zLoginResponse;
  * Successful Response
  */
 export const zLogoutResponseBody = z.void();
-
-/**
- * Successful Response
- */
-export const zRefreshResponseBody = zRefreshResponse;
 
 /**
  * Successful Response

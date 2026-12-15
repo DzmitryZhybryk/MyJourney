@@ -8,7 +8,8 @@ import {
   queuedForRefreshLock,
   uninstallWebLocks,
 } from "../test/crossTab";
-import { refreshAcrossTabs, type RefreshOutcome } from "./crossTabRefresh";
+import { deferred } from "../test/deferred";
+import { refreshAcrossTabs, runUnderRefreshLock, type RefreshOutcome } from "./crossTabRefresh";
 
 const OWN_OUTCOME: RefreshOutcome = { type: "refreshed", accessToken: "own" };
 
@@ -77,5 +78,39 @@ describe("refreshAcrossTabs", () => {
     uninstallWebLocks();
 
     expect(await refreshAcrossTabs(async () => OWN_OUTCOME)).toEqual(OWN_OUTCOME);
+  });
+});
+
+describe("runUnderRefreshLock", () => {
+  it("пока другая вкладка обновляет токен, ждёт и выполняет действие только после неё", async () => {
+    const release = await holdRefreshLockAsAnotherTab();
+    const action = vi.fn(async () => "done");
+
+    const result = runUnderRefreshLock(action);
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    expect(action).not.toHaveBeenCalled();
+    release();
+
+    expect(await result).toBe("done");
+  });
+
+  it("рефреш, запрошенный во время действия, ждёт его конца", async () => {
+    const actionDone = deferred<void>();
+    const action = runUnderRefreshLock(() => actionDone.promise);
+    const refresh = vi.fn(async () => OWN_OUTCOME);
+
+    const refreshed = refreshAcrossTabs(refresh);
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    expect(refresh).not.toHaveBeenCalled();
+    actionDone.resolve();
+    await action;
+
+    expect(await refreshed).toEqual(OWN_OUTCOME);
+  });
+
+  it("без Web Locks просто выполняет действие", async () => {
+    uninstallWebLocks();
+
+    expect(await runUnderRefreshLock(async () => "done")).toBe("done");
   });
 });

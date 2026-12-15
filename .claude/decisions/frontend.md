@@ -45,9 +45,21 @@
   still queued takes it and leaves the queue without a request of its own. The lock and channel
   names are a contract with tabs of an older build: renaming them lets the two refresh in parallel
   again after a deploy.
+- Logout takes the same lock (`runBetweenRefreshes`): it waits for a refresh in flight in any tab and
+  revokes the cookie that refresh left behind, so the refresh's token cannot revive the tab after it.
+- The generated SDK has no `/refresh/` operation (excluded in `openapi-ts.config.ts`, pinned by
+  `sdk.test.ts`): `ensureRefreshed` is the only way to it. `logout` stays generated.
 - Why: backend reuse detection revokes every session of the user when a tab presents the cookie
   another tab has just rotated; tabs opened together hit it.
 - Rejected: the lock alone, every queued tab refreshing in turn — N rotations in a row, and the
   personal signal channel (#96) will wake every tab at once.
 - Rejected: every tab accepting any broadcast token — a tab just logged out gets a session back.
+- Rejected: dropping a refresh token that arrives after the session was cleared — the rotation's
+  `Set-Cookie` still lands after logout, and a reload restores the session.
+- Rejected: forbidding the generated `refresh()` by lint (`no-restricted-imports`) — it matches names, and
+  a renamed backend handler renames the function past it.
+- Rejected: excluding `logout` from the SDK too — it guards one correct call site; the logout race
+  belongs to the backend (#99).
+- Revisit when (the SDK exclusion only): a replayed refresh no longer revokes the user's sessions
+  (#99) — then the exclusion guards nothing and `refresh` can return to the SDK.
 - Source: PR #287, 2026-12-15

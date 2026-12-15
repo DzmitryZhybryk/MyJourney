@@ -781,22 +781,6 @@ export type OptionalDict = {
 } | null;
 
 /**
- * RefreshResponse
- *
- * Новый access-токен; новый refresh-токен — в cookie.
- */
-export type RefreshResponse = {
-  /**
-   * Accesstoken
-   */
-  accessToken: string;
-  /**
-   * Tokentype
-   */
-  tokenType?: string;
-};
-
-/**
  * RefreshTokenRules
  *
  * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
@@ -1261,35 +1245,6 @@ export type LogoutResponses = {
 };
 
 export type LogoutResponseBody = LogoutResponses[keyof LogoutResponses];
-
-export type RefreshData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/v1/auth/refresh/';
-};
-
-export type RefreshErrors = {
-  /**
-   * Невалидный или истёкший refresh-токен
-   */
-  401: ErrorResponse;
-  /**
-   * Внутренняя ошибка сервера
-   */
-  500: ErrorResponse;
-};
-
-export type RefreshError = RefreshErrors[keyof RefreshErrors];
-
-export type RefreshResponses = {
-  /**
-   * Successful Response
-   */
-  200: RefreshResponse;
-};
-
-export type RefreshResponseBody = RefreshResponses[keyof RefreshResponses];
 
 export type GetCurrentAccountData = {
   body?: never;

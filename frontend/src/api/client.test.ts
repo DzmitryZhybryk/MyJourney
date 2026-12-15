@@ -1,17 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { on } from "../auth/events";
-import { getAccessToken, setAccessToken } from "../auth/tokenStore";
+import { clearAccessToken, getAccessToken, setAccessToken } from "../auth/tokenStore";
 import {
   broadcastAsAnotherTab,
   holdRefreshLockAsAnotherTab,
   installWebLocks,
   nextBroadcast,
+  queuedForRefreshLock,
   uninstallWebLocks,
 } from "../test/crossTab";
 import { deferred } from "../test/deferred";
 import { jsonResponse, type FetchSignature } from "../test/fetchStub";
-import { appFetch, ensureRefreshed } from "./client";
+import { appFetch, ensureRefreshed, runBetweenRefreshes } from "./client";
 import { ApiError } from "./errors";
 
 const REFRESH_PATH = "/v1/auth/refresh/";
@@ -297,5 +298,70 @@ describe("ensureRefreshed между вкладками", () => {
 
     expect(await ensureRefreshed()).toBe(false);
     expect(refreshCallCount(fetchMock)).toBe(0);
+  });
+
+  it("запрос выхода уходит только после того, как другая вкладка закончит рефреш", async () => {
+    const release = await holdRefreshLockAsAnotherTab();
+    const request = vi.fn(async () => undefined);
+
+    const loggedOut = runBetweenRefreshes(request);
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    expect(request).not.toHaveBeenCalled();
+    release();
+    await loggedOut;
+
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it("рефреш, начатый, пока выход ждёт в очереди, идёт после выхода и не запирает очередь", async () => {
+    const release = await holdRefreshLockAsAnotherTab();
+    const loggedOut = runBetweenRefreshes(async () => undefined);
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { code: "auth.invalid_refresh_token", message: "x" }));
+
+    const refreshed = ensureRefreshed();
+    release();
+    await loggedOut;
+
+    expect(await refreshed).toBe(false);
+  });
+
+  it("токен от рефреша, начатого до выхода, не возвращает сессию после выхода", async () => {
+    const release = await holdRefreshLockAsAnotherTab();
+    const refreshed = ensureRefreshed();
+    const loggedOut = runBetweenRefreshes(async () => undefined).then(() => clearAccessToken());
+
+    broadcastAsAnotherTab({ type: "refreshed", accessToken: "from-other-tab" });
+    expect(await refreshed).toBe(true);
+    release();
+    await loggedOut;
+
+    expect(getAccessToken()).toBeNull();
+  });
+});
+
+describe("runBetweenRefreshes", () => {
+  it("ждёт рефреш этой вкладки и отправляет запрос уже после него", async () => {
+    const inFlight = deferred<Response>();
+    fetchMock.mockReturnValueOnce(inFlight.promise);
+    let tokenWhenSent: string | null = "not sent";
+
+    void ensureRefreshed();
+    const loggedOut = runBetweenRefreshes(async () => {
+      tokenWhenSent = getAccessToken();
+    });
+    inFlight.resolve(jsonResponse(200, { accessToken: "fresh" }));
+    await loggedOut;
+
+    expect(tokenWhenSent).toBe("fresh");
+  });
+
+  it("отдаёт запросу сигнал таймаута, чтобы зависший сервер не держал очередь вкладок", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
+
+    const received = await runBetweenRefreshes(async (signal) => signal);
+
+    expect(received).toBe(timeout.signal);
   });
 });
