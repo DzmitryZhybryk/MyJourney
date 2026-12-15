@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { on } from "../auth/events";
 import { getAccessToken, setAccessToken } from "../auth/tokenStore";
+import {
+  broadcastAsAnotherTab,
+  holdRefreshLockAsAnotherTab,
+  installWebLocks,
+  nextBroadcast,
+  uninstallWebLocks,
+} from "../test/crossTab";
+import { deferred } from "../test/deferred";
 import { jsonResponse, type FetchSignature } from "../test/fetchStub";
 import { appFetch, ensureRefreshed } from "./client";
 import { ApiError } from "./errors";
@@ -14,18 +22,6 @@ const ORIGIN = "https://app.test";
 /** The n-th request the `fetch` stub received. */
 function requestAt(mock: ReturnType<typeof vi.fn<FetchSignature>>, index: number): Request {
   return mock.mock.calls[index][0] as Request;
-}
-
-/** A controllable promise: keeps a request "in flight" and resolves it by hand. */
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (reason: unknown) => void } {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-
-  return { promise, resolve, reject };
 }
 
 /** Counts how many times exactly `/v1/auth/refresh/` was called. */
@@ -231,5 +227,75 @@ describe("ensureRefreshed", () => {
     fetchMock.mockRejectedValueOnce(new Error("network down"));
 
     expect(await ensureRefreshed()).toBe(false);
+  });
+});
+
+describe("ensureRefreshed между вкладками", () => {
+  beforeEach(() => {
+    installWebLocks();
+  });
+
+  afterEach(() => {
+    uninstallWebLocks();
+  });
+
+  it("токен от вкладки, державшей блокировку, становится токеном этой вкладки без своего /refresh/", async () => {
+    await holdRefreshLockAsAnotherTab();
+
+    const result = ensureRefreshed();
+    broadcastAsAnotherTab({ type: "refreshed", accessToken: "from-other-tab" });
+
+    expect(await result).toBe(true);
+    expect(getAccessToken()).toBe("from-other-tab");
+    expect(refreshCallCount(fetchMock)).toBe(0);
+  });
+
+  it("рассылает другим вкладкам токен, полученный своим /refresh/", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { accessToken: "fresh" }));
+    const broadcast = nextBroadcast();
+
+    await ensureRefreshed();
+
+    expect(await broadcast).toEqual({ type: "refreshed", accessToken: getAccessToken() });
+  });
+
+  it("токен, разосланный, пока вкладка сама не обновляется, её токен не меняет", async () => {
+    // A tab that has just logged out must not get a session back from its neighbour's refresh.
+    setAccessToken("mine");
+    const delivered = nextBroadcast();
+
+    broadcastAsAnotherTab({ type: "refreshed", accessToken: "from-other-tab" });
+    await delivered;
+
+    expect(getAccessToken()).toBe("mine");
+  });
+
+  it("зависший /refresh/ обрывается по таймауту и отпускает очередь следующему", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
+    fetchMock.mockImplementationOnce(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+
+    const hung = ensureRefreshed();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    timeout.abort(new DOMException("timed out", "TimeoutError"));
+
+    expect(await hung).toBe(false);
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { accessToken: "after-timeout" }));
+    expect(await ensureRefreshed()).toBe(true);
+  });
+
+  it("если браузер отказал в блокировке, возвращает false, а не падает", async () => {
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { request: () => Promise.reject(new DOMException("Document is not fully active", "InvalidStateError")) },
+    });
+
+    expect(await ensureRefreshed()).toBe(false);
+    expect(refreshCallCount(fetchMock)).toBe(0);
   });
 });

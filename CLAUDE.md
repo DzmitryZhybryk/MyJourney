@@ -108,7 +108,7 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 | `typescript/error-display.md` | как показывать ошибки в формах; токен, а не готовый текст |
 | `typescript/testing.md` | классицизм, мок только сети, детерминизм, конвенции |
 | `typescript/testing-layout.md` | пирамида, jsdom-квирки, ловушки, раскладка, CI, e2e |
-| `web/ui-design.md` | любой дизайн или переделка вида UI начинается с вызова `frontend-design:frontend-design` |
+| `web/ui-design.md` | дизайн и переделка вида UI |
 | `web/performance.md` | Web Vitals, бюджет бандла, загрузка, картинки, шрифты, ручные UI-проверки |
 | `common/codegen-contract.md` | дрейф-гейты, пин генератора, границы стран |
 

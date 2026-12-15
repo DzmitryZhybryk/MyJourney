@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { clearCookies, clearSessionStorage, getRefreshCookie, WEBKIT_SECURE_COOKIE_REASON } from "../helpers/session";
@@ -29,6 +29,40 @@ function trackRefreshRequests(page: Page): string[] {
   });
 
   return requests;
+}
+
+async function hasPendingWebLock(page: Page): Promise<boolean> {
+  return page.evaluate(async () => ((await navigator.locks.query()).pending ?? []).length > 0);
+}
+
+/**
+ * Holds the first `/refresh/` at the network until another tab either sends its own or queues for a
+ * Web Lock. Without the hold one tab may finish before the other starts, and the race never happens.
+ * `observer` is any open tab of the origin: `locks.query()` sees the queue of every tab.
+ *
+ * The browser attaches cookies when a held request is continued, not when it is created: the second
+ * request releases the first in the same tick, so both leave with the cookie neither has rotated yet.
+ */
+async function holdFirstRefreshUntilAnotherTabWaits(context: BrowserContext, observer: Page): Promise<void> {
+  let refreshCount = 0;
+  let releaseFirst = (): void => {};
+  const secondRefreshArrived = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+
+  await context.route(`**${REFRESH_URL}`, async (route) => {
+    refreshCount += 1;
+    if (refreshCount === 1) {
+      const anotherTabQueued = expect
+        .poll(async () => refreshCount > 1 || (await hasPendingWebLock(observer)))
+        .toBe(true);
+      await Promise.race([secondRefreshArrived, anotherTabQueued]);
+    } else {
+      releaseFirst();
+    }
+
+    await route.continue();
+  });
 }
 
 test.describe("Жизненный цикл сессии", () => {
@@ -82,6 +116,34 @@ test.describe("Жизненный цикл сессии", () => {
     await expect(newTab).toHaveURL(/\/home$/u);
 
     await newTab.close();
+  });
+
+  test("D7: две новые вкладки восстанавливают сессию одновременно — обе залогинены, сессия жива", async ({
+    authedPage,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
+
+    // Both tabs bootstrap from one refresh cookie. If the second presents the cookie the first has
+    // just rotated, backend reuse detection revokes every session of the user.
+    await expect(authedPage).toHaveURL(/\/home$/u);
+    await holdFirstRefreshUntilAnotherTabWaits(context, authedPage);
+    const tabs = [await context.newPage(), await context.newPage()];
+
+    await Promise.all(tabs.map((tab) => tab.goto("/")));
+
+    for (const tab of tabs) {
+      await expect(tab.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
+      await expect(tab).toHaveURL(/\/home$/u);
+    }
+
+    // The tabs above may still hold access tokens of a revoked session: only a fresh bootstrap
+    // proves the refresh cookie survived.
+    await context.unroute(`**${REFRESH_URL}`);
+    const laterTab = await context.newPage();
+    await laterTab.goto("/");
+    await expect(laterTab.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
   });
 
   test("D5: аноним на «/» остаётся на публичном лендинге", async ({ page }) => {

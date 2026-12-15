@@ -2,9 +2,9 @@ import { Button, Group, Modal, PinInput, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ensureRefreshed } from "../api/client";
 import { ApiError, type ErrorParams, errorCodeToken, resolveErrorToken } from "../api/errors";
-import { refresh, sendEmailVerification, verifyEmail } from "../api/sdk";
-import { setAccessToken } from "./tokenStore";
+import { sendEmailVerification, verifyEmail } from "../api/sdk";
 import { useCountdown } from "./useCountdown";
 import "./verify-email-dialog.css";
 
@@ -235,10 +235,6 @@ function formatCountdown(totalSeconds: number): string {
  * the current one stays false, so fetch a fresh token via /v1/auth/refresh/.
  */
 async function syncVerifiedClaim(): Promise<void> {
-  try {
-    const { accessToken } = await refresh({ throwOnError: true });
-    setAccessToken(accessToken);
-  } catch {
-    // Refresh may fail if the refresh cookie expired; the UI catches up on the next login.
-  }
+  // A failed refresh (the refresh cookie expired) is left alone: the UI catches up on the next login.
+  await ensureRefreshed();
 }

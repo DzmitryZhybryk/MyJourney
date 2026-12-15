@@ -39,3 +39,15 @@
 - Revisit when: a container on Docker Desktop sees a host-created file through inotify or polling
   (probe described in the Podman backlog task).
 - Source: PR #205, 2026-11-08
+
+## Tabs take turns on `/refresh/` through a Web Lock; the holder broadcasts its outcome, and only a queued tab takes it
+- `api/crossTabRefresh.ts`: the holder posts success or failure on a `BroadcastChannel`; a tab
+  still queued takes it and leaves the queue without a request of its own. The lock and channel
+  names are a contract with tabs of an older build: renaming them lets the two refresh in parallel
+  again after a deploy.
+- Why: backend reuse detection revokes every session of the user when a tab presents the cookie
+  another tab has just rotated; tabs opened together hit it.
+- Rejected: the lock alone, every queued tab refreshing in turn — N rotations in a row, and the
+  personal signal channel (#96) will wake every tab at once.
+- Rejected: every tab accepting any broadcast token — a tab just logged out gets a session back.
+- Source: PR #287, 2026-12-15
