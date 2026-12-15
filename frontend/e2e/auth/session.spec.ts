@@ -138,12 +138,11 @@ test.describe("Жизненный цикл сессии", () => {
       await expect(tab).toHaveURL(/\/home$/u);
     }
 
-    // The tabs above may still hold access tokens of a revoked session: only a fresh bootstrap
-    // proves the refresh cookie survived.
-    await context.unroute(`**${REFRESH_URL}`);
-    const laterTab = await context.newPage();
-    await laterTab.goto("/");
-    await expect(laterTab.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
+    // The tabs above may still hold access tokens of a revoked session: only the cookie presented to
+    // `/refresh/` proves it survived. A request, not one more tab: every tab renders the WebGL globe in
+    // software, and a fourth one pushes the test past its timeout on a loaded CI runner.
+    const refreshResponse = await context.request.post(REFRESH_URL);
+    expect(refreshResponse.status()).toBe(200);
   });
 
   test("D5: аноним на «/» остаётся на публичном лендинге", async ({ page }) => {
