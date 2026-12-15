@@ -2,6 +2,9 @@ import { defineConfig } from "@hey-api/openapi-ts";
 
 export default defineConfig({
   input: "../backend/openapi.json",
+  // `/refresh/` must go through `ensureRefreshed` (`src/api/client.ts`): a generated call would skip the
+  // cross-tab queue, and a refresh racing another tab's revokes every session of the user.
+  parser: { filters: { operations: { exclude: ["POST /v1/auth/refresh/"] } } },
   output: "src/api/generated",
   plugins: [
     "@hey-api/client-fetch",

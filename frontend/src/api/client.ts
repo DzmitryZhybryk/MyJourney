@@ -1,10 +1,17 @@
 import { emit } from "../auth/events";
 import { getAccessToken, setAccessToken } from "../auth/tokenStore";
+import { refreshAcrossTabs, runUnderRefreshLock, type RefreshOutcome } from "./crossTabRefresh";
 import { ApiError, type ApiErrorBody } from "./errors";
 
 const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
 const REFRESH_PATH = "/v1/auth/refresh/";
+const REFRESH_FAILED: RefreshOutcome = { type: "failed" };
+// Bounds a request holding the cross-tab refresh lock (refresh, logout). An abort does not undo what the
+// backend has already committed: the cookie the response sets is lost and the next refresh trips reuse
+// detection. So this only bounds a backend that is gone, and sits well above what it may legitimately
+// take, its wait for a database connection (`POSTGRES_POOL_TIMEOUT`) included.
+const SESSION_REQUEST_TIMEOUT_MS = 45_000;
 
 let pendingRefresh: Promise<boolean> | null = null;
 
@@ -73,8 +80,8 @@ function sendWithSession(request: Request): Promise<Response> {
 }
 
 /**
- * Calls `/refresh/` bypassing the SDK: `sdk.ts` configures the client with this transport, so
- * importing the generated `refresh()` here would create an import cycle.
+ * Calls `/refresh/` directly: the SDK has no `refresh()` (excluded in `openapi-ts.config.ts`), so it
+ * offers no way to the endpoint around the cross-tab queue of `ensureRefreshed`.
  *
  * The path is a string, not a `Request`: outside a browser (jsdom + undici) a relative URL in
  * the `Request` constructor fails with "Failed to parse URL".
@@ -84,7 +91,22 @@ function sendRefreshRequest(): Promise<Response> {
     method: "POST",
     credentials: "include",
     headers: withAuthorization(new Headers()),
+    signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
   });
+}
+
+async function requestAccessToken(): Promise<RefreshOutcome> {
+  try {
+    const response = await sendRefreshRequest();
+    if (!response.ok) {
+      return REFRESH_FAILED;
+    }
+
+    const body = (await response.json()) as { accessToken: string };
+    return { type: "refreshed", accessToken: body.accessToken };
+  } catch {
+    return REFRESH_FAILED;
+  }
 }
 
 function withAuthorization(headers: Headers): Headers {
@@ -102,10 +124,11 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
 }
 
 /**
- * Single-flight refresh: concurrent callers share one pending promise. Covers both refresh
- * sources: 401 retries from `appFetch` and the `AuthContext` bootstrap (including the double
- * effect run under StrictMode). Critical because the backend rotates refresh tokens with
- * reuse detection: two parallel `/refresh/` calls with one cookie would revoke the whole session.
+ * The only way to `/refresh/`: single-flight inside the tab, queued across tabs by
+ * `refreshAcrossTabs`. Concurrent callers share one pending promise: 401 retries from `appFetch`,
+ * the `AuthContext` bootstrap (including the double effect run under StrictMode), the email
+ * verification dialog. Critical because the backend rotates refresh tokens with reuse detection:
+ * two parallel `/refresh/` calls with one cookie would revoke the whole session.
  *
  * Resolves `true` if a valid session exists (access token stored in `tokenStore`).
  */
@@ -116,13 +139,12 @@ export function ensureRefreshed(): Promise<boolean> {
 
   pendingRefresh = (async () => {
     try {
-      const response = await sendRefreshRequest();
-      if (!response.ok) {
+      const outcome = await refreshAcrossTabs(requestAccessToken);
+      if (outcome.type === "failed") {
         return false;
       }
 
-      const body = (await response.json()) as { accessToken: string };
-      setAccessToken(body.accessToken);
+      setAccessToken(outcome.accessToken);
       return true;
     } catch {
       return false;
@@ -132,4 +154,19 @@ export function ensureRefreshed(): Promise<boolean> {
   })();
 
   return pendingRefresh;
+}
+
+/**
+ * Sends a request that revokes the refresh cookie itself (logout) once no refresh is in flight in any
+ * tab: it presents the cookie the last refresh left behind, and that refresh's token is stored before
+ * the request settles, so it cannot bring back a session the request has ended.
+ */
+export async function runBetweenRefreshes<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  // Awaited before the lock is asked for, never under it: a refresh this tab starts later queues behind
+  // the request, and awaiting that one under the lock would deadlock.
+  if (pendingRefresh !== null) {
+    await pendingRefresh;
+  }
+
+  return runUnderRefreshLock(() => request(AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS)));
 }

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 
+import { runBetweenRefreshes } from "../api/client";
 import { getCurrentAccountOptions, logout } from "../api/sdk";
 import { useIsAdmin } from "../auth/roles";
 import { useAuth } from "../auth/useAuth";
@@ -44,7 +45,7 @@ export function AppHeader() {
 
   const handleLogout = async () => {
     try {
-      await logout({ throwOnError: true });
+      await runBetweenRefreshes((signal) => logout({ throwOnError: true, signal }));
     } catch {
       // Logout is idempotent on the backend (204 even without a cookie); a network error must
       // not leave the user logged in locally.
