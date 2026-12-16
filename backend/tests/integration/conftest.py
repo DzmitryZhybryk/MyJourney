@@ -11,10 +11,12 @@ async-фикстур: psycopg3-async соединение привязано к 
 function-scoped: создаются и закрываются в одном function-loop'е, поэтому
 async-соединения не «утекают» между event loop'ами.
 
-**FK-цепочка**: ``refresh_tokens`` / ``challenges`` → ``user_credentials.user_id``.
-Перед вставкой токена/challenge'а сидируй учётку через ``seed_user_credentials``.
+**FK-цепочка**: ``refresh_tokens`` → ``auth_sessions`` → ``user_credentials.user_id``,
+``challenges`` → ``user_credentials.user_id``. Перед вставкой challenge'а сидируй учётку через
+``seed_user_credentials``, перед вставкой токена — ещё и сессию через ``seed_auth_session``.
 """
 
+import datetime as dt
 import os
 import subprocess
 import sys
@@ -37,9 +39,11 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
+from app.auth.domain.entities import AuthSessionEntity
+
 # Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для TRUNCATE).
 from app.auth.infra import models as _auth_models  # noqa: F401
-from app.auth.infra.repositories import UserCredentialsRepository
+from app.auth.infra.repositories import AuthSessionRepository, UserCredentialsRepository
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journey_models  # noqa: F401
@@ -50,7 +54,7 @@ from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.settings import PostgresSettings
 from app.users.domain.entities import UserEntity  # noqa: F401 — гарантирует регистрацию users-модели
 from app.users.infra import models as _users_models  # noqa: F401
-from tests.builders import make_job_context, make_user_credentials
+from tests.builders import make_auth_session, make_job_context, make_user_credentials
 
 _POSTGRES_IMAGE: Final[str] = "postgres:18-alpine"
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
@@ -187,5 +191,32 @@ def seed_user_credentials(
             repository = UserCredentialsRepository(session)
             await repository.insert_user_credentials(user_credentials_entity)
             await session.commit()
+
+    return _seed
+
+
+@pytest.fixture
+def seed_auth_session(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[AuthSessionEntity]]:
+    """
+    Коммитит сессию — FK-родителя для ``refresh_tokens``; её учётка уже сидирована.
+
+    Возвращает async-callable: ``await seed_auth_session(user_id=..., expires_at=...)`` отдаёт записанную
+    сессию. Дефолты — из ``make_auth_session``.
+    """
+
+    async def _seed(
+        *,
+        user_id: UUID,
+        expires_at: dt.datetime | None = None,
+        revoked_at: dt.datetime | None = None,
+    ) -> AuthSessionEntity:
+        auth_session_entity = make_auth_session(user_id=user_id, expires_at=expires_at, revoked_at=revoked_at)
+        async with session_factory() as session:
+            await AuthSessionRepository(session).insert_auth_session(auth_session_entity)
+            await session.commit()
+
+        return auth_session_entity
 
     return _seed

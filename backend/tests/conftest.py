@@ -64,6 +64,7 @@ from tests.builders import (  # noqa: E402
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
     FakeAuthConfigRepository,
+    FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeBackofficeUnitOfWork,
     FakeChallengeRepository,
@@ -157,6 +158,11 @@ def fake_user_credentials_repository() -> FakeUserCredentialsRepository:
 
 
 @pytest.fixture
+def fake_auth_session_repository() -> FakeAuthSessionRepository:
+    return FakeAuthSessionRepository()
+
+
+@pytest.fixture
 def fake_refresh_token_repository() -> FakeRefreshTokenRepository:
     return FakeRefreshTokenRepository()
 
@@ -182,6 +188,7 @@ def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> Fak
 @pytest.fixture
 def fake_auth_uow(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_auth_config_repository: FakeAuthConfigRepository,
@@ -190,6 +197,7 @@ def fake_auth_uow(
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
     return FakeAuthUnitOfWork(
         user_credentials_repository=fake_user_credentials_repository,
+        auth_session_repository=fake_auth_session_repository,
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=fake_auth_config_repository,

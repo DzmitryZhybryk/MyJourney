@@ -11,18 +11,20 @@ from tests.builders import (
     THRESHOLD_MARGIN,
     make_auth_config_entity,
     make_auth_config_snapshot,
+    make_auth_session,
     make_challenge,
     make_refresh_token,
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeRefreshTokenRepository,
 )
 
 
-async def test_delete_expired_refresh_tokens_deletes_tokens_expired_before_retention(
+async def test_delete_expired_sessions_deletes_tokens_expired_before_retention(
     cleanup_service: CleanupService,
     auth_config_snapshot: AuthConfigSnapshot,
     fake_auth_uow: FakeAuthUnitOfWork,
@@ -40,13 +42,34 @@ async def test_delete_expired_refresh_tokens_deletes_tokens_expired_before_reten
             make_refresh_token(token_hash=token_hash, expires_at=expires_at)
         )
 
-    await cleanup_service.delete_expired_refresh_tokens()
+    await cleanup_service.delete_expired_sessions()
 
     assert set(fake_refresh_token_repository.by_hash) == {"expired-within-retention", "live"}
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_delete_expired_refresh_tokens_zero_retention_deletes_every_expired_token(
+async def test_delete_expired_sessions_deletes_sessions_expired_before_retention(
+    cleanup_service: CleanupService,
+    auth_config_snapshot: AuthConfigSnapshot,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+) -> None:
+    """Удаляется сессия, истёкшая раньше срока хранения; недавно истёкшая и живая остаются, коммит."""
+    retention = dt.timedelta(days=auth_config_snapshot.refresh_token.retention_days)
+    threshold = dt.datetime.now(tz=dt.UTC) - retention
+    expired_before_retention = make_auth_session(expires_at=threshold - THRESHOLD_MARGIN)
+    expired_within_retention = make_auth_session(expires_at=threshold + THRESHOLD_MARGIN)
+    live = make_auth_session(expires_at=dt.datetime.now(tz=dt.UTC) + THRESHOLD_MARGIN)
+    for auth_session_entity in (expired_before_retention, expired_within_retention, live):
+        await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+
+    await cleanup_service.delete_expired_sessions()
+
+    assert set(fake_auth_session_repository.by_id) == {expired_within_retention.session_id, live.session_id}
+    fake_auth_uow.commit_mock.assert_awaited_once()
+
+
+async def test_delete_expired_sessions_zero_retention_deletes_every_expired_token(
     cleanup_service: CleanupService,
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
@@ -65,17 +88,18 @@ async def test_delete_expired_refresh_tokens_zero_retention_deletes_every_expire
             make_refresh_token(token_hash=token_hash, expires_at=expires_at)
         )
 
-    await cleanup_service.delete_expired_refresh_tokens()
+    await cleanup_service.delete_expired_sessions()
 
     assert set(fake_refresh_token_repository.by_hash) == {"live"}
 
 
-async def test_delete_expired_refresh_tokens_logs_deleted_count(
+async def test_delete_expired_sessions_logs_deleted_counts(
     cleanup_service: CleanupService,
     auth_config_snapshot: AuthConfigSnapshot,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
 ) -> None:
-    """Число удалённых токенов пишется в лог."""
+    """Число удалённых токенов и сессий пишется в лог."""
     retention = dt.timedelta(days=auth_config_snapshot.refresh_token.retention_days)
     threshold = dt.datetime.now(tz=dt.UTC) - retention
     for token_hash in ("first", "second"):
@@ -83,28 +107,38 @@ async def test_delete_expired_refresh_tokens_logs_deleted_count(
             make_refresh_token(token_hash=token_hash, expires_at=threshold - THRESHOLD_MARGIN)
         )
 
+    await fake_auth_session_repository.insert_auth_session(make_auth_session(expires_at=threshold - THRESHOLD_MARGIN))
+
     with capture_logs() as logs:
-        await cleanup_service.delete_expired_refresh_tokens()
+        await cleanup_service.delete_expired_sessions()
 
-    assert logs == [{"event": "auth.refresh_tokens.deleted", "count": 2, "log_level": "info"}]
+    assert logs == [
+        {"event": "auth.refresh_tokens.deleted", "count": 2, "log_level": "info"},
+        {"event": "auth.sessions.deleted", "count": 1, "log_level": "info"},
+    ]
 
 
-async def test_delete_expired_refresh_tokens_no_config_raises_config_missing(
+async def test_delete_expired_sessions_no_config_raises_config_missing(
     cleanup_service: CleanupService,
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
 ) -> None:
     """Без конфига срок хранения неизвестен — ничего не удаляется."""
     fake_auth_config_repository.versions.clear()
+    long_expired = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
+    auth_session_entity = make_auth_session(expires_at=long_expired)
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     await fake_refresh_token_repository.insert_refresh_token(
-        make_refresh_token(token_hash="long-expired", expires_at=dt.datetime(2000, 1, 1, tzinfo=dt.UTC))
+        make_refresh_token(token_hash="long-expired", expires_at=long_expired)
     )
 
     with pytest.raises(ConfigMissingError):
-        await cleanup_service.delete_expired_refresh_tokens()
+        await cleanup_service.delete_expired_sessions()
 
     assert set(fake_refresh_token_repository.by_hash) == {"long-expired"}
+    assert set(fake_auth_session_repository.by_id) == {auth_session_entity.session_id}
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 

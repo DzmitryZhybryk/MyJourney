@@ -13,13 +13,13 @@ class CleanupService:
     def __init__(self, uow: AuthUnitOfWorkPort) -> None:
         self._uow = uow
 
-    async def delete_expired_refresh_tokens(self) -> None:
+    async def delete_expired_sessions(self) -> None:
         """
-        Удаляет refresh-токены, истёкшие раньше, чем срок хранения назад.
+        Удаляет refresh-токены и сессии, истёкшие раньше, чем срок хранения назад.
 
         Строка истёкшего токена держится ещё срок хранения: пока она есть, повторно предъявленный
-        отозванный токен отзывает все сессии пользователя. Без строки тот же запрос получает тот же
-        отказ, но уже без отзыва.
+        использованный токен завершает свою сессию. Без строки тот же запрос получает тот же отказ,
+        но уже без отзыва.
 
         Scenarios:
             - чистка истёкших сессий
@@ -34,10 +34,12 @@ class CleanupService:
 
             retention_days = auth_config_entity.snapshot.refresh_token.retention_days
             moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=retention_days)
-            deleted_count = await self._uow.refresh_token_repository.delete_refresh_tokens_expired_before(moment)
+            deleted_token_count = await self._uow.refresh_token_repository.delete_refresh_tokens_expired_before(moment)
+            deleted_session_count = await self._uow.auth_session_repository.delete_auth_sessions_expired_before(moment)
             await self._uow.commit()
 
-        logger.info("auth.refresh_tokens.deleted", count=deleted_count)
+        logger.info("auth.refresh_tokens.deleted", count=deleted_token_count)
+        logger.info("auth.sessions.deleted", count=deleted_session_count)
 
     async def delete_expired_challenges(self) -> None:
         """

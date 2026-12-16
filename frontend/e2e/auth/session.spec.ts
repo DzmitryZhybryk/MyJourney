@@ -105,7 +105,7 @@ test.describe("Жизненный цикл сессии", () => {
     test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
 
     // Both tabs bootstrap from one refresh cookie. If the second presents the cookie the first has
-    // just rotated, backend reuse detection revokes every session of the user.
+    // just rotated, backend reuse detection ends the session both tabs share.
     await expect(authedPage).toHaveURL(/\/home$/u);
     await holdFirstRefreshUntilAnotherTabWaits(context, authedPage);
     const tabs = [await context.newPage(), await context.newPage()];

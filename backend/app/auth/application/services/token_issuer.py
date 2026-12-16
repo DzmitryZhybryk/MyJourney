@@ -1,13 +1,12 @@
 import secrets
 from typing import Final
-from uuid import UUID
 
 from pydantic import SecretStr
 
 from app.auth.application.ports.access_token_signer import AccessTokenSignerPort
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.schemas.results import IssuedRefreshToken, TokenPair
-from app.auth.domain.entities import RefreshTokenEntity, UserCredentialsEntity
+from app.auth.domain.entities import AuthSessionEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.permissions import expand_permissions
 from app.shared.infra.crypto import DeterministicHasherPort
 from app.shared.infra.jwt import AccessTokenClaims
@@ -55,12 +54,11 @@ class TokenIssuer:
     def issue_refresh_token(
         self,
         *,
-        user_id: UUID,
+        auth_session_entity: AuthSessionEntity,
         client_metadata: ClientMetadata,
-        ttl_days: int,
     ) -> tuple[str, RefreshTokenEntity]:
         """
-        Генерирует plaintext-секрет и доменную сущность refresh-токена.
+        Генерирует plaintext-секрет и доменную сущность refresh-токена в сессии.
 
         Plaintext уходит в HttpOnly cookie, в БД лежит только его
         детерминированный hash — компрометация дампа БД не даёт rerun'нуть
@@ -72,18 +70,17 @@ class TokenIssuer:
             - обновление сессии: старый токен меняется на новый
 
         Args:
-            user_id: ID пользователя, которому выдаём токен
+            auth_session_entity: Сессия, в которой выдаём токен (источник срока)
             client_metadata: IP/user-agent для аудита
-            ttl_days: Срок жизни токена в днях
 
         Returns:
             Кортеж ``(plaintext-секрет, RefreshTokenEntity готовый к insert'у)``
         """
         plaintext = secrets.token_urlsafe(_REFRESH_TOKEN_SECRET_BYTES)
         refresh_token_entity = RefreshTokenEntity.create(
-            user_id=user_id,
+            session_id=auth_session_entity.session_id,
             token_hash=self._deterministic_hasher.digest(plaintext),
-            ttl_days=ttl_days,
+            expires_at=auth_session_entity.expires_at,
             ip_address=client_metadata.ip_address,
             user_agent=client_metadata.user_agent,
         )
@@ -94,10 +91,10 @@ class TokenIssuer:
         *,
         user_credentials_entity: UserCredentialsEntity,
         refresh_secret: str,
-        refresh_token_entity: RefreshTokenEntity,
+        auth_session_entity: AuthSessionEntity,
     ) -> TokenPair:
         """
-        Собирает ``TokenPair`` из credentials и пары plaintext/entity.
+        Собирает ``TokenPair`` из credentials, plaintext-секрета и сессии.
 
         Scenarios:
             - регистрация
@@ -107,7 +104,7 @@ class TokenIssuer:
         Args:
             user_credentials_entity: Доменная сущность учётных данных (нужна для role + email_verified в JWT)
             refresh_secret: Plaintext-секрет refresh-токена
-            refresh_token_entity: Доменная сущность refresh-токена (источник ``expires_at``)
+            auth_session_entity: Сессия токена (источник ``expires_at`` cookie)
 
         Returns:
             Готовый к отдаче через presentation-слой результат
@@ -128,6 +125,6 @@ class TokenIssuer:
             access_token=SecretStr(access_token),
             refresh_token=IssuedRefreshToken(
                 secret=SecretStr(refresh_secret),
-                expires_at=refresh_token_entity.expires_at,
+                expires_at=auth_session_entity.expires_at,
             ),
         )

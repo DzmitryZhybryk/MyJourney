@@ -5,11 +5,12 @@ In-memory фейки auth: репозитории, UoW, клиент к users и
 тот же контракт, что и реальный SQLAlchemy-репозиторий. ``ty`` сверяет обе
 реализации с портом, поэтому фейк не может молча разойтись с боевой сигнатурой.
 
-Сторадж — обычные ``dict``/``list``; сущности кладутся и достаются по ссылке,
-поэтому доменные мутации (``revoke()``, ``mark_used()``) видны без отдельного
-``update``-вызова (моделирует identity map SQLAlchemy-сессии).
+Сторадж — обычные ``dict``/``list``; сущности, кроме сессий входа, кладутся и достаются
+по ссылке, поэтому их доменные мутации (``mark_used()``) видны без отдельного
+``update``-вызова.
 """
 
+import copy
 import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
+from app.auth.application.ports.auth_session_repository import AuthSessionRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
@@ -27,7 +29,13 @@ from app.auth.application.ports.user_credentials_repository import UserCredentia
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
 from app.auth.application.schemas.results import SendEmailVerificationResult
 from app.auth.application.services.email_verification import EmailVerificationService
-from app.auth.domain.entities import AuthConfigEntity, ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
+from app.auth.domain.entities import (
+    AuthConfigEntity,
+    AuthSessionEntity,
+    ChallengeEntity,
+    RefreshTokenEntity,
+    UserCredentialsEntity,
+)
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.shared.versioned_config import ConfigVersionConflictError
 
@@ -73,6 +81,40 @@ class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
         return await self.find_user_credentials_by_email(login) or await self.find_user_credentials_by_username(login)
 
 
+class FakeAuthSessionRepository(AuthSessionRepositoryPort):
+    """
+    Фейк хранилища сессий входа поверх ``dict`` по ``session_id``; каскад на токены не моделирует.
+
+    Хранит и отдаёт копии: изменённая сессия попадает в ``by_id`` только через
+    ``update_auth_session_by_id``, как в боевом репозитории. Иначе тест не увидит пропущенную запись
+    отзыва или продления.
+    """
+
+    def __init__(self) -> None:
+        self.by_id: dict[UUID, AuthSessionEntity] = {}
+
+    async def insert_auth_session(self, auth_session_entity: AuthSessionEntity) -> None:
+        self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
+
+    async def find_auth_session_by_id_for_update(self, session_id: UUID) -> AuthSessionEntity | None:
+        auth_session_entity = self.by_id.get(session_id)
+        return copy.copy(auth_session_entity) if auth_session_entity else None
+
+    async def update_auth_session_by_id(self, auth_session_entity: AuthSessionEntity) -> None:
+        self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
+
+    async def delete_auth_sessions_expired_before(self, moment: dt.datetime) -> int:
+        expired_ids = [
+            session_id
+            for session_id, auth_session_entity in self.by_id.items()
+            if auth_session_entity.expires_at < moment
+        ]
+        for session_id in expired_ids:
+            del self.by_id[session_id]
+
+        return len(expired_ids)
+
+
 class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
     """Фейк хранилища refresh-токенов поверх ``dict`` по ``token_hash``."""
 
@@ -88,11 +130,6 @@ class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
     async def update_refresh_token_by_id(self, refresh_token_entity: RefreshTokenEntity) -> None:
         # Сущность мутируется на месте; стор держит ту же ссылку — переписываем для явности.
         self.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
-
-    async def revoke_all_active_refresh_tokens_by_user_id(self, user_id: UUID) -> None:
-        for refresh_token_entity in self.by_hash.values():
-            if refresh_token_entity.user_id == user_id and not refresh_token_entity.is_revoked:
-                refresh_token_entity.revoke()
 
     async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
         expired_hashes = [
@@ -169,18 +206,20 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     ``transaction`` — no-op область (rollback реальной сессии проверяется в
     integration), ``session`` — sentinel: фейк-bus её не использует, но тест
     сверяет, что atomic-defer сделан именно в этой сессии. Порядок INSERT'ов на
-    ``flush`` (FK-зависимости) проверяется только на реальном Postgres в integration.
+    ``flush`` (FK-зависимости) виден только на реальном стеке: e2e входа и регистрации.
     """
 
     def __init__(
         self,
         *,
         user_credentials_repository: UserCredentialsRepositoryPort,
+        auth_session_repository: AuthSessionRepositoryPort,
         refresh_token_repository: RefreshTokenRepositoryPort,
         challenge_repository: ChallengeRepositoryPort,
         auth_config_repository: AuthConfigRepositoryPort,
     ) -> None:
         self.user_credentials_repository = user_credentials_repository
+        self.auth_session_repository = auth_session_repository
         self.refresh_token_repository = refresh_token_repository
         self.challenge_repository = challenge_repository
         self.auth_config_repository = auth_config_repository

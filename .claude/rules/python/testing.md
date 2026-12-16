@@ -44,7 +44,7 @@ checker catches drift. Port rules — `layers.md`.
 ## Test data builders
 
 Plain functions with keyword defaults in `tests/builders.py`
-(`make_refresh_token(*, expires_at=..., revoked_at=None)`). No `factory-boy`, no `faker` —
+(`make_refresh_token(*, expires_at=..., used_at=None)`). No `factory-boy`, no `faker` —
 determinism beats realism.
 
 ## Reuse before create

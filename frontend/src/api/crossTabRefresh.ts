@@ -22,7 +22,7 @@ interface AnswerFromAnotherTab {
  * Runs `refresh` so that one tab at a time talks to `/refresh/`.
  *
  * The backend rotates the refresh cookie with reuse detection: a tab presenting the cookie another
- * tab has just rotated revokes every session of the user. Tabs queue on a Web Lock; the holder
+ * tab has just rotated ends the session all tabs of this browser share. Tabs queue on a Web Lock; the holder
  * broadcasts its outcome, and a tab still queued takes it and leaves the queue instead of refreshing
  * again. Only a queued tab listens: a token broadcast to an idle tab, one just logged out included,
  * would bring back a session that tab has ended.

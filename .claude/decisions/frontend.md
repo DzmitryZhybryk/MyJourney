@@ -49,8 +49,8 @@
   revokes the cookie that refresh left behind, so the refresh's token cannot revive the tab after it.
 - The generated SDK has no `/refresh/` operation (excluded in `openapi-ts.config.ts`, pinned by
   `sdk.test.ts`): `ensureRefreshed` is the only way to it. `logout` stays generated.
-- Why: backend reuse detection revokes every session of the user when a tab presents the cookie
-  another tab has just rotated; tabs opened together hit it.
+- Why: backend reuse detection ends the session all tabs of the browser share when a tab presents the
+  cookie another tab has just rotated; tabs opened together hit it.
 - Rejected: the lock alone, every queued tab refreshing in turn — N rotations in a row, and the
   personal signal channel (#96) will wake every tab at once.
 - Rejected: every tab accepting any broadcast token — a tab just logged out gets a session back.
@@ -59,9 +59,9 @@
 - Rejected: forbidding the generated `refresh()` by lint (`no-restricted-imports`) — it matches names, and
   a renamed backend handler renames the function past it.
 - Rejected: excluding `logout` from the SDK too — it guards one correct call site; the logout race
-  belongs to the backend (#99).
-- Revisit when (the SDK exclusion only): a replayed refresh no longer revokes the user's sessions
-  (#99) — then the exclusion guards nothing and `refresh` can return to the SDK.
+  belongs to the backend, where a stale-cookie logout ends the session.
+- Revisit when (the SDK exclusion only): the backend accepts a just-rotated token within a grace window
+  (#103) — then a stray call costs one extra rotation, not the session, and `refresh` can return to the SDK.
 - Source: PR #287, 2026-12-15
 
 ## Vitest test files share a worker (`isolate: false`); a leak between files is fixed in a reset, not by isolation

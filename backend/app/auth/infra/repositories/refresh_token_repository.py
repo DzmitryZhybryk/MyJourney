@@ -1,5 +1,4 @@
 import datetime as dt
-from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,7 +38,7 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
 
         ``SELECT ... FOR UPDATE`` нужен для refresh-флоу: гарантирует, что
         параллельные запросы /refresh с одним и тем же secret сериализуются
-        и второй увидит уже revoked-состояние, что триггерит reuse detection.
+        и второй увидит токен уже использованным, что триггерит reuse detection.
 
         Args:
             token_hash: Детерминированный hash plaintext-секрета из cookie
@@ -66,28 +65,6 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
         query = sa.update(RefreshToken).where(RefreshToken.id == refresh_token_entity.token_id).values(**values)
         await self._session.execute(query)
 
-    async def revoke_all_active_refresh_tokens_by_user_id(self, user_id: UUID) -> None:
-        """
-        Bulk-revoke всех активных refresh-токенов пользователя.
-
-        Используется для reuse detection (OAuth 2.1): если на /refresh пришёл
-        уже revoked-секрет — это сигнал компрометации, и все остальные
-        активные сессии пользователя инвалидируются.
-
-        Args:
-            user_id: ID пользователя, чьи активные токены отзываем
-        """
-        now = dt.datetime.now(tz=dt.UTC)
-        query = (
-            sa.update(RefreshToken)
-            .where(
-                RefreshToken.user_id == user_id,
-                RefreshToken.revoked_at.is_(None),
-            )
-            .values(revoked_at=now, updated_at=now)
-        )
-        await self._session.execute(query)
-
     async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
         """
         Удаляет refresh-токены с ``expires_at`` раньше порога одним DELETE по индексу ``expires_at``.
@@ -111,7 +88,6 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
 
         Scenarios:
             - регистрация и вход
-            - выход из аккаунта
             - обновление сессии
 
         Args:
@@ -122,15 +98,13 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
         """
         return {
             "id": refresh_token_entity.token_id,
-            "user_id": refresh_token_entity.user_id,
+            "session_id": refresh_token_entity.session_id,
             "token_hash": refresh_token_entity.token_hash,
+            "created_at": refresh_token_entity.created_at,
             "expires_at": refresh_token_entity.expires_at,
-            "revoked_at": refresh_token_entity.revoked_at,
+            "used_at": refresh_token_entity.used_at,
             "ip_address": refresh_token_entity.ip_address,
             "user_agent": refresh_token_entity.user_agent,
-            "created_at": refresh_token_entity.created_at,
-            "updated_at": refresh_token_entity.updated_at,
-            "deleted_at": refresh_token_entity.deleted_at,
         }
 
     def _to_entity(self, refresh_token_model: RefreshToken) -> RefreshTokenEntity:
@@ -149,13 +123,11 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
         """
         return RefreshTokenEntity(
             token_id=refresh_token_model.id,
-            user_id=refresh_token_model.user_id,
+            session_id=refresh_token_model.session_id,
             token_hash=refresh_token_model.token_hash,
+            created_at=refresh_token_model.created_at,
             expires_at=refresh_token_model.expires_at,
-            revoked_at=refresh_token_model.revoked_at,
+            used_at=refresh_token_model.used_at,
             ip_address=refresh_token_model.ip_address,
             user_agent=refresh_token_model.user_agent,
-            created_at=refresh_token_model.created_at,
-            updated_at=refresh_token_model.updated_at,
-            deleted_at=refresh_token_model.deleted_at,
         )

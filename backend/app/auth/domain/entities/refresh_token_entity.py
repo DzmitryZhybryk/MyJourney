@@ -2,28 +2,26 @@ import datetime as dt
 from typing import Self
 from uuid import UUID, uuid7
 
-from app.shared.domain.domain_mixins import TimestampedEntityMixin
 
-
-class RefreshTokenEntity(TimestampedEntityMixin):
+class RefreshTokenEntity:
     def __init__(
         self,
         *,
         token_id: UUID,
-        user_id: UUID,
+        session_id: UUID,
         token_hash: str,
+        created_at: dt.datetime,
         expires_at: dt.datetime,
-        revoked_at: dt.datetime | None = None,
+        used_at: dt.datetime | None = None,
         ip_address: str | None = None,
         user_agent: str | None = None,
-        **timestamp_kwargs: dt.datetime | None,
     ) -> None:
-        super().__init__(**timestamp_kwargs)
         self.token_id = token_id
-        self.user_id = user_id
+        self.session_id = session_id
         self.token_hash = token_hash
+        self.created_at = created_at
         self.expires_at = expires_at
-        self.revoked_at = revoked_at
+        self.used_at = used_at
         self.ip_address = ip_address
         self.user_agent = user_agent
 
@@ -31,55 +29,37 @@ class RefreshTokenEntity(TimestampedEntityMixin):
     def create(
         cls,
         *,
-        user_id: UUID,
+        session_id: UUID,
         token_hash: str,
-        ttl_days: int,
+        expires_at: dt.datetime,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> Self:
         return cls(
             token_id=uuid7(),
-            user_id=user_id,
+            session_id=session_id,
             token_hash=token_hash,
-            expires_at=dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=ttl_days),
+            created_at=dt.datetime.now(tz=dt.UTC),
+            expires_at=expires_at,
             ip_address=ip_address,
             user_agent=user_agent,
         )
 
     @property
-    def is_revoked(self) -> bool:
+    def is_used(self) -> bool:
         """
-        Признак того, что токен отозван и больше не должен приниматься.
+        Признак того, что токен уже обменян на следующий и второй раз не принимается.
 
         Scenarios:
-            - выход из аккаунта
-            - обновление сессии: отозванный токен — признак утечки
+            - обновление сессии: использованный токен — признак кражи
         """
-        return self.revoked_at is not None
+        return self.used_at is not None
 
-    @property
-    def is_expired(self) -> bool:
+    def mark_used(self) -> None:
         """
-        Признак того, что срок действия токена истёк.
+        Помечает токен использованным.
 
         Scenarios:
-            - обновление сессии
+            - обновление сессии: токен обменивается на следующий
         """
-        return self.expires_at < dt.datetime.now(tz=dt.UTC)
-
-    def revoke(self) -> None:
-        """
-        Отмечает токен отозванным.
-
-        Идемпотентно: повторный вызов на уже revoked-токене не меняет состояние,
-        чтобы logout/reuse-detection могли звать его без предварительной проверки.
-
-        Scenarios:
-            - выход из аккаунта
-            - обновление сессии: старый токен отзывается при выпуске нового
-        """
-        if self.is_revoked:
-            return
-
-        self.revoked_at = dt.datetime.now(tz=dt.UTC)
-        self._mark_updated()
+        self.used_at = dt.datetime.now(tz=dt.UTC)

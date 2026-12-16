@@ -7,8 +7,6 @@ from app.users.infra.repositories import UserRepository
 
 
 class UserUnitOfWork(BaseUnitOfWork, UserUnitOfWorkPort):
-    # Атрибут типизирован портом (а не конкретным репозиторием): сервис зависит от
-    # контракта, а тестовый UoW подставляет in-memory фейк того же порта.
     user_repository: UserRepositoryPort
 
     def __init__(self, session: AsyncSession):

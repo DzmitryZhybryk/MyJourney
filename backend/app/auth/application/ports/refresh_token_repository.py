@@ -1,6 +1,5 @@
 import datetime as dt
 from typing import Protocol
-from uuid import UUID
 
 from app.auth.domain.entities import RefreshTokenEntity
 
@@ -45,23 +44,10 @@ class RefreshTokenRepositoryPort(Protocol):
         Записывает изменённое состояние refresh-токена.
 
         Scenarios:
-            - выход из аккаунта
-            - обновление сессии: старый токен отзывается
+            - обновление сессии: старый токен помечается использованным
 
         Args:
             refresh_token_entity: Refresh-токен с уже изменённым состоянием
-        """
-        ...
-
-    async def revoke_all_active_refresh_tokens_by_user_id(self, user_id: UUID) -> None:
-        """
-        Отзывает все активные refresh-токены пользователя.
-
-        Scenarios:
-            - обновление сессии отозванным токеном: признак утечки, все сессии пользователя завершаются
-
-        Args:
-            user_id: Владелец токенов
         """
         ...
 
@@ -69,7 +55,7 @@ class RefreshTokenRepositoryPort(Protocol):
         """
         Удаляет refresh-токены, срок которых истёк раньше заданного момента.
 
-        Отозванный, но не истёкший токен остаётся: его повторное предъявление — сигнал кражи.
+        Использованный, но не истёкший токен остаётся: его повторное предъявление — сигнал кражи.
 
         Scenarios:
             - чистка истёкших сессий

@@ -127,3 +127,26 @@
   token anyway; revoking refresh tokens only logs the user out and shortens nothing.
 - Rejected: revoking every refresh token of the target on a role change — a forced logout for no gain.
 - Source: admin role change (#54), 2026-12-09
+
+## A login is one row in `auth.auth_sessions`; a replayed refresh token or a logout ends only that session
+- Why: one browser's stale cookie (a racing tab, an old build) logged the user out on every device. Tokens are
+  one-time and belong to a session; replay and logout revoke the session row and answer as before (401, 204).
+- Logout and refresh lock the session row (`find_auth_session_by_id_for_update`): a logout with a stale cookie
+  and a refresh with the current one hold different tokens, and the refresh rewrites every session column.
+- A replay logs `auth.refresh_token.reused` with match flags only, no raw IP or user agent: the request log
+  line carries the client IP, joined by `trace_id`.
+- Rejected: revoking every session of the user on replay (until 2026-12-16) — one stale cookie logged out
+  every device.
+- Rejected: a session id on `refresh_tokens` with no session row (a token family) — revoking is a bulk UPDATE,
+  and a token a parallel refresh issues meanwhile outlives it; closing that needs an advisory lock.
+- Rejected: storing why a session was revoked — only a grace window would read it (#103).
+- Source: refresh-token sessions (#99), 2026-12-16
+
+## Expiry lives on the session; a refresh token keeps `used_at` and a copy of the session's `expires_at` that only cleanup reads
+- Why: a refresh prolongs the session, not its tokens. The copy is until when a browser may still send that
+  token, so cleanup keeps a used token exactly as long as its replay must be recognised, whatever the config.
+- Rejected: a token without `expires_at`, cleaned up by `created_at` — needs `ttl + retention` and a used-only
+  guard, and follows the current ttl: lowering it forgets tokens whose cookies still live.
+- Rejected: `DateTimeMixin` / `TimestampedEntityMixin` on tokens and sessions — `deleted_at` is never set (rows
+  are deleted), and a token's `updated_at` repeats `used_at`.
+- Source: refresh-token sessions (#99), 2026-12-16
