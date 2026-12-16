@@ -12,7 +12,6 @@ const MESSAGE =
 describe("EmailVerificationBanner", () => {
   afterEach(() => {
     vi.useRealTimers();
-    document.body.className = "";
   });
 
   it("показывает сообщение и кнопку Verify now, пока плашка не скрыта", () => {

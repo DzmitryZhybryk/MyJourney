@@ -33,10 +33,13 @@ mock only the I/O boundary. Commands run from `frontend/`.
 - **Opaque values** (tokens, ids): assert the invariant (`Authorization` equals
   `Bearer ${theTokenWeStored}`), never a predicted value.
 - **Module-level state is the main hazard.** `client.ts` (`pendingRefresh`), `tokenStore` and `events`
-  hold state on the module. `src/test/setup.ts` resets after every test the access token, both
-  storages, stubbed globals, spies and MSW handlers; a test file resets only what it adds beyond
-  them — fake timers (`vi.useRealTimers()`), a polyfill it installed, the i18n language, a fresh
-  module (`vi.resetModules()`). No test depends on another's leftovers.
+  hold state on the module. Vitest runs with `isolate: false`: a worker keeps modules, jsdom, globals
+  and Node's lock manager from one file to the next, so a leftover reaches the next file, not only
+  the next test. `src/test/setup.ts` resets after every test the access token, both storages, body
+  classes, stubbed globals, spies and MSW handlers; a test file resets only what it adds beyond
+  them — fake timers (`vi.useRealTimers()`), a polyfill or prototype patch it installed, the i18n
+  language, a fresh module (`vi.resetModules()`). No test depends on another's leftovers; a
+  shuffled run (`--sequence.shuffle --sequence.seed=<n>`) finds one that does.
 - **Controlling async** (single-flight refresh): a deferred promise, a `fetch` stub resolved by hand,
   so two callers are provably in flight together; then assert `fetch` was called once.
 

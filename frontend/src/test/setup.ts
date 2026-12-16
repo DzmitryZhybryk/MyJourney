@@ -10,7 +10,7 @@
  *  3. jsdom polyfills: `matchMedia`, `ResizeObserver` and `IntersectionObserver`, which jsdom lacks
  *     but Mantine (Menu/Modal), the `GlobeCanvas` container and the feed use.
  *  4. MSW: the network layer of component tests: listen/reset/close, plus clearing module state
- *     (`tokenStore`, `sessionStorage`) and mocks after every test. Unit tests install their own
+ *     (`tokenStore`, `sessionStorage`, body classes) and mocks after every test. Unit tests install their own
  *     `fetch` mock and bypass MSW (see `handlers.ts`).
  */
 
@@ -103,6 +103,9 @@ beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   // Unmount the tree first (effect unsubscriptions), then clear network and state.
   cleanup();
+  // Unmounting the email banner puts its closing class on body, and jsdom outlives the file: clear
+  // it after cleanup, or the next test, of this file or another, starts with it.
+  document.body.className = "";
   server.resetHandlers();
   clearAccessToken();
   sessionStorage.clear();
@@ -113,4 +116,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-afterAll(() => server.close());
+afterAll(() => {
+  server.close();
+  // This file runs again for every test file on the same jsdom: without the restore each run wraps the last.
+  Document.prototype.createElement = createElement;
+});

@@ -44,6 +44,9 @@ export default defineConfig({
     // Pinned: `src/test/crossTab.ts` uses Node's locks and BroadcastChannel, shared by every thread of a
     // process, so a thread pool (the `vmThreads` Vitest suggests included) lets test files collide.
     pool: "forks",
+    // A worker runs its files one after another and keeps modules, jsdom and globals between them: a
+    // file undoes what it installs, and `src/test/setup.ts` resets what the app leaves behind.
+    isolate: false,
     // Pinned: under an AI agent Vitest defaults to "minimal", which hides the console output of passing
     // tests, and that output is part of the result. CI keeps its annotation reporter.
     reporters: process.env.GITHUB_ACTIONS === "true" ? ["default", "github-actions"] : ["default"],
