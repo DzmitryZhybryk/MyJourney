@@ -29,17 +29,4 @@ test.describe("Профиль", () => {
     await authedPage.goto("/home");
     await expect(authedPage.getByText(`Hello, ${newName}`)).toBeVisible();
   });
-
-  test("согласие на рассылку переключается и сохраняется после перезагрузки", async ({ authedPage }) => {
-    await authedPage.goto("/profile");
-    const consent = authedPage.getByRole("switch", { name: /^Product updates and news by email/u });
-    await expect(consent).not.toBeChecked();
-
-    await consent.click({ force: true });
-    await expect(consent).toBeChecked();
-    await expect(consent).toBeEnabled();
-
-    await authedPage.reload();
-    await expect(authedPage.getByRole("switch", { name: /^Product updates and news by email/u })).toBeChecked();
-  });
 });

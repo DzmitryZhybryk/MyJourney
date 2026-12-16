@@ -62,7 +62,8 @@ describe("HomePage", () => {
     expect(authValue.clearSession).toHaveBeenCalledOnce();
   });
 
-  it("logout идемпотентен: при сетевой ошибке всё равно очищает сессию и уводит на /login", async () => {
+  it("logout идемпотентен: при сетевой ошибке под Web Lock всё равно очищает сессию и уводит на /login", async () => {
+    installWebLocks();
     server.use(http.post("/v1/auth/logout/", () => HttpResponse.error()));
     const authValue = makeVerifiedAuthValue();
     const { user } = renderHome(authValue);

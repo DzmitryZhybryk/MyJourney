@@ -32,16 +32,6 @@ export async function getRefreshCookie(context: BrowserContext): Promise<Cookie 
   return cookies.find((cookie) => cookie.name === REFRESH_COOKIE_NAME);
 }
 
-/** Clears the page's sessionStorage, simulating "access token lost, refresh cookie alive". */
-export async function clearSessionStorage(page: Page): Promise<void> {
-  await page.evaluate(() => window.sessionStorage.clear());
-}
-
-/** Deletes all context cookies, simulating "the refresh cookie expired/was removed". */
-export async function clearCookies(context: BrowserContext): Promise<void> {
-  await context.clearCookies();
-}
-
 /** Reads the access token from sessionStorage (null if there is none). */
 export async function getStoredAccessToken(page: Page): Promise<string | null> {
   return page.evaluate((key) => window.sessionStorage.getItem(key), ACCESS_TOKEN_KEY);
