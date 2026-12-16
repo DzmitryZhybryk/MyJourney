@@ -356,7 +356,7 @@ async def test_logout_returns_204_ends_session_and_clears_cookie(
     response = await client.post("/v1/auth/logout/", headers={"Cookie": f"refresh_token={secret}"})
 
     assert response.status_code == 204
-    assert auth_session_entity.is_revoked
+    assert fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
     set_cookie = find_set_cookie(response=response, name="refresh_token")
     assert set_cookie is not None
     assert "max-age=0" in set_cookie.lower()
@@ -459,8 +459,8 @@ async def test_refresh_used_token_returns_401_and_keeps_other_session(
 
     assert response.status_code == 401
     assert response.json()["code"] == "auth.invalid_refresh_token"
-    assert leaked_session.is_revoked
-    assert not other_session.is_revoked
+    assert fake_auth_session_repository.by_id[leaked_session.session_id].is_revoked
+    assert not fake_auth_session_repository.by_id[other_session.session_id].is_revoked
 
 
 async def test_refresh_expired_session_returns_401(

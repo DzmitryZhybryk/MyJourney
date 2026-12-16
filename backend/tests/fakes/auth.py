@@ -5,11 +5,12 @@ In-memory фейки auth: репозитории, UoW, клиент к users и
 тот же контракт, что и реальный SQLAlchemy-репозиторий. ``ty`` сверяет обе
 реализации с портом, поэтому фейк не может молча разойтись с боевой сигнатурой.
 
-Сторадж — обычные ``dict``/``list``; сущности кладутся и достаются по ссылке,
-поэтому доменные мутации (``revoke()``, ``mark_used()``) видны без отдельного
-``update``-вызова (моделирует identity map SQLAlchemy-сессии).
+Сторадж — обычные ``dict``/``list``; сущности, кроме сессий входа, кладутся и достаются
+по ссылке, поэтому их доменные мутации (``mark_used()``) видны без отдельного
+``update``-вызова.
 """
 
+import copy
 import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -81,19 +82,26 @@ class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
 
 
 class FakeAuthSessionRepository(AuthSessionRepositoryPort):
-    """Фейк хранилища сессий входа поверх ``dict`` по ``session_id``; каскад на токены не моделирует."""
+    """
+    Фейк хранилища сессий входа поверх ``dict`` по ``session_id``; каскад на токены не моделирует.
+
+    Хранит и отдаёт копии: изменённая сессия попадает в ``by_id`` только через
+    ``update_auth_session_by_id``, как в боевом репозитории. Иначе тест не увидит пропущенную запись
+    отзыва или продления.
+    """
 
     def __init__(self) -> None:
         self.by_id: dict[UUID, AuthSessionEntity] = {}
 
     async def insert_auth_session(self, auth_session_entity: AuthSessionEntity) -> None:
-        self.by_id[auth_session_entity.session_id] = auth_session_entity
+        self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
 
     async def find_auth_session_by_id_for_update(self, session_id: UUID) -> AuthSessionEntity | None:
-        return self.by_id.get(session_id)
+        auth_session_entity = self.by_id.get(session_id)
+        return copy.copy(auth_session_entity) if auth_session_entity else None
 
     async def update_auth_session_by_id(self, auth_session_entity: AuthSessionEntity) -> None:
-        self.by_id[auth_session_entity.session_id] = auth_session_entity
+        self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
 
     async def delete_auth_sessions_expired_before(self, moment: dt.datetime) -> int:
         expired_ids = [

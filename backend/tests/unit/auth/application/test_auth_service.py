@@ -433,7 +433,7 @@ async def test_logout_revokes_token_session(
 
     await auth_service.logout(secret)
 
-    assert auth_session_entity.is_revoked
+    assert fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
     assert refresh_token_entity.used_at == used_at
     fake_auth_uow.commit_mock.assert_awaited_once()
 
@@ -472,7 +472,7 @@ async def test_logout_revoked_session_does_nothing(
 
     await auth_service.logout(secret)
 
-    assert auth_session_entity.revoked_at == revoked_at
+    assert fake_auth_session_repository.by_id[auth_session_entity.session_id].revoked_at == revoked_at
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -525,7 +525,7 @@ async def test_refresh_rotates_token_within_session_and_returns_new_pair(
     new_token = fake_refresh_token_repository.by_hash[new_hash]
     assert new_token.session_id == auth_session_entity.session_id
     assert not new_token.is_used
-    assert not auth_session_entity.is_revoked
+    assert not fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -563,10 +563,11 @@ async def test_refresh_prolongs_session_by_ttl_of_latest_config(
 
     issued_before = dt.datetime.now(tz=dt.UTC)
     ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
-    assert issued_after + ttl <= auth_session_entity.expires_at <= issued_before + ttl
+    stored_expires_at = fake_auth_session_repository.by_id[auth_session_entity.session_id].expires_at
+    assert issued_after + ttl <= stored_expires_at <= issued_before + ttl
     new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
-    assert fake_refresh_token_repository.by_hash[new_hash].expires_at == auth_session_entity.expires_at
-    assert result.token_pair.refresh_token.expires_at == auth_session_entity.expires_at
+    assert fake_refresh_token_repository.by_hash[new_hash].expires_at == stored_expires_at
+    assert result.token_pair.refresh_token.expires_at == stored_expires_at
 
 
 async def test_refresh_no_config_raises_config_missing(
@@ -597,7 +598,7 @@ async def test_refresh_no_config_raises_config_missing(
 
     assert not old_token.is_used
     assert list(fake_refresh_token_repository.by_hash.values()) == [old_token]
-    assert auth_session_entity.expires_at == session_expires_at
+    assert fake_auth_session_repository.by_id[auth_session_entity.session_id].expires_at == session_expires_at
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -639,8 +640,8 @@ async def test_refresh_used_token_revokes_only_its_session_and_raises_invalid_re
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert leaked_session.is_revoked
-    assert not other_session.is_revoked
+    assert fake_auth_session_repository.by_id[leaked_session.session_id].is_revoked
+    assert not fake_auth_session_repository.by_id[other_session.session_id].is_revoked
     assert len(fake_refresh_token_repository.by_hash) == 1
     fake_auth_uow.commit_mock.assert_awaited_once()
 

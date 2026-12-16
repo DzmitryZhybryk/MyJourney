@@ -43,7 +43,7 @@ the bare noun stays free for an entity, value object or DTO of the same concept.
 insert_challenge(challenge_entity)
 find_active_challenge_for_update(user_id, challenge_type)
 find_refresh_token_by_hash_for_update(token_hash)
-revoke_all_active_refresh_tokens_by_user_id(user_id)   # plural for bulk
+delete_refresh_tokens_expired_before(moment)   # plural for bulk
 ```
 
 Not `find_by_hash_for_update(...)` — unqualified, it says nothing about what is being found and
@@ -62,7 +62,7 @@ the duplication the shared port exists to remove.
 ## Entity methods
 
 The entity name appears in a method name only when the receiver is *not* that entity: a method
-on the entity is bare (`refresh_token_entity.revoke()`, `UserEntity.create()`), a repository
+on the entity is bare (`refresh_token_entity.mark_used()`, `UserEntity.create()`), a repository
 method carries it.
 
 ## Variable layer suffixes

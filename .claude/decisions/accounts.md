@@ -137,8 +137,8 @@
   line carries the client IP, joined by `trace_id`.
 - Rejected: revoking every session of the user on replay (until 2026-12-16) — one stale cookie logged out
   every device.
-- Rejected: a session id column on `refresh_tokens` — revoking is a bulk UPDATE, and a token a parallel
-  refresh issues meanwhile outlives it; closing that needs an advisory lock.
+- Rejected: a session id on `refresh_tokens` with no session row (a token family) — revoking is a bulk UPDATE,
+  and a token a parallel refresh issues meanwhile outlives it; closing that needs an advisory lock.
 - Rejected: storing why a session was revoked — only a grace window would read it (#103).
 - Source: refresh-token sessions (#99), 2026-12-16
 
