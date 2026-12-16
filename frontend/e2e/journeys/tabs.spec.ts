@@ -31,6 +31,7 @@ test.describe("Вкладки поездок", () => {
     });
 
     await authedPage.goto("/journeys");
+    await expect(authedPage.locator("svg.world-map")).toBeVisible();
     await expect(authedPage.locator(".world-map__city-dot")).toHaveCount(2);
     await authedPage.locator(MAP).evaluate((map, tag) => {
       (map as HTMLElement).dataset[tag] = "1";

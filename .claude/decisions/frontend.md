@@ -75,3 +75,13 @@
 - Revisit when: a leak between files has no small fix in a reset — then isolation comes back
   instead of reworking tests; the speedup is a convenience, not a requirement.
 - Source: PR #289, 2026-12-16
+
+## Every e2e scenario runs in Chromium, Firefox and WebKit
+- A scenario skips a browser only when it cannot run there: WebKit drops `Secure` cookies over http
+  (`WEBKIT_SECURE_COOKIE_REASON`), and the admin flow edits one shared config (Chromium only).
+- Why: a scenario that checks only our logic still runs on each engine's DOM, CSS and APIs. Sorting
+  new specs into "engine-dependent" or not is a guess, and a wrong guess drops exactly the surprise
+  the matrix is there to catch.
+- Rejected: Chromium for logic, Firefox and WebKit only for cookies, tabs, the globe and SVG maps —
+  saves about a third of the runs, on a suite that runs only on PRs into `main`.
+- Source: PR #291, 2026-12-16

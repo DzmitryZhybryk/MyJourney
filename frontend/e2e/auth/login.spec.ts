@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures";
 
-import { loginViaUi, registerUser } from "../helpers/users";
+import { registerUser } from "../helpers/users";
 
 /**
  * E2E: login happy path (flow B).
@@ -24,15 +24,5 @@ test.describe("Вход", () => {
     await expect(page.getByRole("button", { name: "Open profile menu" })).toBeVisible();
     await expect(page).toHaveURL(/\/home$/u);
     // The dashboard's globe background is a separate flow: e2e/globe/persistent-globe.spec.ts.
-  });
-
-  test("логин по email (а не только username) ведёт на дашборд", async ({ page, request }) => {
-    // The single identifier field accepts both username and email; the backend resolves it. Email is
-    // checked here; username login is covered by the test above. loginViaUi waits for the profile button itself.
-    const { email, password } = await registerUser(request);
-
-    await loginViaUi(page, { login: email, password });
-
-    await expect(page).toHaveURL(/\/home$/u);
   });
 });

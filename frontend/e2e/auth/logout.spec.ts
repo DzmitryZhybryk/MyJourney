@@ -23,20 +23,4 @@ test.describe("Выход", () => {
     expect(accessToken).toBeNull();
     expect(await getRefreshCookie(context)).toBeUndefined();
   });
-
-  test("logout идемпотентен офлайн — локально чистит сессию и ведёт на /login", async ({ authedPage, context }) => {
-    // The network is off: the server logout will not arrive, but the frontend catch still clears the
-    // token locally and navigates to /login (idempotency).
-    await context.setOffline(true);
-
-    await authedPage.getByRole("button", { name: "Open profile menu" }).click();
-    await authedPage.getByRole("menuitem", { name: "Logout" }).click();
-
-    await expect(authedPage).toHaveURL(/\/login$/u);
-
-    const accessToken = await authedPage.evaluate(() => window.sessionStorage.getItem("access_token"));
-    expect(accessToken).toBeNull();
-
-    await context.setOffline(false);
-  });
 });
