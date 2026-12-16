@@ -113,6 +113,12 @@ class ChallengeResendCooldownError(RateLimitedError):
     message = "Слишком частая отправка кода, повторите попытку позже"
 
 
+class RefreshTokenWithoutSessionError(InvariantViolationError):
+    """Refresh-токен найден, а его сессии нет."""
+
+    message = "Refresh-токен без сессии"
+
+
 class ChallengeExpiryWithoutTimezoneError(InvariantViolationError):
     """Срок кода пришёл в задачу без часового пояса: его не с чем сравнить с текущим моментом в UTC."""
 

@@ -5,6 +5,7 @@
 
 from tests.fakes.auth import (
     FakeAuthConfigRepository,
+    FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeEmailVerificationService,
@@ -28,6 +29,7 @@ __all__ = [
     "DeferredTask",
     "FakeAccountRepository",
     "FakeAuthConfigRepository",
+    "FakeAuthSessionRepository",
     "FakeAuthUnitOfWork",
     "FakeBackofficeUnitOfWork",
     "FakeChallengeRepository",
