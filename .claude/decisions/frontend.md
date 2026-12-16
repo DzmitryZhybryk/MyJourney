@@ -63,3 +63,15 @@
 - Revisit when (the SDK exclusion only): a replayed refresh no longer revokes the user's sessions
   (#99) — then the exclusion guards nothing and `refresh` can return to the SDK.
 - Source: PR #287, 2026-12-15
+
+## Vitest test files share a worker (`isolate: false`); a leak between files is fixed in a reset, not by isolation
+- A worker runs its files in turn and keeps modules, jsdom, globals and Node's lock manager between
+  them: `src/test/setup.ts` resets what the app leaves behind, a file undoes what it installs.
+- The pool stays `forks`: threads of one process would run files in parallel on one lock manager
+  and `BroadcastChannel`, and the cross-tab tests collide.
+- Why: a fresh process and jsdom per file cost about as much wall time as the tests themselves.
+- Rejected: a process per file (the Vitest default, until 2026-12-16) — the suite ran twice as long.
+- Rejected: a thread pool (`threads`, `vmThreads`) — see the pool bullet.
+- Revisit when: a leak between files has no small fix in a reset — then isolation comes back
+  instead of reworking tests; the speedup is a convenience, not a requirement.
+- Source: PR #289, 2026-12-16
