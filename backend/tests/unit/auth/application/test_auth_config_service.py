@@ -9,6 +9,7 @@ from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflic
 from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeRefreshTokenRepository,
@@ -82,6 +83,7 @@ async def test_seed_auth_config_existing_config_left_untouched(
 
 async def test_seed_auth_config_concurrent_seed_conflict_is_not_an_error(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
 ) -> None:
@@ -96,6 +98,7 @@ async def test_seed_auth_config_concurrent_seed_conflict_is_not_an_error(
 
     uow = FakeAuthUnitOfWork(
         user_credentials_repository=fake_user_credentials_repository,
+        auth_session_repository=fake_auth_session_repository,
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=RacingAuthConfigRepository(),

@@ -92,13 +92,13 @@ async def send_verification_email(
 
 @auth_blueprint.periodic(cron="0 3 * * *")
 @auth_blueprint.task(
-    name="auth.delete_expired_refresh_tokens",
+    name="auth.delete_expired_sessions",
     pass_context=True,
     retry=RetryStrategy(max_attempts=3, wait=10, exponential_wait=2),
 )
-async def delete_expired_refresh_tokens(context: JobContext, *, timestamp: int) -> None:
+async def delete_expired_sessions(context: JobContext, *, timestamp: int) -> None:
     """
-    Удаляет refresh-токены, истёкшие раньше срока хранения.
+    Удаляет refresh-токены и сессии, истёкшие раньше срока хранения.
 
     Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
     удалённое не удаляется второй раз.
@@ -113,7 +113,7 @@ async def delete_expired_refresh_tokens(context: JobContext, *, timestamp: int) 
     registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
     async with registry.get(SessionMaker)() as session:
         cleanup_service = CleanupService(AuthUnitOfWork(session))
-        await cleanup_service.delete_expired_refresh_tokens()
+        await cleanup_service.delete_expired_sessions()
 
 
 @auth_blueprint.periodic(cron="0 3 * * *")

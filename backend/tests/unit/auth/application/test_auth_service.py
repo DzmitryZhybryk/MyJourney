@@ -1,9 +1,9 @@
 import datetime as dt
 from typing import Final
-from uuid import uuid4
 
 import pytest
 from pydantic import SecretStr
+from structlog.testing import capture_logs
 
 from app.auth.application.schemas.commands import LoginCommand, RegisterCommand
 from app.auth.application.schemas.metadata import ClientMetadata
@@ -13,6 +13,7 @@ from app.auth.exceptions import (
     EmailAlreadyExistError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
+    RefreshTokenWithoutSessionError,
     UsernameAlreadyExistError,
 )
 from app.shared.events import AccountChangedEvent
@@ -22,12 +23,14 @@ from tests.builders import (
     ADMIN_ID,
     make_auth_config_entity,
     make_auth_config_snapshot,
+    make_auth_session,
     make_password,
     make_refresh_token,
     make_user_credentials,
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
     FakeEventPublisher,
@@ -48,13 +51,14 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_users_client: FakeUsersClient,
     fake_email_verification_service: FakeEmailVerificationService,
     fake_salted_hasher: FakeSaltedHasher,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """Хеш пароля, учётка, профиль в users, refresh — одним коммитом, затем запрос подтверждения email."""
+    """Хеш пароля, учётка, профиль в users, сессия с refresh — одним коммитом, затем запрос подтверждения email."""
     command = RegisterCommand(
         username="neo",
         email="neo@example.com",
@@ -77,8 +81,10 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
     assert created.marketing_emails_consent is True
     assert created.terms_accepted_at == stored.created_at
 
+    [auth_session_entity] = fake_auth_session_repository.by_id.values()
+    assert auth_session_entity.user_id == stored.user_id
     stored_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
-    assert stored_hash in fake_refresh_token_repository.by_hash
+    assert fake_refresh_token_repository.by_hash[stored_hash].session_id == auth_session_entity.session_id
 
     fake_auth_uow.commit_mock.assert_awaited_once()
     assert fake_email_verification_service.requested_user_ids == [stored.user_id]
@@ -193,9 +199,10 @@ async def test_register_taken_username_raises_username_already_exists(
 async def test_register_session_lives_ttl_of_latest_config(
     auth_service: AuthService,
     fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
 ) -> None:
-    """Refresh-токен новой учётки живёт столько дней, сколько задано в последней версии конфига."""
+    """Сессия новой учётки живёт столько дней, сколько задано в последней версии конфига; токен берёт её срок."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
@@ -210,8 +217,10 @@ async def test_register_session_lives_ttl_of_latest_config(
 
     issued_before = dt.datetime.now(tz=dt.UTC)
     ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    [auth_session_entity] = fake_auth_session_repository.by_id.values()
     [refresh_token_entity] = fake_refresh_token_repository.by_hash.values()
-    assert issued_after + ttl <= refresh_token_entity.expires_at <= issued_before + ttl
+    assert issued_after + ttl <= auth_session_entity.expires_at <= issued_before + ttl
+    assert refresh_token_entity.expires_at == auth_session_entity.expires_at
 
 
 async def test_register_no_config_raises_config_missing(
@@ -245,18 +254,18 @@ async def test_login_with_email_returns_token_pair(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_salted_hasher: FakeSaltedHasher,
     login: str,
 ) -> None:
-    """Вход по email (в любом регистре) с верным паролем выдаёт пару токенов и сохраняет refresh."""
-    await fake_user_credentials_repository.insert_user_credentials(
-        make_user_credentials(
-            email="neo@example.com",
-            username="neo",
-            password=make_password(fake_salted_hasher.hash("pw")),
-        ),
+    """Вход по email (в любом регистре) с верным паролем выдаёт пару токенов и открывает сессию с refresh."""
+    user_credentials_entity = make_user_credentials(
+        email="neo@example.com",
+        username="neo",
+        password=make_password(fake_salted_hasher.hash("pw")),
     )
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
 
     result = await auth_service.login(
         command=LoginCommand(login=login, password=SecretStr("pw")),
@@ -264,7 +273,10 @@ async def test_login_with_email_returns_token_pair(
     )
 
     assert result.token_pair.access_token.get_secret_value()
-    assert len(fake_refresh_token_repository.by_hash) == 1
+    [auth_session_entity] = fake_auth_session_repository.by_id.values()
+    [refresh_token_entity] = fake_refresh_token_repository.by_hash.values()
+    assert auth_session_entity.user_id == user_credentials_entity.user_id
+    assert refresh_token_entity.session_id == auth_session_entity.session_id
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -316,10 +328,11 @@ async def test_login_wrong_password_raises_invalid_credentials(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_salted_hasher: FakeSaltedHasher,
 ) -> None:
-    """Верный логин и неверный пароль → ``InvalidCredentialsError`` без refresh и коммита."""
+    """Верный логин и неверный пароль → ``InvalidCredentialsError`` без сессии, refresh и коммита."""
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(
             email="neo@example.com",
@@ -334,6 +347,7 @@ async def test_login_wrong_password_raises_invalid_credentials(
             client_metadata=_CLIENT_METADATA,
         )
 
+    assert fake_auth_session_repository.by_id == {}
     assert fake_refresh_token_repository.by_hash == {}
     fake_auth_uow.commit_mock.assert_not_awaited()
 
@@ -342,10 +356,11 @@ async def test_login_session_lives_ttl_of_latest_config(
     auth_service: AuthService,
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_salted_hasher: FakeSaltedHasher,
 ) -> None:
-    """Refresh-токен входа живёт столько дней, сколько задано в последней версии конфига."""
+    """Сессия входа живёт столько дней, сколько задано в последней версии конфига; токен берёт её срок."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
@@ -363,8 +378,10 @@ async def test_login_session_lives_ttl_of_latest_config(
 
     issued_before = dt.datetime.now(tz=dt.UTC)
     ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    [auth_session_entity] = fake_auth_session_repository.by_id.values()
     [refresh_token_entity] = fake_refresh_token_repository.by_hash.values()
-    assert issued_after + ttl <= refresh_token_entity.expires_at <= issued_before + ttl
+    assert issued_after + ttl <= auth_session_entity.expires_at <= issued_before + ttl
+    assert refresh_token_entity.expires_at == auth_session_entity.expires_at
 
 
 async def test_login_no_config_raises_config_missing(
@@ -394,20 +411,30 @@ async def test_login_no_config_raises_config_missing(
 # --- logout -----------------------------------------------------------------
 
 
-async def test_logout_revokes_active_token(
+@pytest.mark.parametrize("used_at", [None, dt.datetime(2030, 1, 1, tzinfo=dt.UTC)], ids=["current", "used"])
+async def test_logout_revokes_token_session(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
+    used_at: dt.datetime | None,
 ) -> None:
-    """Известный активный секрет: токен отозван, коммит."""
+    """Текущий или уже использованный токен из cookie: его сессия завершена, сам токен не тронут, коммит."""
     secret = "live-secret"
-    refresh_token_entity = make_refresh_token(token_hash=token_issuer.hash_refresh_secret(secret), revoked_at=None)
+    auth_session_entity = make_auth_session()
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    refresh_token_entity = make_refresh_token(
+        session_id=auth_session_entity.session_id,
+        token_hash=token_issuer.hash_refresh_secret(secret),
+        used_at=used_at,
+    )
     await fake_refresh_token_repository.insert_refresh_token(refresh_token_entity)
 
     await auth_service.logout(secret)
 
-    assert refresh_token_entity.is_revoked
+    assert auth_session_entity.is_revoked
+    assert refresh_token_entity.used_at == used_at
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -425,21 +452,44 @@ async def test_logout_unknown_secret_does_nothing(auth_service: AuthService, fak
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_logout_revoked_token_does_nothing(
+async def test_logout_revoked_session_does_nothing(
+    auth_service: AuthService,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+) -> None:
+    """Сессия уже завершена: выход идемпотентен, время отзыва прежнее, коммита нет."""
+    secret = "revoked-secret"
+    revoked_at = dt.datetime.now(tz=dt.UTC) - dt.timedelta(hours=1)
+    auth_session_entity = make_auth_session(revoked_at=revoked_at)
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            session_id=auth_session_entity.session_id, token_hash=token_issuer.hash_refresh_secret(secret)
+        ),
+    )
+
+    await auth_service.logout(secret)
+
+    assert auth_session_entity.revoked_at == revoked_at
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
+async def test_logout_token_without_session_raises_refresh_token_without_session(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Уже отозванный токен: выход идемпотентен, повторного коммита нет."""
-    secret = "revoked-secret"
-    refresh_token_entity = make_refresh_token(
-        token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=dt.datetime.now(tz=dt.UTC),
+    """Токен есть, а его сессии нет → ``RefreshTokenWithoutSessionError``, коммита нет."""
+    secret = "orphan-secret"
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(token_hash=token_issuer.hash_refresh_secret(secret)),
     )
-    await fake_refresh_token_repository.insert_refresh_token(refresh_token_entity)
 
-    await auth_service.logout(secret)
+    with pytest.raises(RefreshTokenWithoutSessionError):
+        await auth_service.logout(secret)
 
     fake_auth_uow.commit_mock.assert_not_awaited()
 
@@ -447,44 +497,48 @@ async def test_logout_revoked_token_does_nothing(
 # --- refresh ----------------------------------------------------------------
 
 
-async def test_refresh_rotates_token_and_returns_new_pair(
+async def test_refresh_rotates_token_within_session_and_returns_new_pair(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """Валидный секрет: старый токен отозван, выпущен новый активный, коммит."""
+    """Валидный секрет: старый токен использован, новый — в той же сессии и не использован, коммит."""
     user_credentials_entity = make_user_credentials()
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    auth_session_entity = make_auth_session(user_id=user_credentials_entity.user_id)
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     secret = "live-secret"
     old_token = make_refresh_token(
-        user_id=user_credentials_entity.user_id,
+        session_id=auth_session_entity.session_id,
         token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=None,
     )
     await fake_refresh_token_repository.insert_refresh_token(old_token)
 
     result = await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert old_token.is_revoked
+    assert old_token.is_used
     new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
-    assert new_hash != old_token.token_hash
-    assert new_hash in fake_refresh_token_repository.by_hash
-    assert not fake_refresh_token_repository.by_hash[new_hash].is_revoked
+    new_token = fake_refresh_token_repository.by_hash[new_hash]
+    assert new_token.session_id == auth_session_entity.session_id
+    assert not new_token.is_used
+    assert not auth_session_entity.is_revoked
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_refresh_new_token_lives_ttl_of_latest_config(
+async def test_refresh_prolongs_session_by_ttl_of_latest_config(
     auth_service: AuthService,
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """Обновлённая сессия получает срок из последней версии конфига, а не остаток срока старого токена."""
+    """Сессия продлевается на срок из последней версии конфига от момента обновления; его берут новый токен и cookie."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2, snapshot=make_auth_config_snapshot(session_ttl_days=_SESSION_TTL_DAYS), created_by=ADMIN_ID
@@ -492,12 +546,15 @@ async def test_refresh_new_token_lives_ttl_of_latest_config(
     )
     user_credentials_entity = make_user_credentials()
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    auth_session_entity = make_auth_session(
+        user_id=user_credentials_entity.user_id,
+        expires_at=dt.datetime.now(tz=dt.UTC) + dt.timedelta(hours=1),
+    )
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     secret = "live-secret"
     await fake_refresh_token_repository.insert_refresh_token(
         make_refresh_token(
-            user_id=user_credentials_entity.user_id,
-            token_hash=token_issuer.hash_refresh_secret(secret),
-            revoked_at=None,
+            session_id=auth_session_entity.session_id, token_hash=token_issuer.hash_refresh_secret(secret)
         ),
     )
     issued_after = dt.datetime.now(tz=dt.UTC)
@@ -506,8 +563,10 @@ async def test_refresh_new_token_lives_ttl_of_latest_config(
 
     issued_before = dt.datetime.now(tz=dt.UTC)
     ttl = dt.timedelta(days=_SESSION_TTL_DAYS)
+    assert issued_after + ttl <= auth_session_entity.expires_at <= issued_before + ttl
     new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
-    assert issued_after + ttl <= fake_refresh_token_repository.by_hash[new_hash].expires_at <= issued_before + ttl
+    assert fake_refresh_token_repository.by_hash[new_hash].expires_at == auth_session_entity.expires_at
+    assert result.token_pair.refresh_token.expires_at == auth_session_entity.expires_at
 
 
 async def test_refresh_no_config_raises_config_missing(
@@ -515,26 +574,30 @@ async def test_refresh_no_config_raises_config_missing(
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Без конфига срок новой сессии неизвестен → ``ConfigMissingError``; старый токен не отозван."""
+    """Без конфига срок продления неизвестен → ``ConfigMissingError``; токен не использован, сессия не продлена."""
     fake_auth_config_repository.versions.clear()
     user_credentials_entity = make_user_credentials()
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    session_expires_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(hours=1)
+    auth_session_entity = make_auth_session(user_id=user_credentials_entity.user_id, expires_at=session_expires_at)
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     secret = "live-secret"
     old_token = make_refresh_token(
-        user_id=user_credentials_entity.user_id,
+        session_id=auth_session_entity.session_id,
         token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=None,
     )
     await fake_refresh_token_repository.insert_refresh_token(old_token)
 
     with pytest.raises(ConfigMissingError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert not old_token.is_revoked
+    assert not old_token.is_used
     assert list(fake_refresh_token_repository.by_hash.values()) == [old_token]
+    assert auth_session_entity.expires_at == session_expires_at
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -549,69 +612,217 @@ async def test_refresh_unknown_secret_raises_invalid_refresh_token(
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
-async def test_refresh_reuse_detection_revokes_all_active_and_raises(
+async def test_refresh_used_token_revokes_only_its_session_and_raises_invalid_refresh_token(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Уже отозванный секрет (повторное использование) → отозваны все активные токены, ``InvalidRefreshTokenError``."""
-    user_id = uuid4()
+    """Повтор использованного токена → его сессия завершена, другая сессия пользователя жива, нового токена нет."""
+    user_credentials_entity = make_user_credentials()
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    leaked_session = make_auth_session(user_id=user_credentials_entity.user_id)
+    other_session = make_auth_session(user_id=user_credentials_entity.user_id)
+    await fake_auth_session_repository.insert_auth_session(leaked_session)
+    await fake_auth_session_repository.insert_auth_session(other_session)
     secret = "leaked-secret"
-    reused = make_refresh_token(
-        user_id=user_id,
-        token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=dt.datetime.now(tz=dt.UTC),
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            session_id=leaked_session.session_id,
+            token_hash=token_issuer.hash_refresh_secret(secret),
+            used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(minutes=1),
+        ),
     )
-    other_active = make_refresh_token(user_id=user_id, token_hash="other-active-hash", revoked_at=None)
-    await fake_refresh_token_repository.insert_refresh_token(reused)
-    await fake_refresh_token_repository.insert_refresh_token(other_active)
 
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert other_active.is_revoked
+    assert leaked_session.is_revoked
+    assert not other_session.is_revoked
+    assert len(fake_refresh_token_repository.by_hash) == 1
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_refresh_expired_token_raises_without_side_effects(
+async def test_refresh_used_token_logs_reuse_warning(
     auth_service: AuthService,
-    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Истёкший, но не отозванный токен → ``InvalidRefreshTokenError`` без побочных эффектов."""
-    secret = "expired-secret"
+    """Повтор пишет предупреждение: сессия, секунды с использования, совпадение IP и браузера, была ли сессия жива."""
+    auth_session_entity = make_auth_session()
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    secret = "leaked-secret"
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            session_id=auth_session_entity.session_id,
+            token_hash=token_issuer.hash_refresh_secret(secret),
+            used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
+            ip_address=_CLIENT_METADATA.ip_address,
+            user_agent=_CLIENT_METADATA.user_agent,
+        ),
+    )
+
+    with capture_logs() as logs, pytest.raises(InvalidRefreshTokenError):
+        await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    assert logs == [
+        {
+            "event": "auth.refresh_token.reused",
+            "session_id": auth_session_entity.session_id,
+            "seconds_since_used": pytest.approx(5, abs=1),
+            "ip_address_matches": True,
+            "user_agent_matches": True,
+            "session_was_live": True,
+            "log_level": "warning",
+        },
+    ]
+
+
+async def test_refresh_used_token_from_other_client_logs_mismatch(
+    auth_service: AuthService,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+) -> None:
+    """Токен выдан другому IP и браузеру — в предупреждении оба совпадения ложны."""
+    auth_session_entity = make_auth_session()
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    secret = "leaked-secret"
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            session_id=auth_session_entity.session_id,
+            token_hash=token_issuer.hash_refresh_secret(secret),
+            used_at=dt.datetime.now(tz=dt.UTC),
+            ip_address="9.9.9.9",
+            user_agent="Other/1.0",
+        ),
+    )
+
+    with capture_logs() as logs, pytest.raises(InvalidRefreshTokenError):
+        await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    [event] = logs
+    assert event["ip_address_matches"] is False
+    assert event["user_agent_matches"] is False
+
+
+@pytest.mark.parametrize(
+    ("revoked_at", "expires_at"),
+    [
+        (dt.datetime(2020, 1, 1, tzinfo=dt.UTC), dt.datetime(2099, 1, 1, tzinfo=dt.UTC)),
+        (None, dt.datetime(2020, 1, 1, tzinfo=dt.UTC)),
+    ],
+    ids=["revoked", "expired"],
+)
+async def test_refresh_used_token_in_dead_session_logs_session_not_live(
+    auth_service: AuthService,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+    revoked_at: dt.datetime | None,
+    expires_at: dt.datetime,
+) -> None:
+    """Повтор в уже завершённой или истёкшей сессии — ``session_was_live`` ложно."""
+    auth_session_entity = make_auth_session(revoked_at=revoked_at, expires_at=expires_at)
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    secret = "leaked-secret"
+    await fake_refresh_token_repository.insert_refresh_token(
+        make_refresh_token(
+            session_id=auth_session_entity.session_id,
+            token_hash=token_issuer.hash_refresh_secret(secret),
+            used_at=dt.datetime.now(tz=dt.UTC),
+        ),
+    )
+
+    with capture_logs() as logs, pytest.raises(InvalidRefreshTokenError):
+        await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    [event] = logs
+    assert event["session_was_live"] is False
+
+
+@pytest.mark.parametrize(
+    ("revoked_at", "expires_at"),
+    [
+        (dt.datetime(2020, 1, 1, tzinfo=dt.UTC), dt.datetime(2099, 1, 1, tzinfo=dt.UTC)),
+        (None, dt.datetime(2020, 1, 1, tzinfo=dt.UTC)),
+    ],
+    ids=["revoked", "expired"],
+)
+async def test_refresh_dead_session_raises_invalid_refresh_token(
+    auth_service: AuthService,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+    revoked_at: dt.datetime | None,
+    expires_at: dt.datetime,
+) -> None:
+    """Сессия завершена или истекла → ``InvalidRefreshTokenError``; токен не использован, нового нет, коммита нет."""
+    user_credentials_entity = make_user_credentials()
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    auth_session_entity = make_auth_session(
+        user_id=user_credentials_entity.user_id,
+        revoked_at=revoked_at,
+        expires_at=expires_at,
+    )
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
+    secret = "live-secret"
     refresh_token_entity = make_refresh_token(
+        session_id=auth_session_entity.session_id,
         token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=None,
-        expires_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=1),
     )
     await fake_refresh_token_repository.insert_refresh_token(refresh_token_entity)
 
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert not refresh_token_entity.is_revoked
+    assert not refresh_token_entity.is_used
+    assert list(fake_refresh_token_repository.by_hash.values()) == [refresh_token_entity]
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
 async def test_refresh_missing_account_raises_invalid_refresh_token(
     auth_service: AuthService,
     fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Валидный токен, но учётной записи нет → ``InvalidRefreshTokenError``; старый токен не тронут, коммита нет."""
+    """Сессия жива, но учётной записи нет → ``InvalidRefreshTokenError``; токен не использован, коммита нет."""
+    auth_session_entity = make_auth_session()
+    await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     secret = "orphan-secret"
     refresh_token_entity = make_refresh_token(
+        session_id=auth_session_entity.session_id,
         token_hash=token_issuer.hash_refresh_secret(secret),
-        revoked_at=None,
     )
     await fake_refresh_token_repository.insert_refresh_token(refresh_token_entity)
 
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
-    assert not refresh_token_entity.is_revoked
+    assert not refresh_token_entity.is_used
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
+async def test_refresh_token_without_session_raises_refresh_token_without_session(
+    auth_service: AuthService,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    token_issuer: TokenIssuer,
+) -> None:
+    """Токен есть, а его сессии нет → ``RefreshTokenWithoutSessionError``; токен не использован, коммита нет."""
+    secret = "orphan-secret"
+    refresh_token_entity = make_refresh_token(token_hash=token_issuer.hash_refresh_secret(secret))
+    await fake_refresh_token_repository.insert_refresh_token(refresh_token_entity)
+
+    with pytest.raises(RefreshTokenWithoutSessionError):
+        await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
+
+    assert not refresh_token_entity.is_used
     fake_auth_uow.commit_mock.assert_not_awaited()

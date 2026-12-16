@@ -1,3 +1,5 @@
+import datetime as dt
+
 from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
@@ -6,16 +8,20 @@ from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.schemas.results import LoginResult, RefreshResult, RegisterResult
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
-from app.auth.domain.entities import UserCredentialsEntity
+from app.auth.domain.entities import AuthSessionEntity, UserCredentialsEntity
 from app.auth.domain.value_objects import Password
 from app.auth.exceptions import (
     EmailAlreadyExistError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
+    RefreshTokenWithoutSessionError,
     UsernameAlreadyExistError,
 )
 from app.shared.infra.crypto import SaltedHasherPort
+from app.shared.logging import get_logger
 from app.shared.versioned_config import ConfigMissingError
+
+logger = get_logger(__name__)
 
 
 class AuthService:
@@ -45,8 +51,8 @@ class AuthService:
         """
         Регистрирует пользователя.
 
-        Учётные данные, профиль пользователя, refresh-токен и событие об учётной записи сохраняются одной
-        транзакцией; после неё запрашивается код подтверждения email.
+        Учётные данные, профиль пользователя, сессия с первым refresh-токеном и событие об учётной записи
+        сохраняются одной транзакцией; после неё запрашивается код подтверждения email.
 
         Scenarios:
             - регистрация на странице «Создать аккаунт»
@@ -76,10 +82,6 @@ class AuthService:
                 password=password,
             )
             await self._uow.user_credentials_repository.insert_user_credentials(user_credentials_entity)
-            # Материализуем родителя до зависимого refresh_token: INSERT user_credentials
-            # должен уйти в БД раньше INSERT refresh_tokens (FK refresh_tokens.user_id →
-            # user_credentials.user_id). Порядок INSERT'ов между мапперами в одном flush на
-            # commit'е не гарантирован, поэтому фиксируем его явным flush'ем здесь.
             await self._uow.flush()
             await self._users_client.create_user(
                 CreateUserRequest(
@@ -90,10 +92,15 @@ class AuthService:
                 ),
             )
 
-            refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
+            auth_session_entity = AuthSessionEntity.create(
                 user_id=user_credentials_entity.user_id,
-                client_metadata=client_metadata,
                 ttl_days=auth_config_entity.snapshot.refresh_token.ttl_days,
+            )
+            await self._uow.auth_session_repository.insert_auth_session(auth_session_entity)
+            await self._uow.flush()
+            refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
+                auth_session_entity=auth_session_entity,
+                client_metadata=client_metadata,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
@@ -105,7 +112,7 @@ class AuthService:
         token_pair = self._token_issuer.build_token_pair(
             user_credentials_entity=user_credentials_entity,
             refresh_secret=refresh_secret,
-            refresh_token_entity=refresh_token_entity,
+            auth_session_entity=auth_session_entity,
         )
         return RegisterResult(token_pair)
 
@@ -180,10 +187,15 @@ class AuthService:
             ):
                 raise InvalidCredentialsError()
 
-            refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
+            auth_session_entity = AuthSessionEntity.create(
                 user_id=user_credentials_entity.user_id,
-                client_metadata=client_metadata,
                 ttl_days=auth_config_entity.snapshot.refresh_token.ttl_days,
+            )
+            await self._uow.auth_session_repository.insert_auth_session(auth_session_entity)
+            await self._uow.flush()
+            refresh_secret, refresh_token_entity = self._token_issuer.issue_refresh_token(
+                auth_session_entity=auth_session_entity,
+                client_metadata=client_metadata,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
             await self._uow.commit()
@@ -191,16 +203,16 @@ class AuthService:
         token_pair = self._token_issuer.build_token_pair(
             user_credentials_entity=user_credentials_entity,
             refresh_secret=refresh_secret,
-            refresh_token_entity=refresh_token_entity,
+            auth_session_entity=auth_session_entity,
         )
         return LoginResult(token_pair)
 
     async def logout(self, refresh_secret: str | None) -> None:
         """
-        Отзывает текущий refresh-токен по секрету из cookie.
+        Завершает сессию, которой принадлежит refresh-токен из cookie, даже уже использованный.
 
         Идемпотентная операция: отсутствие cookie / неизвестный секрет /
-        уже revoked-токен — все три случая завершаются молча, без ошибки.
+        уже завершённая сессия — все три случая завершаются молча, без ошибки.
         Это позволяет фронту звать /logout без предварительной проверки
         состояния и без боязни race с другим табом.
 
@@ -209,6 +221,9 @@ class AuthService:
 
         Args:
             refresh_secret: Plaintext-секрет из cookie или ``None``, если cookie не пришла
+
+        Raises:
+            RefreshTokenWithoutSessionError: У найденного токена нет сессии
         """
         if refresh_secret is None:
             return
@@ -218,27 +233,28 @@ class AuthService:
             refresh_token_entity = await self._uow.refresh_token_repository.find_refresh_token_by_hash_for_update(
                 token_hash,
             )
-            if refresh_token_entity is None or refresh_token_entity.is_revoked:
+            if refresh_token_entity is None:
                 return
 
-            refresh_token_entity.revoke()
-            await self._uow.refresh_token_repository.update_refresh_token_by_id(refresh_token_entity)
+            auth_session_entity = await self._uow.auth_session_repository.find_auth_session_by_id_for_update(
+                refresh_token_entity.session_id,
+            )
+            if auth_session_entity is None:
+                raise RefreshTokenWithoutSessionError()
+
+            if auth_session_entity.is_revoked:
+                return
+
+            auth_session_entity.revoke()
+            await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
             await self._uow.commit()
 
     async def refresh(self, *, refresh_secret: str, client_metadata: ClientMetadata) -> RefreshResult:
         """
-        Ротация refresh-токена с reuse detection (OAuth 2.1).
+        Обменивает refresh-токен на следующий в той же сессии и продлевает сессию.
 
-        Поток:
-          1. По hash'у секрета берём строку под ``FOR UPDATE`` — параллельные
-             /refresh с одним секретом сериализуются.
-          2. Если токен уже revoked — это reuse: либо двойной /refresh, либо
-             утечка cookie. Защитная реакция — отозвать все активные refresh-токены
-             пользователя и вернуть 401, чтобы вынудить полный re-login.
-          3. Если истёк — 401 без побочных эффектов.
-          4. Подгружаем credentials по ``user_id`` (нужно для нового access-token'а).
-             Если их нет — race с удалением аккаунта, 401.
-          5. Старый токен помечаем revoked, выпускаем новый, всё одной транзакцией.
+        Токен одноразовый: повторное предъявление значит, что секрет есть у двоих. Сессия токена
+        завершается, другие сессии пользователя остаются; повтор пишется в лог предупреждением.
 
         Scenarios:
             - восстановление сессии при открытии приложения
@@ -253,7 +269,9 @@ class AuthService:
             Новая пара access + refresh
 
         Raises:
-            InvalidRefreshTokenError: Секрет не найден / уже revoked / истёк / связанный аккаунт не существует
+            InvalidRefreshTokenError: Секрет не найден / уже использован / сессия завершена или истекла /
+                связанный аккаунт не существует
+            RefreshTokenWithoutSessionError: У найденного токена нет сессии
             ConfigMissingError: Конфиг auth ещё не записан
         """
         async with self._uow.transaction():
@@ -268,29 +286,47 @@ class AuthService:
             if refresh_token_entity is None:
                 raise InvalidRefreshTokenError()
 
-            if refresh_token_entity.is_revoked:
-                await self._uow.refresh_token_repository.revoke_all_active_refresh_tokens_by_user_id(
-                    refresh_token_entity.user_id,
+            auth_session_entity = await self._uow.auth_session_repository.find_auth_session_by_id_for_update(
+                refresh_token_entity.session_id,
+            )
+            if auth_session_entity is None:
+                raise RefreshTokenWithoutSessionError()
+
+            if refresh_token_entity.is_used:
+                logger.warning(
+                    "auth.refresh_token.reused",
+                    session_id=auth_session_entity.session_id,
+                    seconds_since_used=(
+                        (dt.datetime.now(tz=dt.UTC) - refresh_token_entity.used_at).total_seconds()
+                        if refresh_token_entity.used_at
+                        else None
+                    ),
+                    ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
+                    user_agent_matches=refresh_token_entity.user_agent == client_metadata.user_agent,
+                    session_was_live=not auth_session_entity.is_revoked and not auth_session_entity.is_expired,
                 )
+                auth_session_entity.revoke()
+                await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
                 await self._uow.commit()
                 raise InvalidRefreshTokenError()
 
-            if refresh_token_entity.is_expired:
+            if auth_session_entity.is_revoked or auth_session_entity.is_expired:
                 raise InvalidRefreshTokenError()
 
             user_credentials_entity = await self._uow.user_credentials_repository.find_user_credentials_by_user_id(
-                refresh_token_entity.user_id,
+                auth_session_entity.user_id,
             )
             if user_credentials_entity is None:
                 raise InvalidRefreshTokenError()
 
-            refresh_token_entity.revoke()
+            refresh_token_entity.mark_used()
             await self._uow.refresh_token_repository.update_refresh_token_by_id(refresh_token_entity)
+            auth_session_entity.prolong(auth_config_entity.snapshot.refresh_token.ttl_days)
+            await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
 
             new_refresh_secret, new_refresh_token_entity = self._token_issuer.issue_refresh_token(
-                user_id=refresh_token_entity.user_id,
+                auth_session_entity=auth_session_entity,
                 client_metadata=client_metadata,
-                ttl_days=auth_config_entity.snapshot.refresh_token.ttl_days,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(new_refresh_token_entity)
             await self._uow.commit()
@@ -298,6 +334,6 @@ class AuthService:
         token_pair = self._token_issuer.build_token_pair(
             user_credentials_entity=user_credentials_entity,
             refresh_secret=new_refresh_secret,
-            refresh_token_entity=new_refresh_token_entity,
+            auth_session_entity=auth_session_entity,
         )
         return RefreshResult(token_pair)

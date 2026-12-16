@@ -16,7 +16,7 @@ from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.infra.jwt import AccessTokenClaims
 from app.shared.schemas.base import BFastAPI
 from app.shared.types import DictStrAny
-from tests.builders import make_refresh_token
+from tests.builders import make_auth_session
 
 _BASE_URL: Final[str] = "http://testserver"
 
@@ -157,7 +157,7 @@ def issue_access_token(deterministic_hasher: Sha256DeterministicHasher) -> Calla
         token_pair = token_issuer.build_token_pair(
             user_credentials_entity=user_credentials_entity,
             refresh_secret="refresh-secret",
-            refresh_token_entity=make_refresh_token(user_id=user_credentials_entity.user_id),
+            auth_session_entity=make_auth_session(user_id=user_credentials_entity.user_id),
         )
         return token_pair.access_token.get_secret_value()
 

@@ -9,7 +9,13 @@ from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
 
-from app.auth.domain.entities import AuthConfigEntity, ChallengeEntity, RefreshTokenEntity, UserCredentialsEntity
+from app.auth.domain.entities import (
+    AuthConfigEntity,
+    AuthSessionEntity,
+    ChallengeEntity,
+    RefreshTokenEntity,
+    UserCredentialsEntity,
+)
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
 from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, Password, RefreshTokenRules
 from app.backoffice.application.ports.account_repository import AccountAuthPart, AccountFilters, AccountProfilePart
@@ -77,28 +83,45 @@ def make_user_entity(
     )
 
 
+def make_auth_session(
+    *,
+    session_id: UUID | None = None,
+    user_id: UUID | None = None,
+    created_at: dt.datetime | None = None,
+    expires_at: dt.datetime | None = None,
+    revoked_at: dt.datetime | None = None,
+) -> AuthSessionEntity:
+    now = dt.datetime.now(tz=dt.UTC)
+    return AuthSessionEntity(
+        session_id=session_id or uuid4(),
+        user_id=user_id or uuid4(),
+        created_at=created_at or now,
+        expires_at=expires_at or (now + dt.timedelta(days=30)),
+        revoked_at=revoked_at,
+    )
+
+
 def make_refresh_token(
     *,
     token_id: UUID | None = None,
-    user_id: UUID | None = None,
+    session_id: UUID | None = None,
     token_hash: str = "token-hash",
+    created_at: dt.datetime | None = None,
     expires_at: dt.datetime | None = None,
-    revoked_at: dt.datetime | None = None,
+    used_at: dt.datetime | None = None,
     ip_address: str | None = None,
     user_agent: str | None = None,
-    created_at: dt.datetime | None = None,
-    updated_at: dt.datetime | None = None,
 ) -> RefreshTokenEntity:
+    now = dt.datetime.now(tz=dt.UTC)
     return RefreshTokenEntity(
         token_id=token_id or uuid4(),
-        user_id=user_id or uuid4(),
+        session_id=session_id or uuid4(),
         token_hash=token_hash,
-        expires_at=expires_at or (dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=30)),
-        revoked_at=revoked_at,
+        created_at=created_at or now,
+        expires_at=expires_at or (now + dt.timedelta(days=30)),
+        used_at=used_at,
         ip_address=ip_address,
         user_agent=user_agent,
-        created_at=created_at,
-        updated_at=updated_at,
     )
 
 

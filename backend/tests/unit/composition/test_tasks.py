@@ -10,6 +10,6 @@ def test_task_blueprints_schedule_auth_cleanup_daily() -> None:
     }
 
     assert {
-        ("auth.delete_expired_refresh_tokens", "0 3 * * *"),
+        ("auth.delete_expired_sessions", "0 3 * * *"),
         ("auth.delete_expired_challenges", "0 3 * * *"),
     } <= scheduled_tasks
