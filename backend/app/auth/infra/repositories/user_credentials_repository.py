@@ -1,12 +1,15 @@
 from uuid import UUID
 
 import sqlalchemy as sa
+from psycopg.errors import UniqueViolation
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.value_objects import Password
+from app.auth.exceptions import EmailAlreadyExistError, UsernameAlreadyExistError
 from app.auth.infra.models import UserCredentials
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 from app.shared.types import DictStrAny
@@ -24,17 +27,31 @@ class UserCredentialsRepository(BaseDBRepository[UserCredentials], UserCredentia
 
     async def insert_user_credentials(self, user_credentials_entity: UserCredentialsEntity) -> None:
         """
-        Добавляет учётные данные пользователя в сессию без коммита.
+        Вставляет учётные данные сразу, а не на flush — чтобы занятый email или username всплыл здесь.
 
-        Запись становится видимой другим транзакциям только после ``commit()``
-        в UnitOfWork. Уникальные индексы по ``lower(email)`` и ``lower(username)``
-        могут выбросить ``IntegrityError`` на flush, если конфликт не был отловлен
-        предварительной проверкой.
+        Две параллельные регистрации обе проходят проверку занятости, вторую останавливает уникальный
+        индекс; по его имени она получает ту же ошибку, что и проверка. Транзакция после конфликта
+        прервана: вызывающий её откатывает. Запись видна другим транзакциям только после ``commit()``.
 
         Args:
             user_credentials_entity: Доменная сущность учётных данных
+
+        Raises:
+            EmailAlreadyExistError: Email уже занят без учёта регистра
+            UsernameAlreadyExistError: Username уже занят без учёта регистра
         """
-        await self.insert(UserCredentials(**self._to_columns(user_credentials_entity)))
+        query = sa.insert(UserCredentials).values(self._to_columns(user_credentials_entity))
+        try:
+            await self._session.execute(query)
+        except IntegrityError as err:
+            constraint_name = err.orig.diag.constraint_name if isinstance(err.orig, UniqueViolation) else None
+            if constraint_name == UserCredentials.EMAIL_LOWER_INDEX_NAME:
+                raise EmailAlreadyExistError() from err
+
+            if constraint_name == UserCredentials.USERNAME_LOWER_INDEX_NAME:
+                raise UsernameAlreadyExistError() from err
+
+            raise
 
     async def update_user_credentials_by_user_id(self, user_credentials_entity: UserCredentialsEntity) -> None:
         """

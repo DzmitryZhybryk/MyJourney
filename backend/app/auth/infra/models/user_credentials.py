@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from typing import Final
 
 from sqlalchemy import DateTime, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -16,14 +17,18 @@ class UserCredentials(DateTimeMixin, AuthBaseDBModel):
         ix_user_credentials_email_lower, ix_user_credentials_username_lower: один аккаунт на email и
             на имя без учёта регистра — ``Foo@x.com`` и ``foo@x.com`` один адрес. Регистрация
             проверяет занятость сама, но две параллельные проходят проверку обе — вторую
-            останавливает индекс. По ``lower(...)``, а не по колонке: так ищут вход и регистрация,
-            и индекс по самой колонке они бы не взяли.
+            останавливает индекс, и по его имени вставка отвечает той же ошибкой «занято», что и
+            проверка. По ``lower(...)``, а не по колонке: так ищут вход и регистрация, и индекс по
+            самой колонке они бы не взяли.
     """
 
     __tablename__ = "user_credentials"
+
+    EMAIL_LOWER_INDEX_NAME: Final[str] = "ix_user_credentials_email_lower"
+    USERNAME_LOWER_INDEX_NAME: Final[str] = "ix_user_credentials_username_lower"
     __table_args__ = (
-        Index("ix_user_credentials_email_lower", text("lower(email)"), unique=True),
-        Index("ix_user_credentials_username_lower", text("lower(username)"), unique=True),
+        Index(EMAIL_LOWER_INDEX_NAME, text("lower(email)"), unique=True),
+        Index(USERNAME_LOWER_INDEX_NAME, text("lower(username)"), unique=True),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

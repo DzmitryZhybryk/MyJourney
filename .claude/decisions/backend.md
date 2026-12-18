@@ -300,3 +300,15 @@
 - Rejected: `session.in_transaction()` as the check — false between a mid-block `commit()` and the next statement,
   and commit-then-raise inside a block is in use.
 - Source: task #106, 2026-12-18
+
+## An index or constraint name spelled out in `__table_args__` is a `Final[str]` class attribute of its model
+- The rule is `orm-models.md`. Code that recognises the object by name reads the attribute
+  (`UserCredentials.EMAIL_LOWER_INDEX_NAME` in the unique violation `insert_user_credentials` turns into a domain error).
+- Why: the reader reaches the name through the model it already imports, and every model has the same shape, so the
+  attribute where code reads it does not look like an accident.
+- Rejected: a module-level constant beside the model — the call site reads a loose name imported from the model's
+  module instead of the model's own, and identical suffixes of two models lose their owner.
+- Rejected: the string literal in the reading code, guarded by an integration test only — two copies of one name.
+- Rejected: the attribute only on models whose names code reads — one model with a pattern no other has reads as
+  accidental.
+- Source: PR #295, 2026-12-18

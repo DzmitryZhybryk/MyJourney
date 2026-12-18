@@ -1,4 +1,5 @@
 import uuid
+from typing import Final
 
 from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column
 from sqlalchemy.orm import Mapped, mapped_column
@@ -29,15 +30,18 @@ class GeoPlace(GeoBaseDBModel):
 
     __tablename__ = "geo_places"
 
+    COUNTRY_CODES_NOT_EMPTY_CHECK_NAME: Final[str] = "ck_geo_places_country_codes_not_empty"
+    NAME_EN_PREFIX_INDEX_NAME: Final[str] = "ix_geo_places_name_en_prefix"
+    NAME_RU_PREFIX_INDEX_NAME: Final[str] = "ix_geo_places_name_ru_prefix"
     __table_args__ = (
-        CheckConstraint("cardinality(country_codes) >= 1", name="ck_geo_places_country_codes_not_empty"),
+        CheckConstraint("cardinality(country_codes) >= 1", name=COUNTRY_CODES_NOT_EMPTY_CHECK_NAME),
         Index(
-            "ix_geo_places_name_en_prefix",
+            NAME_EN_PREFIX_INDEX_NAME,
             name_search_key(column("name_en")).label("name_en_search_key"),
             postgresql_ops={"name_en_search_key": "text_pattern_ops"},
         ),
         Index(
-            "ix_geo_places_name_ru_prefix",
+            NAME_RU_PREFIX_INDEX_NAME,
             name_search_key(column("name_ru")).label("name_ru_search_key"),
             postgresql_ops={"name_ru_search_key": "text_pattern_ops"},
         ),

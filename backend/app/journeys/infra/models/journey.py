@@ -1,4 +1,5 @@
 import uuid
+from typing import Final
 
 from sqlalchemy import REAL, Index, SmallInteger, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -27,9 +28,11 @@ class Journey(DateTimeMixin, SortKeyModel, JourneysBaseDBModel):
     """
 
     __tablename__ = "journeys"
+
+    ACTIVE_USER_ID_YEAR_SORT_KEY_INDEX_NAME: Final[str] = "ix_journeys_active_user_id_year_sort_key"
     __table_args__ = (
         Index(
-            "ix_journeys_active_user_id_year_sort_key",
+            ACTIVE_USER_ID_YEAR_SORT_KEY_INDEX_NAME,
             "user_id",
             text("traveled_year DESC"),
             "sort_key",

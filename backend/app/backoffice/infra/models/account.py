@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from typing import Final
 
 from sqlalchemy import DateTime, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -22,11 +23,15 @@ class Account(BackofficeBaseDBModel):
     """
 
     __tablename__ = "accounts"
+
+    REGISTERED_AT_USER_ID_INDEX_NAME: Final[str] = "ix_accounts_registered_at_user_id"
+    EMAIL_TRGM_INDEX_NAME: Final[str] = "ix_accounts_email_trgm"
+    DISPLAY_NAME_TRGM_INDEX_NAME: Final[str] = "ix_accounts_display_name_trgm"
     __table_args__ = (
-        Index("ix_accounts_registered_at_user_id", text("registered_at DESC NULLS LAST"), text("user_id DESC")),
-        Index("ix_accounts_email_trgm", "email", postgresql_using="gin", postgresql_ops={"email": "gin_trgm_ops"}),
+        Index(REGISTERED_AT_USER_ID_INDEX_NAME, text("registered_at DESC NULLS LAST"), text("user_id DESC")),
+        Index(EMAIL_TRGM_INDEX_NAME, "email", postgresql_using="gin", postgresql_ops={"email": "gin_trgm_ops"}),
         Index(
-            "ix_accounts_display_name_trgm",
+            DISPLAY_NAME_TRGM_INDEX_NAME,
             "display_name",
             postgresql_using="gin",
             postgresql_ops={"display_name": "gin_trgm_ops"},

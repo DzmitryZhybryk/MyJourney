@@ -17,6 +17,17 @@ package registers every table of the domain in its metadata, and alembic's `env.
 integration harness rely on that. Without it each would list the model modules by hand, and
 autogenerate would propose dropping the table of a module missing from the list.
 
+## Names of indexes and constraints
+
+A name `__table_args__` spells out comes from a class attribute of the model, declared right after
+`__tablename__` and typed `Final[str]`: `<NAME>_INDEX_NAME` for an index, `<NAME>_CHECK_NAME` for a
+check constraint, where `<NAME>` is the database name without its `ix_<table>_` / `ck_<table>_`
+prefix, upper-cased (`EMAIL_LOWER_INDEX_NAME = "ix_user_credentials_email_lower"`). Code that
+recognises the object by name — a repository turning a unique violation into a domain error — reads
+the attribute (`UserCredentials.EMAIL_LOWER_INDEX_NAME`), never a copy of the string. A name the
+metadata's naming convention derives (`index=True`) or Postgres generates (`unique=True` on a
+column) stays implicit.
+
 ## Docstrings: why each index and constraint exists
 
 A model's class docstring explains every index and constraint it declares beyond the primary key, so
@@ -40,8 +51,8 @@ class Challenge(DateTimeMixin, AuthBaseDBModel):
 
 - **`Индексы:`** holds what is declared as `Index(...)` or `index=True`; **`Ограничения:`** holds
   `unique=True`, `CheckConstraint` and `ForeignKey`.
-- **The key** is the object's name from `__table_args__`, or the column in double backticks for a
-  column-level declaration. Indexes that differ only in the column (one per language) share one entry.
+- **The key** is the object's name in the database (the value of its name attribute), or the column
+  in double backticks for a column-level declaration. Indexes that differ only in the column (one per language) share one entry.
 - **The entry** gives the reasons, never the definition — the definition is the code below it:
   1. what it serves: the query (filter, order, page) named by the user action or job that runs it,
      or the invariant it holds;
