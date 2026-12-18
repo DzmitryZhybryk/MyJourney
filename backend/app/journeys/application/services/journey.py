@@ -31,7 +31,7 @@ from app.journeys.exceptions import (
     JourneyNotFoundError,
     UnknownCityError,
 )
-from app.shared.fractional_index import MovePlacementEnum, generate_key_between
+from app.shared.fractional_index import generate_key_between
 
 
 class JourneyService:
@@ -103,7 +103,14 @@ class JourneyService:
         async with self._uow.transaction():
             target_scope = JourneyOrderScope(user_id=user_id, traveled_year=command.traveled_year)
             await self._uow.journey_repository.lock_sort_keys(target_scope)
-            journey_entity = await self._find_user_journey_for_update(user_id=user_id, journey_id=journey_id)
+            journey_entity = await self._uow.journey_repository.find_journey_by_id_and_user_id_for_update(
+                journey_id=journey_id,
+                user_id=user_id,
+            )
+            if journey_entity is None:
+                raise JourneyNotFoundError()
+
+            journey_entity.ensure_not_deleted()
             journey_entity.revise(
                 origin=origin,
                 destination=destination,
@@ -135,7 +142,14 @@ class JourneyService:
             JourneyNotFoundError: у пользователя нет такой поездки или она уже удалена
         """
         async with self._uow.transaction():
-            journey_entity = await self._find_user_journey_for_update(user_id=user_id, journey_id=journey_id)
+            journey_entity = await self._uow.journey_repository.find_journey_by_id_and_user_id_for_update(
+                journey_id=journey_id,
+                user_id=user_id,
+            )
+            if journey_entity is None:
+                raise JourneyNotFoundError()
+
+            journey_entity.ensure_not_deleted()
             journey_entity.delete()
             await self._uow.journey_repository.update_journey_by_id(journey_entity)
             await self._uow.commit()
@@ -183,8 +197,15 @@ class JourneyService:
             ):
                 raise InvalidMoveTargetError()
 
-            journey_entity = await self._find_user_journey_for_update(user_id=user_id, journey_id=journey_id)
-            before_sort_key, after_sort_key = await self._find_move_bounds(
+            journey_entity = await self._uow.journey_repository.find_journey_by_id_and_user_id_for_update(
+                journey_id=journey_id,
+                user_id=user_id,
+            )
+            if journey_entity is None:
+                raise JourneyNotFoundError()
+
+            journey_entity.ensure_not_deleted()
+            before_sort_key, after_sort_key = await self._uow.journey_repository.find_move_bounds(
                 scope=target_scope,
                 neighbor_sort_key=neighbor_entity.sort_key,
                 placement=command.placement,
@@ -258,63 +279,6 @@ class JourneyService:
             for city_id in city_ids
         )
         return origin, destination
-
-    async def _find_user_journey_for_update(self, *, user_id: UUID, journey_id: UUID) -> JourneyEntity:
-        """
-        Берёт неудалённую поездку пользователя под блокировку строки.
-
-        Scenarios:
-            - правка, удаление и перетаскивание поездки в ленте «Все путешествия»
-
-        Args:
-            user_id: Владелец поездки
-            journey_id: Какая поездка
-
-        Returns:
-            Поездка пользователя
-
-        Raises:
-            JourneyNotFoundError: у пользователя нет такой поездки или она удалена
-        """
-        journey_entity = await self._uow.journey_repository.find_journey_by_id_and_user_id_for_update(
-            journey_id=journey_id,
-            user_id=user_id,
-        )
-        if journey_entity is None:
-            raise JourneyNotFoundError()
-
-        journey_entity.ensure_not_deleted()
-        return journey_entity
-
-    async def _find_move_bounds(
-        self, *, scope: JourneyOrderScope, neighbor_sort_key: str, placement: MovePlacementEnum
-    ) -> tuple[str | None, str | None]:
-        """
-        Находит ключи, между которыми встаёт переносимая поездка: ключ соседа и ближайший к нему с нужной стороны.
-
-        Scenarios:
-            - перетаскивание поездки в ленте «Все путешествия»
-
-        Args:
-            scope: Год пользователя, куда переносится поездка
-            neighbor_sort_key: Ключ соседа
-            placement: С какой стороны от соседа встать
-
-        Returns:
-            Ключи до и после нового места; ``None`` — с этой стороны в году поездок нет
-        """
-        if placement is MovePlacementEnum.AFTER:
-            next_sort_key = await self._uow.journey_repository.find_next_sort_key(
-                scope=scope,
-                after_sort_key=neighbor_sort_key,
-            )
-            return neighbor_sort_key, next_sort_key
-
-        previous_sort_key = await self._uow.journey_repository.find_previous_sort_key(
-            scope=scope,
-            before_sort_key=neighbor_sort_key,
-        )
-        return previous_sort_key, neighbor_sort_key
 
     async def get_journeys(self, *, user_id: UUID, command: GetJourneysCommand) -> GetJourneysResult:
         """

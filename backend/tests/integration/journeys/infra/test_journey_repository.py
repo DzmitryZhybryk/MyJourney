@@ -14,7 +14,7 @@ from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.domain.value_objects import GeoPoint
 from app.journeys.infra.models import Journey
 from app.journeys.infra.repositories import JourneyRepository
-from app.shared.fractional_index import generate_key_between
+from app.shared.fractional_index import MovePlacementEnum, generate_key_between
 from app.shared.pagination.cursor import CursorPageQuery
 from tests.builders import (
     LONDON_CITY_ID,
@@ -429,23 +429,41 @@ async def test_find_journeys_page_sort_key_compares_bytewise(db_session: AsyncSe
 # --- порядок внутри года: соседние ключи, уникальность, блокировка ------------------------------
 
 
-async def test_find_next_and_previous_sort_key_stay_in_live_rows_of_year(db_session: AsyncSession) -> None:
-    """Следующий/предыдущий ключ — только среди неудалённых поездок того же года пользователя; на краю — None."""
+@pytest.mark.parametrize(
+    ("neighbor_sort_key", "placement", "expected_bounds"),
+    [
+        ("c", MovePlacementEnum.AFTER, ("c", "m")),
+        ("m", MovePlacementEnum.BEFORE, ("c", "m")),
+        ("x", MovePlacementEnum.AFTER, ("x", None)),
+        ("c", MovePlacementEnum.BEFORE, (None, "c")),
+    ],
+)
+async def test_find_move_bounds_stays_in_live_rows_of_year(
+    db_session: AsyncSession,
+    neighbor_sort_key: str,
+    placement: MovePlacementEnum,
+    expected_bounds: tuple[str | None, str | None],
+) -> None:
+    """Ближайший к соседу ключ — только среди неудалённых поездок того же года пользователя; на краю — None."""
     user_id = uuid4()
     scope = JourneyOrderScope(user_id=user_id, traveled_year=2020)
     repository = await _insert(
         db_session,
         make_journey(user_id=user_id, traveled_year=2020, sort_key="c"),
         make_journey(user_id=user_id, traveled_year=2020, sort_key="m"),
+        make_journey(user_id=user_id, traveled_year=2020, sort_key="x"),
         make_journey(user_id=user_id, traveled_year=2020, sort_key="f", deleted_at=_DELETED_AT),
         make_journey(user_id=user_id, traveled_year=2021, sort_key="e"),
         make_journey(user_id=uuid4(), traveled_year=2020, sort_key="d"),
     )
 
-    assert await repository.find_next_sort_key(scope=scope, after_sort_key="c") == "m"
-    assert await repository.find_previous_sort_key(scope=scope, before_sort_key="m") == "c"
-    assert await repository.find_next_sort_key(scope=scope, after_sort_key="m") is None
-    assert await repository.find_previous_sort_key(scope=scope, before_sort_key="c") is None
+    bounds = await repository.find_move_bounds(
+        scope=scope,
+        neighbor_sort_key=neighbor_sort_key,
+        placement=placement,
+    )
+
+    assert bounds == expected_bounds
 
 
 async def test_unique_sort_key_index_rejects_duplicate_live_key_in_year(db_session: AsyncSession) -> None:

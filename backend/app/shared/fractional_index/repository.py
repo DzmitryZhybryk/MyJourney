@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import ColumnElement, func, select
 
+from app.shared.fractional_index.enums import MovePlacementEnum
 from app.shared.fractional_index.models import SortKeyModel
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 
@@ -39,16 +40,18 @@ class BaseSortKeyRepository[ModelT: SortKeyModel, ScopeT](BaseDBRepository[Model
         query = select(func.max(self._model.sort_key)).where(*self._sort_key_scope(scope))
         return await self._session.scalar(query)
 
-    async def find_next_sort_key(self, *, scope: ScopeT, after_sort_key: str) -> str | None:
-        query = select(func.min(self._model.sort_key)).where(
-            *self._sort_key_scope(scope),
-            self._model.sort_key > after_sort_key,
-        )
-        return await self._session.scalar(query)
+    async def find_move_bounds(
+        self, *, scope: ScopeT, neighbor_sort_key: str, placement: MovePlacementEnum
+    ) -> tuple[str | None, str | None]:
+        if placement is MovePlacementEnum.AFTER:
+            next_query = select(func.min(self._model.sort_key)).where(
+                *self._sort_key_scope(scope),
+                self._model.sort_key > neighbor_sort_key,
+            )
+            return neighbor_sort_key, await self._session.scalar(next_query)
 
-    async def find_previous_sort_key(self, *, scope: ScopeT, before_sort_key: str) -> str | None:
-        query = select(func.max(self._model.sort_key)).where(
+        previous_query = select(func.max(self._model.sort_key)).where(
             *self._sort_key_scope(scope),
-            self._model.sort_key < before_sort_key,
+            self._model.sort_key < neighbor_sort_key,
         )
-        return await self._session.scalar(query)
+        return await self._session.scalar(previous_query), neighbor_sort_key

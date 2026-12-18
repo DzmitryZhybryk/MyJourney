@@ -1,5 +1,7 @@
 from typing import Protocol
 
+from app.shared.fractional_index.enums import MovePlacementEnum
+
 
 class SortKeyRepositoryPort[ScopeT](Protocol):
     """
@@ -40,34 +42,23 @@ class SortKeyRepositoryPort[ScopeT](Protocol):
         """
         ...
 
-    async def find_next_sort_key(self, *, scope: ScopeT, after_sort_key: str) -> str | None:
+    async def find_move_bounds(
+        self, *, scope: ScopeT, neighbor_sort_key: str, placement: MovePlacementEnum
+    ) -> tuple[str | None, str | None]:
         """
-        Возвращает ближайший ключ области, больший ``after_sort_key``.
+        Находит ключи, между которыми встаёт переносимая строка: ключ соседа и ближайший к нему с нужной стороны.
+
+        Ответ верен, только пока область под ``lock_sort_keys`` этой же транзакции.
 
         Scenarios:
-            - любой список с ручным порядком: перенос строки после соседа
+            - любой список с ручным порядком: перенос строки перед соседом или после него
 
         Args:
-            scope: Область порядка
-            after_sort_key: Ключ, после которого искать
+            scope: Область порядка, куда переносится строка
+            neighbor_sort_key: Ключ соседа
+            placement: С какой стороны от соседа встать
 
         Returns:
-            Следующий ключ; ``None``, если дальше в области строк нет
-        """
-        ...
-
-    async def find_previous_sort_key(self, *, scope: ScopeT, before_sort_key: str) -> str | None:
-        """
-        Возвращает ближайший ключ области, меньший ``before_sort_key``.
-
-        Scenarios:
-            - любой список с ручным порядком: перенос строки перед соседом
-
-        Args:
-            scope: Область порядка
-            before_sort_key: Ключ, перед которым искать
-
-        Returns:
-            Предыдущий ключ; ``None``, если раньше в области строк нет
+            Ключи до и после нового места; ``None`` — с этой стороны в области строк нет
         """
         ...

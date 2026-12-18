@@ -42,7 +42,8 @@ A small domain gets the same packages — one layout everywhere is worth more th
 
 - **A helper that is not a use case** — a collaborator the services share or delegate to
   (`TokenIssuer`) — lives in `services/` beside them, under its own name. Presentation only
-  constructs it; it never gets a package of its own. Pure logic with no dependencies goes to
+  constructs it; it never gets a package of its own. It holds no unit of work: whatever needs the
+  store is a service with use cases of its own. Pure logic with no dependencies goes to
   `shared/utils` when several domains need it; logic only one module needs stays a private
   function in that module.
 - **Task names** are the contract between the use case that defers a task through the shared task
@@ -96,9 +97,10 @@ writes to the same request-scoped session and neither commits nor opens a block 
 everything lands in one atomic commit. Cross-domain wiring goes through the other domain's
 `presentation`, never its `infra`.
 
-**Another domain's use case the caller only reads from is called before the caller's block.**
-It is an ordinary use case with a block of its own on the same request-scoped session, and
-leaving that block rolls back whatever the caller's block still has pending.
+**Whatever opens a block of its own is called outside the caller's block, before or after it** —
+another domain's use case read through a client, or a use case of this domain's collaborator
+(`send_email_verification` after `register`'s block). Units of work of one request share a
+session: the inner block would roll back or commit the caller's pending work.
 
 ## Repository read models
 

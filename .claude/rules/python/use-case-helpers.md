@@ -14,7 +14,7 @@ A use case's body stays inline. A block leaves it on one of two grounds only:
   inline it back.
 - **A block used once that makes its own decision**: it branches, raises or computes, it is more
   than a couple of lines, and its name says what the code alone does not
-  (`JourneyService._find_move_bounds`). This one is allowed, not required.
+  (`RefreshTokenEntity.is_replay_forgivable`). This one is allowed, not required.
 
 Not grounds, whatever the size of the block:
 
@@ -23,13 +23,15 @@ Not grounds, whatever the size of the block:
 | "It's ten lines" | Lines are formatting. One call — a constructor, a field-by-field mapping, a log line — decides nothing and stays inline however long; an `if` around one such call is still one step |
 | "It gets a name" | Only a name that adds something and is true of everything the helper does. `_build_city_location` restates `CityLocation(...)`; `_find_unverified_credentials` names a search the code does not make — it finds by id, then checks. `_build_*`, `_make_*`, `_prepare_*`, `_process_*`, `_handle_*` are names of the first kind |
 | "A test can call it directly" | Tests go through the use case; a test is never the second caller |
-| "The same `find` → `if None: raise` again" | That pair is the shape of every lookup, not knowledge, and stays inline however often it repeats. It joins a helper only together with more of the lookup's meaning, as a soft-deleted row treated as absent (`_find_user_journey_for_update`) |
+| "The same `find` → `if None: raise` again" | That pair, with the entity guard after it (`ensure_not_deleted()`), is the shape of every lookup, not knowledge, and stays inline however often it repeats; the knowledge lives in the guard |
 | "Two use cases fill the same fields into their results" | Each builds its own `*Result` inline; the shared set is their `*Fields` base (`dto.md`), and fields without defaults make the type checker catch a missed one |
 
-The body keeps `uow.transaction()`, `commit()`, repository writes and deferred tasks, so a reader
-sees everything the use case changes without leaving it. A lookup helper raises the not-found
-error only — a soft-deleted row included (`_find_user_journey_for_update`) — and carries the owner
-in its name when the lookup is owner-scoped. A check with an error of its own
+The body keeps the transaction and everything inside it — `uow.transaction()`, `commit()`, reads,
+locks, writes and deferred tasks — so a reader sees everything the use case reads and changes
+without leaving it. **A private method of a service never touches `self._uow`**: nothing in its
+signature would say it runs inside the caller's block. One that calls code with a block of its own
+is called outside the block (`layers.md`); work that needs its own transaction is a use case. A
+check with an error of its own
 (`ensure_not_verified` → `EmailAlreadyVerifiedError`) is a step of the use case and stays in the
 body.
 
@@ -39,7 +41,8 @@ Where the block goes — the first row that fits:
 |---|---|
 | Builds an event for other modules | the domain's event publisher in `infra` |
 | Reads only the data of domain objects | a method of their type in `domain/` (`GeoPoint.distance_km_to`) |
-| Needs the service's dependencies; one service uses it | a private method of that service |
+| Reads the store to answer one question, inside the transaction | one method of the repository port (`SortKeyRepositoryPort.find_move_bounds`) |
+| Needs the service's dependencies other than the unit of work; one service uses it | a private method of that service |
 | Has dependencies of its own; several services use it | a collaborator in `services/` (`layers.md`, `TokenIssuer`) |
 | Has no dependencies; one module uses it | a private module-level function in that module |
 | Has no dependencies; several services of one domain use it | a module in `services/` |
