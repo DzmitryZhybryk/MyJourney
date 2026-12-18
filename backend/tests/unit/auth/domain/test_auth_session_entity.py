@@ -1,6 +1,8 @@
 import datetime as dt
 from uuid import uuid4
 
+import pytest
+
 from app.auth.domain.entities import AuthSessionEntity
 from tests.builders import make_auth_session
 
@@ -29,6 +31,31 @@ def test_is_expired_future_expiry_is_false() -> None:
     auth_session_entity = make_auth_session(expires_at=dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1))
 
     assert not auth_session_entity.is_expired
+
+
+def test_is_live_not_revoked_and_not_expired_is_true() -> None:
+    """Не завершена и срок в будущем — сессия жива."""
+    auth_session_entity = make_auth_session(
+        revoked_at=None,
+        expires_at=dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1),
+    )
+
+    assert auth_session_entity.is_live
+
+
+@pytest.mark.parametrize(
+    ("revoked_at", "expires_at"),
+    [
+        (dt.datetime(2020, 1, 1, tzinfo=dt.UTC), dt.datetime(2099, 1, 1, tzinfo=dt.UTC)),
+        (None, dt.datetime(2020, 1, 1, tzinfo=dt.UTC)),
+    ],
+    ids=["revoked", "expired"],
+)
+def test_is_live_revoked_or_expired_is_false(revoked_at: dt.datetime | None, expires_at: dt.datetime) -> None:
+    """Завершена или истекла — сессия не жива."""
+    auth_session_entity = make_auth_session(revoked_at=revoked_at, expires_at=expires_at)
+
+    assert not auth_session_entity.is_live
 
 
 def test_revoke_sets_revoked_at() -> None:

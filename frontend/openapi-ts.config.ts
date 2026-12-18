@@ -3,7 +3,8 @@ import { defineConfig } from "@hey-api/openapi-ts";
 export default defineConfig({
   input: "../backend/openapi.json",
   // `/refresh/` must go through `ensureRefreshed` (`src/api/client.ts`): a generated call would skip the
-  // cross-tab queue, and a refresh racing another tab's ends the session this browser's tabs share.
+  // cross-tab queue, and a refresh racing another tab's ends the session this browser's tabs share whenever
+  // the backend's reuse window is off.
   parser: { filters: { operations: { exclude: ["POST /v1/auth/refresh/"] } } },
   output: "src/api/generated",
   plugins: [

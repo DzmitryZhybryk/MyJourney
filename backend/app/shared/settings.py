@@ -24,7 +24,7 @@ class PostgresSettings(BaseModel):
     POSTGRES_PORT: int = 5432
     POSTGRES_POOL_PRE_PING: bool = True  # ВКЛЮЧЕНО: Проверка соединений перед использованием
     POSTGRES_POOL_RECYCLE: int = 3600  # Переустановка соединений старше 1 часа
-    POSTGRES_POOL_TIMEOUT: int = 30
+    POSTGRES_POOL_TIMEOUT: int = 10  # Меньше, чем клиент ждёт обновления сессии: без соединения успеет 5xx и повтор
     POSTGRES_POOL_SIZE: int = 5
     POSTGRES_MAX_OVERFLOW: int = 10
     POSTGRES_ISOLATION_LEVEL: str = "READ COMMITTED"

@@ -98,12 +98,25 @@ class EmailVerificationRules(CamelModel):
 
 
 class RefreshTokenRules(CamelModel):
-    """Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего."""
+    """Изменяемые правила сессии: срок жизни refresh-токена, хранение строки истёкшего, окно прощения повтора."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     ttl_days: Annotated[int, Field(ge=1, le=365)]
     retention_days: Annotated[int, Field(ge=0, le=90)]
+    reuse_window_seconds: Annotated[
+        int,
+        Field(
+            ge=0,
+            le=60,
+            description=(
+                "Сколько секунд после обмена повтор того же refresh-токена из браузера, который его обменял, "
+                "не считается кражей. 0 выключает окно: тогда refresh, идущий дольше, чем клиент ждёт ответа, "
+                "завершает сессию. Клиент ждёт ответа дважды, на запрос и на его повтор; окно короче двух таких "
+                "ожиданий — потерянный ответ снова может привести к повторному входу."
+            ),
+        ),
+    ]
 
 
 class AuthConfigSnapshot(CamelModel):
@@ -142,6 +155,7 @@ class SavedRefreshTokenRules(CamelModel):
 
     ttl_days: int
     retention_days: int
+    reuse_window_seconds: int
 
 
 class SavedAuthConfig(CamelModel):

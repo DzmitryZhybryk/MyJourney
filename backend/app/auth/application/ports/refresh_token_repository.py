@@ -1,5 +1,6 @@
 import datetime as dt
 from typing import Protocol
+from uuid import UUID
 
 from app.auth.domain.entities import RefreshTokenEntity
 
@@ -36,6 +37,24 @@ class RefreshTokenRepositoryPort(Protocol):
 
         Returns:
             Refresh-токен; ``None``, если такого нет
+        """
+        ...
+
+    async def find_last_used_refresh_token_by_session_id(self, session_id: UUID) -> RefreshTokenEntity | None:
+        """
+        Находит последний обменянный refresh-токен сессии, без блокировки строки.
+
+        Вызывается под блокировкой строки сессии: все обмены токенов сессии идут под ней же, так что
+        ответ не устареет до конца транзакции.
+
+        Scenarios:
+            - обновление сессии: повтор прощается, только если повторён последний обменянный токен
+
+        Args:
+            session_id: Сессия, чьи токены ищутся
+
+        Returns:
+            Токен с самым поздним ``used_at``; ``None``, если в сессии ещё ни один не обменян
         """
         ...
 

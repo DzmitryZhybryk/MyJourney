@@ -42,6 +42,10 @@ make migrate-current
 
 The init migration is edited in place while there is no production.
 
+Whenever the dev DB no longer matches the code, or its state is unclear — an edited init migration, a changed
+config snapshot shape, leftovers from another branch — recreate it (below). The owner has approved this in
+general: do not hand-write SQL to patch the dev DB, and do not plan around keeping its data.
+
 ## Procrastinate schema
 
 The `procrastinate_*` tables are not in alembic: `python -m app.shared.infra.procrastinate` applies

@@ -15,6 +15,6 @@ def update_auth_config_body() -> DictStrAny:
                 "resendCooldownSeconds": 60,
                 "retentionDays": 7,
             },
-            "refreshToken": {"ttlDays": 30, "retentionDays": 7},
+            "refreshToken": {"ttlDays": 30, "retentionDays": 7, "reuseWindowSeconds": 30},
         },
     }

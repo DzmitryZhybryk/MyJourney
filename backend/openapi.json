@@ -4217,16 +4217,24 @@
             "maximum": 90.0,
             "minimum": 0.0,
             "title": "Retentiondays"
+          },
+          "reuseWindowSeconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Reusewindowseconds",
+            "description": "Сколько секунд после обмена повтор того же refresh-токена из браузера, который его обменял, не считается кражей. 0 выключает окно: тогда refresh, идущий дольше, чем клиент ждёт ответа, завершает сессию. Клиент ждёт ответа дважды, на запрос и на его повтор; окно короче двух таких ожиданий — потерянный ответ снова может привести к повторному входу."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "ttlDays",
-          "retentionDays"
+          "retentionDays",
+          "reuseWindowSeconds"
         ],
         "title": "RefreshTokenRules",
-        "description": "Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего."
+        "description": "Изменяемые правила сессии: срок жизни refresh-токена, хранение строки истёкшего, окно прощения повтора."
       },
       "RegisterRequest": {
         "properties": {
@@ -4393,12 +4401,17 @@
           "retentionDays": {
             "type": "integer",
             "title": "Retentiondays"
+          },
+          "reuseWindowSeconds": {
+            "type": "integer",
+            "title": "Reusewindowseconds"
           }
         },
         "type": "object",
         "required": [
           "ttlDays",
-          "retentionDays"
+          "retentionDays",
+          "reuseWindowSeconds"
         ],
         "title": "SavedRefreshTokenRules",
         "description": "Сохранённые правила сессии: только форма, без пределов формы правки."

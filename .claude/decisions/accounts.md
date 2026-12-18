@@ -128,7 +128,7 @@
 - Rejected: revoking every refresh token of the target on a role change — a forced logout for no gain.
 - Source: admin role change (#54), 2026-12-09
 
-## A login is one row in `auth.auth_sessions`; a replayed refresh token or a logout ends only that session
+## A login is one row in `auth.auth_sessions`; a replayed refresh token outside the reuse window, or a logout, ends only that session
 - Why: one browser's stale cookie (a racing tab, an old build) logged the user out on every device. Tokens are
   one-time and belong to a session; replay and logout revoke the session row and answer as before (401, 204).
 - Logout and refresh lock the session row (`find_auth_session_by_id_for_update`): a logout with a stale cookie
@@ -139,8 +139,39 @@
   every device.
 - Rejected: a session id on `refresh_tokens` with no session row (a token family) — revoking is a bulk UPDATE,
   and a token a parallel refresh issues meanwhile outlives it; closing that needs an advisory lock.
-- Rejected: storing why a session was revoked — only a grace window would read it (#103).
+- Rejected: storing why a session was revoked — the reuse window decides from the token's `used_at` and the
+  session's state, and nothing else would read a reason.
 - Source: refresh-token sessions (#99), 2026-12-16
+
+## A replay of the session's last used refresh token, from the user agent that used it within `reuse_window_seconds`, is forgiven with a new token of the same session
+- Why: a response lost after the rotation committed (timeout, dropped connection, 5xx) leaves the browser
+  with a cookie the backend has already used; without a window its retry ended the session. Auth0 (reuse
+  interval) and Okta (grace period) do the same; RFC 9700 asks only that a replay outside it revoke.
+- Forgiven only when all hold: window > 0, the replayed token is the session's most recently used one, no
+  more than the window since its `used_at`, the session is live, the user agent equals the one recorded from
+  the request that used the token (`used_user_agent`). The IP is logged (`ip_address_matches`), never a
+  condition.
+- A forgiven replay branches: the successor already issued stays valid, `used_at` keeps the first use, the
+  session is prolonged, and it logs `auth.refresh_token.reuse_forgiven` at info.
+- The window is `refresh_token.reuse_window_seconds` in the versioned `auth` config: seed 30, admin limits
+  0..60, 0 turns it off. It covers two client waits for `/refresh/`, the aborted request and its retry;
+  shorter, a lost response is a re-login again. `POSTGRES_POOL_TIMEOUT` stays below one wait, so a request
+  starved of a connection fails with a 5xx and its retry rotates as usual.
+- Accepted: a thief holding the cookie and the browser's user agent, replaying within the window, gets a
+  branch no later replay reveals; it ends only with logout or session expiry. 0 is the kill switch.
+- Rejected: a client deadline header on `/refresh/` (#100) — couples a client timeout and a server check
+  through a non-standard header, where providers solve it with a window.
+- Rejected: replacing the undelivered successor instead of branching — reordered parallel requests revoke
+  a token the browser does hold.
+- Rejected: the IP as a condition — it changes under mobile networks and NAT between two requests of one
+  browser.
+- Rejected: the user agent the token was issued to — forgives the owner's replay after a thief used the
+  token first, and refuses a browser updated between issue and use.
+- Rejected: forgiving any used token of the session within the window — an older token replayed after the
+  chain moved on is not a lost response.
+- Rejected: building the token pair before the commit so no 5xx follows a committed rotation — signing fails
+  on every request or never, and the client retries a 5xx anyway.
+- Source: refresh reuse window (#103), 2026-12-18
 
 ## Expiry lives on the session; a refresh token keeps `used_at` and a copy of the session's `expires_at` that only cleanup reads
 - Why: a refresh prolongs the session, not its tokens. The copy is until when a browser may still send that

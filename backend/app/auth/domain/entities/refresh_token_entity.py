@@ -13,6 +13,7 @@ class RefreshTokenEntity:
         created_at: dt.datetime,
         expires_at: dt.datetime,
         used_at: dt.datetime | None = None,
+        used_user_agent: str | None = None,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> None:
@@ -22,6 +23,7 @@ class RefreshTokenEntity:
         self.created_at = created_at
         self.expires_at = expires_at
         self.used_at = used_at
+        self.used_user_agent = used_user_agent
         self.ip_address = ip_address
         self.user_agent = user_agent
 
@@ -51,15 +53,67 @@ class RefreshTokenEntity:
         Признак того, что токен уже обменян на следующий и второй раз не принимается.
 
         Scenarios:
-            - обновление сессии: использованный токен — признак кражи
+            - обновление сессии: повтор использованного токена — кража, если его не прощает окно
         """
         return self.used_at is not None
 
-    def mark_used(self) -> None:
+    @property
+    def seconds_since_used(self) -> float | None:
         """
-        Помечает токен использованным.
+        Сколько секунд прошло с обмена токена; ``None``, если он ещё не обменян.
+
+        Scenarios:
+            - обновление сессии: прощается ли повтор и что о нём пишется в лог
+        """
+        return (dt.datetime.now(tz=dt.UTC) - self.used_at).total_seconds() if self.used_at else None
+
+    def is_replay_forgivable(
+        self,
+        *,
+        user_agent: str | None,
+        reuse_window_seconds: int,
+        last_used_refresh_token_entity: RefreshTokenEntity | None,
+    ) -> bool:
+        """
+        Признак того, что повтор уже обменянного токена похож на тот же браузер, не получивший ответ.
+
+        Прощается повтор в окне после обмена, из того же браузера, что обменял токен, и только
+        последнего обменянного токена сессии: повтор более старого значит, что у кого-то устаревшая
+        cookie. Сравнение с браузером, которому токен выдан, простило бы владельца, чей токен первым
+        обменял вор. Обмен без user-agent ничего не доказывает, такой повтор не прощается. Живость
+        сессии проверяет вызывающий.
+
+        Scenarios:
+            - обновление сессии: ответ с новой cookie не дошёл до браузера, и он повторяет запрос
+
+        Args:
+            user_agent: User-agent запроса с повтором
+            reuse_window_seconds: Сколько секунд после обмена повтор прощается; 0 — никогда
+            last_used_refresh_token_entity: Последний обменянный токен той же сессии
+
+        Returns:
+            ``True``, если повтор прощается
+        """
+        seconds_since_used = self.seconds_since_used
+        if seconds_since_used is None or self.used_user_agent is None or reuse_window_seconds == 0:
+            return False
+
+        return (
+            self.used_user_agent == user_agent
+            and seconds_since_used <= reuse_window_seconds
+            and last_used_refresh_token_entity is not None
+            and last_used_refresh_token_entity.token_id == self.token_id
+        )
+
+    def mark_used(self, user_agent: str | None) -> None:
+        """
+        Помечает токен использованным и запоминает браузер, который его обменял.
 
         Scenarios:
             - обновление сессии: токен обменивается на следующий
+
+        Args:
+            user_agent: User-agent запроса, обменявшего токен
         """
         self.used_at = dt.datetime.now(tz=dt.UTC)
+        self.used_user_agent = user_agent

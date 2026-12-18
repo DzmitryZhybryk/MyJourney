@@ -17,14 +17,16 @@
       "resendCooldown": "Resend allowed after",
       "codeRetention": "Expired code kept for",
       "sessionTtl": "Idle session lasts",
-      "sessionRetention": "Expired session kept for"
+      "sessionRetention": "Expired session kept for",
+      "reuseWindow": "Token replay forgiven within"
     },
     "hints": {
       "codeTtl": "For new and resent codes",
       "maxAttempts": "Right away, codes already sent included",
       "resendCooldown": "From the next send",
       "retention": "From the nightly cleanup",
-      "sessionTtl": "At each session's next refresh"
+      "sessionTtl": "At each session's next refresh",
+      "reuseWindow": "Right away, tokens already issued included"
     }
   },
   "accounts": {

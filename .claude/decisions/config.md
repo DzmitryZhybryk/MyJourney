@@ -13,6 +13,8 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - A change of the snapshot's shape ships as a data migration that inserts a new version. Alembic
   autogenerate does not see it (the column stays `jsonb`), so it is written by hand. A forgotten one stops
   the deploy: the seed command reads the latest row with the new type and fails, so `app` never starts.
+- While there is no production (the same condition that lets the init migration be edited in place), a shape
+  change edits only the seed defaults and the dev DB is recreated.
 - Why: one shape for every domain; whole-config edits by one or two admins; old versions stay for audit.
 - Rejected: a seed that tolerates an unreadable latest row and writes the defaults over it — silently
   reverts what an admin saved.
@@ -23,7 +25,7 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: a public read for every config domain — publishes values no client reads; auth's resend countdown
   takes its seconds from responses (#83).
 - Revisit when: the shared cache (`.plan/ideas/backend-cache.md`) exists.
-- Source: #51, 2026-11-15..21; #81, 2026-12-05
+- Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18
 
 ## A config version is a domain entity; the repository maps its JSONB snapshot by hand
 - `<Domain>ConfigEntity` on `BaseVersionedConfigEntity` in `domain/entities/`: `create` mints version 1 by a

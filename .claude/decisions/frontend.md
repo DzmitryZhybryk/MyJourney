@@ -50,7 +50,8 @@
 - The generated SDK has no `/refresh/` operation (excluded in `openapi-ts.config.ts`, pinned by
   `sdk.test.ts`): `ensureRefreshed` is the only way to it. `logout` stays generated.
 - Why: backend reuse detection ends the session all tabs of the browser share when a tab presents the
-  cookie another tab has just rotated; tabs opened together hit it.
+  cookie another tab has just rotated, unless the backend's reuse window forgives it, and an operator may
+  set that window to 0; tabs opened together hit it. Even forgiven, each parallel tab costs a rotation.
 - Rejected: the lock alone, every queued tab refreshing in turn — N rotations in a row, and the
   personal signal channel (#96) will wake every tab at once.
 - Rejected: every tab accepting any broadcast token — a tab just logged out gets a session back.
@@ -60,9 +61,9 @@
   a renamed backend handler renames the function past it.
 - Rejected: excluding `logout` from the SDK too — it guards one correct call site; the logout race
   belongs to the backend, where a stale-cookie logout ends the session.
-- Revisit when (the SDK exclusion only): the backend accepts a just-rotated token within a grace window
-  (#103) — then a stray call costs one extra rotation, not the session, and `refresh` can return to the SDK.
-- Source: PR #287, 2026-12-15
+- Rejected: returning `refresh` to the SDK once the backend forgives a replay within a window (2026-12-18) —
+  the window is operator config and may be 0, and then a stray call ends the session again.
+- Source: PR #287, 2026-12-15; reuse window (#103), 2026-12-18
 
 ## Vitest test files share a worker (`isolate: false`); a leak between files is fixed in a reset, not by isolation
 - A worker runs its files in turn and keeps modules, jsdom, globals and Node's lock manager between

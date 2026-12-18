@@ -7,11 +7,14 @@ const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
 const REFRESH_PATH = "/v1/auth/refresh/";
 const REFRESH_FAILED: RefreshOutcome = { type: "failed" };
-// Bounds a request holding the cross-tab refresh lock (refresh, logout). An abort does not undo what the
-// backend has already committed: the cookie the response sets is lost and the next refresh trips reuse
-// detection. So this only bounds a backend that is gone, and sits well above what it may legitimately
-// take, its wait for a database connection (`POSTGRES_POOL_TIMEOUT`) included.
-const SESSION_REQUEST_TIMEOUT_MS = 45_000;
+// Bounds a request holding the cross-tab refresh lock (refresh, logout). Contract with the backend: its reuse
+// window covers two of these (an aborted request whose rotation committed, then the retry), and its wait for a
+// database connection stays below one, so a starved request fails with a retryable 5xx instead of an abort.
+const SESSION_REQUEST_TIMEOUT_MS = 15_000;
+
+type RefreshAttempt = RefreshOutcome | { readonly type: "retryable" };
+
+const REFRESH_RETRYABLE: RefreshAttempt = { type: "retryable" };
 
 let pendingRefresh: Promise<boolean> | null = null;
 
@@ -96,8 +99,26 @@ function sendRefreshRequest(): Promise<Response> {
 }
 
 async function requestAccessToken(): Promise<RefreshOutcome> {
+  const attempt = await attemptRefresh();
+  if (attempt.type !== "retryable") {
+    return attempt;
+  }
+
+  const retry = await attemptRefresh();
+  return retry.type === "retryable" ? REFRESH_FAILED : retry;
+}
+
+/**
+ * A thrown request (network, timeout) or a 5xx may come after the backend committed the rotation: the
+ * cookie it set is lost, and only an immediate retry, forgiven by the reuse window, keeps the session.
+ */
+async function attemptRefresh(): Promise<RefreshAttempt> {
   try {
     const response = await sendRefreshRequest();
+    if (response.status >= 500) {
+      return REFRESH_RETRYABLE;
+    }
+
     if (!response.ok) {
       return REFRESH_FAILED;
     }
@@ -105,7 +126,7 @@ async function requestAccessToken(): Promise<RefreshOutcome> {
     const body = (await response.json()) as { accessToken: string };
     return { type: "refreshed", accessToken: body.accessToken };
   } catch {
-    return REFRESH_FAILED;
+    return REFRESH_RETRYABLE;
   }
 }
 
@@ -127,8 +148,9 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
  * The only way to `/refresh/`: single-flight inside the tab, queued across tabs by
  * `refreshAcrossTabs`. Concurrent callers share one pending promise: 401 retries from `appFetch`,
  * the `AuthContext` bootstrap (including the double effect run under StrictMode), the email
- * verification dialog. Critical because the backend rotates refresh tokens with reuse detection:
- * two parallel `/refresh/` calls with one cookie would revoke the whole session.
+ * verification dialog. Critical because the backend rotates refresh tokens with reuse detection: a
+ * `/refresh/` with a cookie another call has just rotated ends this browser's session unless the backend's
+ * reuse window forgives it, and an operator may turn that window off.
  *
  * Resolves `true` if a valid session exists (access token stored in `tokenStore`).
  */

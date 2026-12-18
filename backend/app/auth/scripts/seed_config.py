@@ -21,7 +21,7 @@ DEFAULT_SNAPSHOT: Final[AuthConfigSnapshot] = AuthConfigSnapshot(
         resend_cooldown_seconds=60,
         retention_days=7,
     ),
-    refresh_token=RefreshTokenRules(ttl_days=30, retention_days=7),
+    refresh_token=RefreshTokenRules(ttl_days=30, retention_days=7, reuse_window_seconds=30),
 )
 
 

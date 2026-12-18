@@ -47,7 +47,7 @@ export const TEST_AUTH_CONFIG: AdminGetAuthConfigResponse = {
   createdBy: null,
   snapshot: {
     emailVerification: { ttlMinutes: 15, maxAttempts: 5, resendCooldownSeconds: 60, retentionDays: 7 },
-    refreshToken: { ttlDays: 30, retentionDays: 7 },
+    refreshToken: { ttlDays: 30, retentionDays: 7, reuseWindowSeconds: 30 },
   },
 };
 

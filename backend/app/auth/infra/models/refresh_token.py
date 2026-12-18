@@ -17,9 +17,10 @@ class RefreshToken(AuthBaseDBModel):
 
     Индексы:
         ``session_id``: каскадное удаление токенов вместе с сессией: под внешний ключ Postgres индекс
-            сам не строит.
+            сам не строит. Им же обновление сессии при повторе токена ищет последний обменянный
+            токен сессии.
         ``expires_at``: чистка удаляет строки по нему. Использованный токен хранится, пока его ещё
-            может прислать браузер: повтор такого токена — сигнал кражи.
+            может прислать браузер: повтор такого токена вне окна прощения — сигнал кражи.
 
     Ограничения:
         ``token_hash``: unique — каждый refresh ищет токен по хешу секрета, и найтись должна ровно
@@ -38,5 +39,6 @@ class RefreshToken(AuthBaseDBModel):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    used_user_agent: Mapped[str | None] = mapped_column(String(512), default=None)
     ip_address: Mapped[str | None] = mapped_column(String(45), default=None)
     user_agent: Mapped[str | None] = mapped_column(String(512), default=None)

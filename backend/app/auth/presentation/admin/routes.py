@@ -124,6 +124,7 @@ async def update_auth_config(
             refresh_token=RefreshTokenRules(
                 ttl_days=snapshot.refresh_token.ttl_days,
                 retention_days=snapshot.refresh_token.retention_days,
+                reuse_window_seconds=snapshot.refresh_token.reuse_window_seconds,
             ),
         ),
     )

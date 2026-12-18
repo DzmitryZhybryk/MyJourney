@@ -336,11 +336,12 @@ export const zErrorResponse = z.object({
 /**
  * RefreshTokenRules
  *
- * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
+ * Изменяемые правила сессии: срок жизни refresh-токена, хранение строки истёкшего, окно прощения повтора.
  */
 export const zRefreshTokenRules = z.strictObject({
   ttlDays: z.int().check(z.gte(1), z.lte(365)),
-  retentionDays: z.int().check(z.gte(0), z.lte(90))
+  retentionDays: z.int().check(z.gte(0), z.lte(90)),
+  reuseWindowSeconds: z.int().check(z.gte(0), z.lte(60))
 });
 
 /**
@@ -413,7 +414,8 @@ export const zSavedImageKindRules = z.object({
  */
 export const zSavedRefreshTokenRules = z.object({
   ttlDays: z.int(),
-  retentionDays: z.int()
+  retentionDays: z.int(),
+  reuseWindowSeconds: z.int()
 });
 
 /**

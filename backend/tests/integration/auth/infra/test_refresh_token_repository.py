@@ -65,12 +65,12 @@ async def test_find_refresh_token_by_hash_for_update_unknown_hash_returns_none(d
     assert found is None
 
 
-async def test_update_refresh_token_by_id_persists_used_at(
+async def test_update_refresh_token_by_id_persists_used_at_and_used_user_agent(
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Изменённый ``used_at`` виден из новой сессии."""
+    """Изменённые ``used_at`` и ``used_user_agent`` видны из новой сессии."""
     user_id = uuid4()
     token_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="rt-update@example.com", username="rt_update")
@@ -92,6 +92,7 @@ async def test_update_refresh_token_by_id_persists_used_at(
         token_hash="update-hash",
         expires_at=_EXPIRES_AT,
         used_at=_USED_AT,
+        used_user_agent="Used-UA",
     )
     async with session_factory() as writer:
         await RefreshTokenRepository(writer).update_refresh_token_by_id(used_token)
@@ -104,6 +105,66 @@ async def test_update_refresh_token_by_id_persists_used_at(
 
     assert found is not None
     assert found.used_at == _USED_AT
+    assert found.used_user_agent == "Used-UA"
+
+
+async def test_find_last_used_refresh_token_by_session_id_returns_latest_used_of_session(
+    session_factory: async_sessionmaker[AsyncSession],
+    seed_user_credentials: Callable[..., Awaitable[None]],
+    seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
+) -> None:
+    """Последний по ``used_at`` токен сессии: не использованный преемник и токен чужой сессии не мешают."""
+    user_id = uuid4()
+    await seed_user_credentials(user_id=user_id, email="rt-last-used@example.com", username="rt_last_used")
+    auth_session_entity = await seed_auth_session(user_id=user_id)
+    other_session_entity = await seed_auth_session(user_id=user_id)
+    minute = dt.timedelta(minutes=1)
+    async with session_factory() as writer:
+        for session_id, token_hash, used_at in (
+            (auth_session_entity.session_id, "older-used", _USED_AT - minute),
+            (auth_session_entity.session_id, "latest-used", _USED_AT),
+            (auth_session_entity.session_id, "unused-successor", None),
+            (other_session_entity.session_id, "other-session-used", _USED_AT + minute),
+        ):
+            await RefreshTokenRepository(writer).insert_refresh_token(
+                make_refresh_token(
+                    session_id=session_id, token_hash=token_hash, expires_at=_EXPIRES_AT, used_at=used_at
+                ),
+            )
+        await writer.commit()
+
+    async with session_factory() as reader:
+        found = await RefreshTokenRepository(reader).find_last_used_refresh_token_by_session_id(
+            auth_session_entity.session_id,
+        )
+
+    assert found is not None
+    assert found.token_hash == "latest-used"
+
+
+async def test_find_last_used_refresh_token_by_session_id_no_used_token_returns_none(
+    session_factory: async_sessionmaker[AsyncSession],
+    seed_user_credentials: Callable[..., Awaitable[None]],
+    seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
+) -> None:
+    """В сессии только не использованный токен → ``None``."""
+    user_id = uuid4()
+    await seed_user_credentials(user_id=user_id, email="rt-none-used@example.com", username="rt_none_used")
+    auth_session_entity = await seed_auth_session(user_id=user_id)
+    async with session_factory() as writer:
+        await RefreshTokenRepository(writer).insert_refresh_token(
+            make_refresh_token(
+                session_id=auth_session_entity.session_id, token_hash="only-unused", expires_at=_EXPIRES_AT
+            ),
+        )
+        await writer.commit()
+
+    async with session_factory() as reader:
+        found = await RefreshTokenRepository(reader).find_last_used_refresh_token_by_session_id(
+            auth_session_entity.session_id,
+        )
+
+    assert found is None
 
 
 async def test_find_refresh_token_by_hash_for_update_locks_row(

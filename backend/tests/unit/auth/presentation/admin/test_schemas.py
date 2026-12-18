@@ -42,6 +42,8 @@ def test_config_defaults_pass_admin_request_schema() -> None:
         ("refreshToken", "ttlDays", 365),
         ("refreshToken", "retentionDays", 0),
         ("refreshToken", "retentionDays", 90),
+        ("refreshToken", "reuseWindowSeconds", 0),
+        ("refreshToken", "reuseWindowSeconds", 60),
     ],
 )
 def test_admin_update_auth_config_request_limit_value_accepted(
@@ -70,6 +72,8 @@ def test_admin_update_auth_config_request_limit_value_accepted(
         ("refreshToken", "ttlDays", 366),
         ("refreshToken", "retentionDays", -1),
         ("refreshToken", "retentionDays", 91),
+        ("refreshToken", "reuseWindowSeconds", -1),
+        ("refreshToken", "reuseWindowSeconds", 61),
     ],
 )
 def test_admin_update_auth_config_request_out_of_limits_rejected(

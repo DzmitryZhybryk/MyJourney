@@ -58,9 +58,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     let cancelled = false;
     (async () => {
       // Go through single-flight `ensureRefreshed`, not a direct refresh(): the double effect run
-      // under StrictMode would send two parallel /refresh/ calls and backend reuse detection
-      // would kill the session. `ensureRefreshed` stores the token itself on success, and the
-      // subscription updates state.
+      // under StrictMode would send two parallel /refresh/ calls, and backend reuse detection
+      // kills the session unless its reuse window, which an operator may turn off, forgives one.
+      // `ensureRefreshed` stores the token itself on success, and the subscription updates state.
       const refreshed = await ensureRefreshed();
       if (cancelled) {
         return;
