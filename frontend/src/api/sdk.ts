@@ -1,8 +1,10 @@
 /**
  * The only entry point to the generated SDK.
  *
- * Never import from `./generated` directly: the client is configured here, and bypassing this
- * module would send bare `fetch` calls without Bearer, refresh cookie or single-flight refresh.
+ * Never import SDK functions or the client from `./generated` directly: the client is configured here,
+ * and bypassing this module would send bare `fetch` calls without Bearer, refresh cookie or single-flight
+ * refresh. Schemas and types send nothing: `client.ts` takes them from there, since importing this module
+ * from it would be a cycle.
  */
 import { appFetch } from "./client";
 import { ApiError } from "./errors";

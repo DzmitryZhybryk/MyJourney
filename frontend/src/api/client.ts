@@ -2,6 +2,7 @@ import { emit } from "../auth/events";
 import { getAccessToken, setAccessToken } from "../auth/tokenStore";
 import { refreshAcrossTabs, runUnderRefreshLock, type RefreshOutcome } from "./crossTabRefresh";
 import { ApiError, type ApiErrorBody } from "./errors";
+import { zRefreshResponse } from "./generated/zod.gen";
 
 const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
@@ -111,6 +112,7 @@ async function requestAccessToken(): Promise<RefreshOutcome> {
 /**
  * A thrown request (network, timeout) or a 5xx may come after the backend committed the rotation: the
  * cookie it set is lost, and only an immediate retry, forgiven by the reuse window, keeps the session.
+ * A readable body of the wrong shape is a broken contract, not a blip: a retry would rotate again for the same body.
  */
 async function attemptRefresh(): Promise<RefreshAttempt> {
   try {
@@ -123,8 +125,8 @@ async function attemptRefresh(): Promise<RefreshAttempt> {
       return REFRESH_FAILED;
     }
 
-    const body = (await response.json()) as { accessToken: string };
-    return { type: "refreshed", accessToken: body.accessToken };
+    const parsed = zRefreshResponse.safeParse(await response.json());
+    return parsed.success ? { type: "refreshed", accessToken: parsed.data.accessToken } : REFRESH_FAILED;
   } catch {
     return REFRESH_RETRYABLE;
   }

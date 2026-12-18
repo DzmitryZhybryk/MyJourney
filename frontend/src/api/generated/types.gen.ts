@@ -781,6 +781,22 @@ export type OptionalDict = {
 } | null;
 
 /**
+ * RefreshResponse
+ *
+ * Новый access-токен; новый refresh-токен — в cookie.
+ */
+export type RefreshResponse = {
+  /**
+   * Accesstoken
+   */
+  accessToken: string;
+  /**
+   * Tokentype
+   */
+  tokenType?: string;
+};
+
+/**
  * RefreshTokenRules
  *
  * Изменяемые правила сессии: срок жизни refresh-токена, хранение строки истёкшего, окно прощения повтора.

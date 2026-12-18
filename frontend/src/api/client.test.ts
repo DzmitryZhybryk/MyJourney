@@ -231,6 +231,14 @@ describe("ensureRefreshed", () => {
     expect(refreshCallCount(fetchMock)).toBe(1);
   });
 
+  it("на 200 от /refresh/ с телом не по схеме возвращает false без повтора и токен не пишет", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { token: "renamed-field" }));
+
+    expect(await ensureRefreshed()).toBe(false);
+    expect(getAccessToken()).toBeNull();
+    expect(refreshCallCount(fetchMock)).toBe(1);
+  });
+
   it("если /refresh/ упал по сети — сразу повторяет его и берёт токен повтора", async () => {
     fetchMock
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
