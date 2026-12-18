@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.shared.infra.db.postgres.exceptions import NestedTransactionError
+
 
 class BaseUnitOfWork:
     """
@@ -43,10 +45,18 @@ class BaseUnitOfWork:
 
         Scenarios:
             - любой use case, который работает с базой через UnitOfWork
+
+        Raises:
+            NestedTransactionError: на этой сессии уже открыт блок — свой или UoW другого домена
         """
+        if self._session.info.get(BaseUnitOfWork):
+            raise NestedTransactionError()
+
+        self._session.info[BaseUnitOfWork] = True
         try:
             yield
         finally:
+            del self._session.info[BaseUnitOfWork]
             await self._session.rollback()
 
     @property

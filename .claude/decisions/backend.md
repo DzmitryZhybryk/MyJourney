@@ -272,3 +272,31 @@
 - Rejected: one `*Response` for several routes (`TokenResponse`, until 2026-11-30) — a field one route needs leaks to
   the others, the same reason admin and public schemas never share.
 - Source: task #71, 2026-11-30
+
+## Work inside a use case's transaction stays in its body; a private service method never touches `self._uow`
+- The rule is `use-case-helpers.md`, the guard `tests/unit/shared/test_use_case_helpers.py`. A decision over what the
+  body read goes to `domain/`, a read that answers one question to one repository port method.
+- Why: the transaction is state of the service, not a parameter, so nothing in a helper's signature says it runs
+  inside the caller's block or depends on its locks (`_is_replay_forgiven`, proposed in the refresh-token reuse window).
+- Rejected: only a read that depends on a lock the caller took stays in the body — applying it needs the very analysis
+  the rule removes; a ban on `self._uow` is checked at a glance.
+- Rejected: the helper takes the session or the unit of work as a parameter — `self._uow` stays reachable inside it,
+  so the parameter enforces nothing; a typed version is a rewrite of every service.
+- Rejected: `transaction()` yields the unit of work for helpers to take — two spellings of one object in one class.
+- Rejected: a private method with a `transaction()` of its own — it hides a transaction boundary, and a commit, from
+  the body's reader; work that needs its own transaction is a use case.
+- Source: task #106, 2026-12-18
+
+## `transaction()` refuses to open while another block is open on the same session
+- It raises `NestedTransactionError`; the flag lives in `session.info` under the `BaseUnitOfWork` key. A partial
+  rollback becomes a `savepoint()` on the unit of work when first needed; an independent write uses another session.
+- Why: every unit of work of a request sits on one session, so an inner block's exit rolls back the outer one's
+  pending writes and releases its locks, and an inner commit commits them early. No backend test sees it: fakes and
+  the api level replace the unit of work.
+- Rejected: the rule alone — the failure is silent loss or a half-commit, the same reason a missed `FOR UPDATE`
+  fails loudly through the row version.
+- Rejected: the flag on the unit of work — units of work of different domains share one session and would not see
+  each other.
+- Rejected: `session.in_transaction()` as the check — false between a mid-block `commit()` and the next statement,
+  and commit-then-raise inside a block is in use.
+- Source: task #106, 2026-12-18

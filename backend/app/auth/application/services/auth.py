@@ -72,7 +72,18 @@ class AuthService:
             if auth_config_entity is None:
                 raise ConfigMissingError(domain="auth")
 
-            await self._ensure_credentials_unique(email=command.email, username=command.username)
+            email_owner_entity = await self._uow.user_credentials_repository.find_user_credentials_by_email(
+                command.email,
+            )
+            if email_owner_entity is not None:
+                raise EmailAlreadyExistError()
+
+            username_owner_entity = await self._uow.user_credentials_repository.find_user_credentials_by_username(
+                command.username,
+            )
+            if username_owner_entity is not None:
+                raise UsernameAlreadyExistError()
+
             password = Password(self._salted_hasher.hash(command.password.get_secret_value()))
             user_credentials_entity = UserCredentialsEntity.create(
                 email=command.email,
@@ -104,7 +115,6 @@ class AuthService:
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
             await self._uow.commit()
 
-        # Вне транзакции register'а: own transaction()/commit (atomic-defer письма) — поэтому ПОСЛЕ блока.
         await self._email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
         token_pair = self._token_issuer.build_token_pair(
@@ -113,31 +123,6 @@ class AuthService:
             auth_session_entity=auth_session_entity,
         )
         return RegisterResult(token_pair)
-
-    async def _ensure_credentials_unique(self, *, email: str, username: str) -> None:
-        """
-        Гарантирует, что email и username ещё не заняты другой учётной записью.
-
-        Scenarios:
-            - регистрация
-
-        Args:
-            email: Email новой учётной записи
-            username: Username новой учётной записи
-
-        Raises:
-            EmailAlreadyExistError: email уже занят
-            UsernameAlreadyExistError: username уже занят
-        """
-        email_owner_entity = await self._uow.user_credentials_repository.find_user_credentials_by_email(email)
-        if email_owner_entity is not None:
-            raise EmailAlreadyExistError()
-
-        username_owner_entity = await self._uow.user_credentials_repository.find_user_credentials_by_username(
-            username,
-        )
-        if username_owner_entity is not None:
-            raise UsernameAlreadyExistError()
 
     async def login(self, *, command: LoginCommand, client_metadata: ClientMetadata) -> LoginResult:
         """

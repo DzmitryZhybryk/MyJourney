@@ -30,6 +30,7 @@ from app.journeys.application.ports.journey_repository import (
 from app.journeys.application.ports.unit_of_work import JourneyUnitOfWorkPort
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.enums import TransportTypeEnum
+from app.shared.fractional_index import MovePlacementEnum
 from app.shared.pagination.cursor import CursorPage, CursorPageQuery, decode_cursor, split_page
 
 
@@ -94,13 +95,15 @@ class FakeJourneyRepository(JourneyRepositoryPort):
         """Наибольший ключ среди неудалённых поездок области."""
         return max(self._sort_keys_in_scope(scope), default=None)
 
-    async def find_next_sort_key(self, *, scope: JourneyOrderScope, after_sort_key: str) -> str | None:
-        """Ближайший ключ области, больший ``after_sort_key``."""
-        return min((key for key in self._sort_keys_in_scope(scope) if key > after_sort_key), default=None)
+    async def find_move_bounds(
+        self, *, scope: JourneyOrderScope, neighbor_sort_key: str, placement: MovePlacementEnum
+    ) -> tuple[str | None, str | None]:
+        """Ключ соседа и ближайший к нему ключ неудалённых поездок области с нужной стороны."""
+        sort_keys = self._sort_keys_in_scope(scope)
+        if placement is MovePlacementEnum.AFTER:
+            return neighbor_sort_key, min((key for key in sort_keys if key > neighbor_sort_key), default=None)
 
-    async def find_previous_sort_key(self, *, scope: JourneyOrderScope, before_sort_key: str) -> str | None:
-        """Ближайший ключ области, меньший ``before_sort_key``."""
-        return max((key for key in self._sort_keys_in_scope(scope) if key < before_sort_key), default=None)
+        return max((key for key in sort_keys if key < neighbor_sort_key), default=None), neighbor_sort_key
 
     def _sort_keys_in_scope(self, scope: JourneyOrderScope) -> tuple[str, ...]:
         return tuple(

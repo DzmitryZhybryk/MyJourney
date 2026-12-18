@@ -6,6 +6,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.shared.infra.db.postgres.exceptions import NestedTransactionError
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
 
 
@@ -67,6 +68,49 @@ async def test_exception_in_transaction_rolls_back(
         found = await reader.scalar(sa.select(uow_probe_table.c.id).where(uow_probe_table.c.id == row_id))
 
     assert found is None
+
+
+async def test_transaction_inside_open_block_on_same_session_raises_nested_transaction_error(
+    session_factory: async_sessionmaker[AsyncSession],
+    uow_probe_table: sa.Table,
+) -> None:
+    """Второй ``transaction()`` на той же сессии, даже у другого UoW, падает и не откатывает работу внешнего блока."""
+    row_id = uuid4()
+    async with session_factory() as session:
+        outer_uow = BaseUnitOfWork(session)
+        inner_uow = BaseUnitOfWork(session)
+        async with outer_uow.transaction():
+            await outer_uow.session.execute(sa.insert(uow_probe_table).values(id=row_id))
+            with pytest.raises(NestedTransactionError):
+                async with inner_uow.transaction():
+                    pass
+            await outer_uow.commit()
+
+    async with session_factory() as reader:
+        found = await reader.scalar(sa.select(uow_probe_table.c.id).where(uow_probe_table.c.id == row_id))
+
+    assert found == row_id
+
+
+async def test_transaction_after_block_failed_opens_again(
+    session_factory: async_sessionmaker[AsyncSession],
+    uow_probe_table: sa.Table,
+) -> None:
+    """Блок, вышедший исключением, снимает отметку с сессии — следующий ``transaction()`` открывается и коммитит."""
+    row_id = uuid4()
+    async with session_factory() as session:
+        uow = BaseUnitOfWork(session)
+        with pytest.raises(RuntimeError, match="boom"):
+            async with uow.transaction():
+                raise RuntimeError("boom")
+        async with uow.transaction():
+            await uow.session.execute(sa.insert(uow_probe_table).values(id=row_id))
+            await uow.commit()
+
+    async with session_factory() as reader:
+        found = await reader.scalar(sa.select(uow_probe_table.c.id).where(uow_probe_table.c.id == row_id))
+
+    assert found == row_id
 
 
 async def test_session_property_returns_underlying_session(db_session: AsyncSession) -> None:
