@@ -23,13 +23,15 @@ class EmailVerificationRules:
 @dataclass(frozen=True, slots=True)
 class RefreshTokenRules:
     """
-    Изменяемые правила сессии: сколько живёт refresh-токен и сколько хранится строка истёкшего.
+    Изменяемые правила сессии: сколько живёт refresh-токен, сколько хранится строка истёкшего и сколько
+    секунд после обмена его повтор не считается кражей (0 — никогда).
 
     Только форма: пределы значений проверяет схема того, кто пишет конфиг.
     """
 
     ttl_days: int
     retention_days: int
+    reuse_window_seconds: int
 
     def __post_init__(self) -> None:
         ensure_field_types(self)

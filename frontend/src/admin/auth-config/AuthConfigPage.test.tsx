@@ -22,6 +22,7 @@ describe("AuthConfigPage", () => {
     expect(within(code).getByRole("button", { name: "Entry attempts: 5" })).toBeInTheDocument();
     expect(within(code).getByRole("button", { name: "Resend allowed after: 60 s" })).toBeInTheDocument();
     expect(within(sessions).getByRole("button", { name: "Idle session lasts: 30 d" })).toBeInTheDocument();
+    expect(within(sessions).getByRole("button", { name: "Token replay forgiven within: 30 s" })).toBeInTheDocument();
   });
 
   it("срок хранения принимает ноль, а сохранение шлёт весь конфиг с версией", async () => {

@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { WEBKIT_SECURE_COOKIE_REASON } from "../helpers/session";
@@ -28,6 +28,29 @@ function trackRefreshRequests(page: Page): string[] {
   });
 
   return requests;
+}
+
+/** Watches POST `/refresh/` in every tab of the context; returns a getter of the most in flight at once. */
+function trackConcurrentRefreshes(context: BrowserContext): () => number {
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const isRefresh = (request: Request): boolean => request.url().includes(REFRESH_URL);
+  const settle = (request: Request): void => {
+    if (isRefresh(request)) {
+      inFlight -= 1;
+    }
+  };
+
+  context.on("request", (request) => {
+    if (isRefresh(request)) {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+    }
+  });
+  context.on("requestfinished", settle);
+  context.on("requestfailed", settle);
+
+  return () => maxInFlight;
 }
 
 async function hasPendingWebLock(page: Page): Promise<boolean> {
@@ -97,17 +120,20 @@ test.describe("Жизненный цикл сессии", () => {
     await newTab.close();
   });
 
-  test("D7: две новые вкладки восстанавливают сессию одновременно — обе залогинены, сессия жива", async ({
+  test("D7: две новые вкладки восстанавливают сессию одновременно — /refresh/ не идут параллельно, сессия жива", async ({
     authedPage,
     context,
     browserName,
   }) => {
     test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
 
-    // Both tabs bootstrap from one refresh cookie. If the second presents the cookie the first has
-    // just rotated, backend reuse detection ends the session both tabs share.
+    // Both tabs bootstrap from one refresh cookie. Two overlapping `/refresh/` present the same cookie,
+    // and the backend's reuse window may forgive that, so a live session alone no longer proves the
+    // queue. A queued tab may still refresh after the holder when the lock reaches it before the
+    // broadcast does: that one carries the rotated cookie, so only overlap is a failure.
     await expect(authedPage).toHaveURL(/\/home$/u);
     await holdFirstRefreshUntilAnotherTabWaits(context, authedPage);
+    const maxConcurrentRefreshes = trackConcurrentRefreshes(context);
     const tabs = [await context.newPage(), await context.newPage()];
 
     await Promise.all(tabs.map((tab) => tab.goto("/")));
@@ -116,6 +142,8 @@ test.describe("Жизненный цикл сессии", () => {
       await expect(tab.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
       await expect(tab).toHaveURL(/\/home$/u);
     }
+
+    expect(maxConcurrentRefreshes()).toBe(1);
 
     // The tabs above may still hold access tokens of a revoked session: only the cookie presented to
     // `/refresh/` proves it survived. A request, not one more tab: every tab renders the WebGL globe in

@@ -67,8 +67,9 @@ async def test_find_latest_auth_config_row_with_unknown_keys_returns_snapshot(db
     [
         ("email_verification", "max_attempts", "EmailVerificationRules.max_attempts"),
         ("refresh_token", "ttl_days", "RefreshTokenRules.ttl_days"),
+        ("refresh_token", "reuse_window_seconds", "RefreshTokenRules.reuse_window_seconds"),
     ],
-    ids=["email-verification", "refresh-token"],
+    ids=["email-verification", "refresh-token", "reuse-window"],
 )
 async def test_find_latest_auth_config_row_with_wrong_type_raises_config_unreadable(
     db_session: AsyncSession, group: str, field: str, error_field: str

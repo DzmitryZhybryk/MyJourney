@@ -1,4 +1,5 @@
 import datetime as dt
+from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +48,30 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
             Доменная сущность refresh-токена либо ``None``, если запись не найдена
         """
         query = sa.select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
+        refresh_token_model = await self._fetch_one(query)
+        return self._to_entity(refresh_token_model) if refresh_token_model else None
+
+    async def find_last_used_refresh_token_by_session_id(self, session_id: UUID) -> RefreshTokenEntity | None:
+        """
+        Находит последний обменянный токен сессии по индексу ``session_id``.
+
+        Предикат ``used_at IS NOT NULL`` обязателен: при сортировке по убыванию Postgres ставит NULL
+        первым, и без него «последним» оказался бы ещё не обменянный преемник. ``FOR UPDATE`` не
+        берётся: вызывающий уже держит блокировку сессии, а блокировка второй строки токена после
+        сессии перевернула бы порядок блокировок обновления сессии и выхода (токен, затем сессия).
+
+        Args:
+            session_id: Сессия, чьи токены ищутся
+
+        Returns:
+            Доменная сущность токена с самым поздним ``used_at`` либо ``None``
+        """
+        query = (
+            sa.select(RefreshToken)
+            .where(RefreshToken.session_id == session_id, RefreshToken.used_at.is_not(None))
+            .order_by(RefreshToken.used_at.desc())
+            .limit(1)
+        )
         refresh_token_model = await self._fetch_one(query)
         return self._to_entity(refresh_token_model) if refresh_token_model else None
 

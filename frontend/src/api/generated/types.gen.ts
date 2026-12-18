@@ -783,7 +783,7 @@ export type OptionalDict = {
 /**
  * RefreshTokenRules
  *
- * Изменяемые правила сессии: срок жизни refresh-токена и хранение строки истёкшего.
+ * Изменяемые правила сессии: срок жизни refresh-токена, хранение строки истёкшего, окно прощения повтора.
  */
 export type RefreshTokenRules = {
   /**
@@ -794,6 +794,12 @@ export type RefreshTokenRules = {
    * Retentiondays
    */
   retentionDays: number;
+  /**
+   * Reusewindowseconds
+   *
+   * Сколько секунд после обмена повтор того же refresh-токена из того же браузера не считается кражей. 0 выключает окно: тогда refresh, идущий дольше, чем клиент ждёт ответа, завершает сессию. Окно короче этого ожидания — потерянный ответ снова ведёт к повторному входу.
+   */
+  reuseWindowSeconds: number;
 };
 
 /**
@@ -913,6 +919,10 @@ export type SavedRefreshTokenRules = {
    * Retentiondays
    */
   retentionDays: number;
+  /**
+   * Reusewindowseconds
+   */
+  reuseWindowSeconds: number;
 };
 
 /**

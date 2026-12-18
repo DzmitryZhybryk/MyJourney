@@ -5,7 +5,7 @@ alternative, read its file: the alternative may already be rejected.
 
 | File | Questions it answers |
 |---|---|
-| `accounts.md` | who stores email, username, profile; what a token without an account gets; how registration spans auth and users; where preferences live; one-time codes: resend, storage, lockout; access and the first admin; role and plan outside auth; role changes: who, into which, sessions; logins: what replay or logout ends, where expiry lives |
+| `accounts.md` | who stores email, username, profile; what a token without an account gets; how registration spans auth and users; where preferences live; one-time codes: resend, storage, lockout; access and the first admin; role and plan outside auth; role changes: who, into which, sessions; logins: what replay or logout ends, when a replay is forgiven, where expiry lives |
 | `permissions.md` | how a route checks a permission; how one is named; what `user` gets; what a missing one answers; when the token is not enough; how a token is signed |
 | `admin.md` | where admin routes live; admin schemas and names; whose rows an admin route may read; the SPA admin |
 | `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call; how a projection screen edits |

@@ -303,8 +303,13 @@ def make_auth_config_snapshot(
     code_retention_days: int = 3,
     session_ttl_days: int = 30,
     session_retention_days: int = 7,
+    reuse_window_seconds: int = 0,
 ) -> AuthConfigSnapshot:
-    """Валидный конфиг auth; все значения по умолчанию разные — сервис, прочитавший не то поле, виден."""
+    """
+    Валидный конфиг auth; все значения по умолчанию разные — сервис, прочитавший не то поле, виден.
+
+    Окно прощения повтора по умолчанию выключено: тест на окно задаёт его сам.
+    """
     return AuthConfigSnapshot(
         email_verification=EmailVerificationRules(
             ttl_minutes=ttl_minutes,
@@ -312,7 +317,11 @@ def make_auth_config_snapshot(
             resend_cooldown_seconds=resend_cooldown_seconds,
             retention_days=code_retention_days,
         ),
-        refresh_token=RefreshTokenRules(ttl_days=session_ttl_days, retention_days=session_retention_days),
+        refresh_token=RefreshTokenRules(
+            ttl_days=session_ttl_days,
+            retention_days=session_retention_days,
+            reuse_window_seconds=reuse_window_seconds,
+        ),
     )
 
 

@@ -1,5 +1,3 @@
-import datetime as dt
-
 from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
@@ -255,6 +253,8 @@ class AuthService:
 
         Токен одноразовый: повторное предъявление значит, что секрет есть у двоих. Сессия токена
         завершается, другие сессии пользователя остаются; повтор пишется в лог предупреждением.
+        Исключение — повтор, который прощает окно из конфига: тот же браузер не получил ответ с новой
+        cookie. Он получает ещё один токен той же сессии, уже выданный не трогается.
 
         Scenarios:
             - восстановление сессии при открытии приложения
@@ -292,23 +292,35 @@ class AuthService:
             if auth_session_entity is None:
                 raise RefreshTokenWithoutSessionError()
 
-            if refresh_token_entity.is_used:
-                logger.warning(
-                    "auth.refresh_token.reused",
-                    session_id=auth_session_entity.session_id,
-                    seconds_since_used=(
-                        (dt.datetime.now(tz=dt.UTC) - refresh_token_entity.used_at).total_seconds()
-                        if refresh_token_entity.used_at
-                        else None
-                    ),
-                    ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
-                    user_agent_matches=refresh_token_entity.user_agent == client_metadata.user_agent,
-                    session_was_live=not auth_session_entity.is_revoked and not auth_session_entity.is_expired,
+            is_replay = refresh_token_entity.is_used
+            if is_replay:
+                last_used_refresh_token_entity = (
+                    await self._uow.refresh_token_repository.find_last_used_refresh_token_by_session_id(
+                        auth_session_entity.session_id,
+                    )
                 )
-                auth_session_entity.revoke()
-                await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
-                await self._uow.commit()
-                raise InvalidRefreshTokenError()
+                is_replay_forgiven = (
+                    refresh_token_entity.is_replay_forgivable(
+                        user_agent=client_metadata.user_agent,
+                        reuse_window_seconds=auth_config_entity.snapshot.refresh_token.reuse_window_seconds,
+                        last_used_refresh_token_entity=last_used_refresh_token_entity,
+                    )
+                    and not auth_session_entity.is_revoked
+                    and not auth_session_entity.is_expired
+                )
+                if not is_replay_forgiven:
+                    logger.warning(
+                        "auth.refresh_token.reused",
+                        session_id=auth_session_entity.session_id,
+                        seconds_since_used=refresh_token_entity.seconds_since_used,
+                        ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
+                        user_agent_matches=refresh_token_entity.user_agent == client_metadata.user_agent,
+                        session_was_live=not auth_session_entity.is_revoked and not auth_session_entity.is_expired,
+                    )
+                    auth_session_entity.revoke()
+                    await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
+                    await self._uow.commit()
+                    raise InvalidRefreshTokenError()
 
             if auth_session_entity.is_revoked or auth_session_entity.is_expired:
                 raise InvalidRefreshTokenError()
@@ -319,8 +331,17 @@ class AuthService:
             if user_credentials_entity is None:
                 raise InvalidRefreshTokenError()
 
-            refresh_token_entity.mark_used()
-            await self._uow.refresh_token_repository.update_refresh_token_by_id(refresh_token_entity)
+            if is_replay:
+                logger.info(
+                    "auth.refresh_token.reuse_forgiven",
+                    session_id=auth_session_entity.session_id,
+                    seconds_since_used=refresh_token_entity.seconds_since_used,
+                    ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
+                )
+            else:
+                refresh_token_entity.mark_used()
+                await self._uow.refresh_token_repository.update_refresh_token_by_id(refresh_token_entity)
+
             auth_session_entity.prolong(auth_config_entity.snapshot.refresh_token.ttl_days)
             await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
 

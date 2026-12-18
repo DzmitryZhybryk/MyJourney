@@ -30,6 +30,12 @@ function refreshCallCount(mock: ReturnType<typeof vi.fn<FetchSignature>>): numbe
   return mock.mock.calls.filter(([url]) => url === REFRESH_PATH).length;
 }
 
+function hangUntilAborted(...[, init]: Parameters<FetchSignature>): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+  });
+}
+
 let fetchMock: ReturnType<typeof vi.fn<FetchSignature>>;
 
 beforeEach(() => {
@@ -169,7 +175,7 @@ describe("appFetch", () => {
     const off = on("auth-required", authListener);
     fetchMock
       .mockResolvedValueOnce(jsonResponse(403, { code: "permission_required", message: "x" }))
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      .mockRejectedValue(new TypeError("Failed to fetch"));
 
     const error: unknown = await appFetch(`${ORIGIN}/v1/x/`).catch((reason: unknown) => reason);
 
@@ -217,17 +223,48 @@ describe("ensureRefreshed", () => {
     expect(getAccessToken()).toBe("fresh");
   });
 
-  it("возвращает false при неуспешном /refresh/", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(401, { code: "auth.invalid_refresh_token", message: "x" }));
+  it.each([401, 429])("на %i от /refresh/ возвращает false без повтора", async (status) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(status, { code: "rejected", message: "x" }));
 
     expect(await ensureRefreshed()).toBe(false);
     expect(getAccessToken()).toBeNull();
+    expect(refreshCallCount(fetchMock)).toBe(1);
   });
 
-  it("возвращает false, если запрос упал с исключением", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("network down"));
+  it("если /refresh/ упал по сети — сразу повторяет его и берёт токен повтора", async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: "from-retry" }));
+
+    expect(await ensureRefreshed()).toBe(true);
+    expect(getAccessToken()).toBe("from-retry");
+    expect(refreshCallCount(fetchMock)).toBe(2);
+  });
+
+  it.each([500, 503])("на %i от /refresh/ сразу повторяет его и берёт токен повтора", async (status) => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(status, { code: "internal_error", message: "x" }))
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: "from-retry" }));
+
+    expect(await ensureRefreshed()).toBe(true);
+    expect(getAccessToken()).toBe("from-retry");
+    expect(refreshCallCount(fetchMock)).toBe(2);
+  });
+
+  it("после второго сбоя подряд возвращает false и третьей попытки не делает", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
     expect(await ensureRefreshed()).toBe(false);
+    expect(refreshCallCount(fetchMock)).toBe(2);
+  });
+
+  it("если повтор получил 401 — возвращает false", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(503, { code: "service_unavailable", message: "x" }))
+      .mockResolvedValueOnce(jsonResponse(401, { code: "auth.invalid_refresh_token", message: "x" }));
+
+    expect(await ensureRefreshed()).toBe(false);
+    expect(refreshCallCount(fetchMock)).toBe(2);
   });
 });
 
@@ -271,23 +308,63 @@ describe("ensureRefreshed между вкладками", () => {
     expect(getAccessToken()).toBe("mine");
   });
 
-  it("зависший /refresh/ обрывается по таймауту и отпускает очередь следующему", async () => {
+  it("зависший /refresh/ обрывается по таймауту и сразу повторяется", async () => {
     const timeout = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
-    fetchMock.mockImplementationOnce(
-      (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-        }),
-    );
+    fetchMock
+      .mockImplementationOnce(hangUntilAborted)
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: "from-retry" }));
+
+    const refreshed = ensureRefreshed();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    timeout.abort(new DOMException("timed out", "TimeoutError"));
+
+    expect(await refreshed).toBe(true);
+    expect(getAccessToken()).toBe("from-retry");
+  });
+
+  it("зависшие /refresh/ и его повтор обрываются по таймауту и отпускают очередь следующему", async () => {
+    const firstTimeout = new AbortController();
+    const retryTimeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout")
+      .mockReturnValueOnce(firstTimeout.signal)
+      .mockReturnValueOnce(retryTimeout.signal);
+    fetchMock.mockImplementationOnce(hangUntilAborted).mockImplementationOnce(hangUntilAborted);
 
     const hung = ensureRefreshed();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    timeout.abort(new DOMException("timed out", "TimeoutError"));
+    firstTimeout.abort(new DOMException("timed out", "TimeoutError"));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    retryTimeout.abort(new DOMException("timed out", "TimeoutError"));
 
     expect(await hung).toBe(false);
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { accessToken: "after-timeout" }));
     expect(await ensureRefreshed()).toBe(true);
+  });
+
+  it("повтор /refresh/ идёт под той же блокировкой: другая вкладка ждёт его конца", async () => {
+    const retry = deferred<Response>();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockReturnValueOnce(retry.promise);
+
+    const refreshed = ensureRefreshed();
+    await vi.waitFor(() => expect(refreshCallCount(fetchMock)).toBe(2));
+    const otherTabHolds = holdRefreshLockAsAnotherTab();
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    retry.resolve(jsonResponse(200, { accessToken: "from-retry" }));
+
+    expect(await refreshed).toBe(true);
+    (await otherTabHolds)();
+  });
+
+  it("после повтора рассылает другим вкладкам одно сообщение — токен повтора", async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: "from-retry" }));
+    const broadcast = nextBroadcast();
+
+    await ensureRefreshed();
+
+    expect(await broadcast).toEqual({ type: "refreshed", accessToken: "from-retry" });
   });
 
   it("если браузер отказал в блокировке, возвращает false, а не падает", async () => {

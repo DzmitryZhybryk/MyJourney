@@ -127,6 +127,18 @@ class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
     async def find_refresh_token_by_hash_for_update(self, token_hash: str) -> RefreshTokenEntity | None:
         return self.by_hash.get(token_hash)
 
+    async def find_last_used_refresh_token_by_session_id(self, session_id: UUID) -> RefreshTokenEntity | None:
+        used_refresh_token_entities = [
+            refresh_token_entity
+            for refresh_token_entity in self.by_hash.values()
+            if refresh_token_entity.session_id == session_id and refresh_token_entity.used_at is not None
+        ]
+        return max(
+            used_refresh_token_entities,
+            key=lambda refresh_token_entity: cast(dt.datetime, refresh_token_entity.used_at),
+            default=None,
+        )
+
     async def update_refresh_token_by_id(self, refresh_token_entity: RefreshTokenEntity) -> None:
         # Сущность мутируется на месте; стор держит ту же ссылку — переписываем для явности.
         self.by_hash[refresh_token_entity.token_hash] = refresh_token_entity

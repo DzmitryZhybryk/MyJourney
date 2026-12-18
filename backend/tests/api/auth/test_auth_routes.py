@@ -7,8 +7,17 @@ import pytest
 from httpx import AsyncClient
 
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
-from tests.builders import make_auth_session, make_password, make_refresh_token, make_user_credentials
+from tests.builders import (
+    ADMIN_ID,
+    make_auth_config_entity,
+    make_auth_config_snapshot,
+    make_auth_session,
+    make_password,
+    make_refresh_token,
+    make_user_credentials,
+)
 from tests.fakes import (
+    FakeAuthConfigRepository,
     FakeAuthSessionRepository,
     FakeRefreshTokenRepository,
     FakeSaltedHasher,
@@ -461,6 +470,49 @@ async def test_refresh_used_token_returns_401_and_keeps_other_session(
     assert response.json()["code"] == "auth.invalid_refresh_token"
     assert fake_auth_session_repository.by_id[leaked_session.session_id].is_revoked
     assert not fake_auth_session_repository.by_id[other_session.session_id].is_revoked
+
+
+async def test_refresh_replay_within_reuse_window_returns_200_and_sets_cookie(
+    client: AsyncClient,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_auth_session_repository: FakeAuthSessionRepository,
+    fake_refresh_token_repository: FakeRefreshTokenRepository,
+    deterministic_hasher: Sha256DeterministicHasher,
+    find_set_cookie: Callable[..., str | None],
+) -> None:
+    """Повтор из того же браузера в окне прощения → 200 и новый секрет в cookie; браузер берётся из ``User-Agent``."""
+    await fake_auth_config_repository.insert_auth_config(
+        make_auth_config_entity(
+            version=2, snapshot=make_auth_config_snapshot(reuse_window_seconds=30), created_by=ADMIN_ID
+        )
+    )
+    secret = "replayed-refresh-secret"
+    user_agent = "Browser/1.0"
+    user_credentials_entity = make_user_credentials()
+    auth_session_entity = make_auth_session(user_id=user_credentials_entity.user_id)
+    refresh_token_entity = make_refresh_token(
+        session_id=auth_session_entity.session_id,
+        token_hash=deterministic_hasher.digest(secret),
+        used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
+        user_agent=user_agent,
+    )
+    fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
+    fake_auth_session_repository.by_id[auth_session_entity.session_id] = auth_session_entity
+    fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
+
+    response = await client.post(
+        "/v1/auth/refresh/", headers={"Cookie": f"refresh_token={secret}", "User-Agent": user_agent}
+    )
+
+    assert response.status_code == 200
+    set_cookie = find_set_cookie(response=response, name="refresh_token")
+    assert set_cookie is not None
+    new_secret = set_cookie.split(";")[0].split("=", 1)[1]
+    assert fake_refresh_token_repository.by_hash[deterministic_hasher.digest(new_secret)].session_id == (
+        auth_session_entity.session_id
+    )
+    assert not fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
 
 
 async def test_refresh_expired_session_returns_401(

@@ -31,6 +31,7 @@ class AuthConfigRepository(BaseVersionedConfigRepository[AuthConfigVersion], Aut
                 "refresh_token": {
                     "ttl_days": snapshot.refresh_token.ttl_days,
                     "retention_days": snapshot.refresh_token.retention_days,
+                    "reuse_window_seconds": snapshot.refresh_token.reuse_window_seconds,
                 },
             },
         )
@@ -66,6 +67,7 @@ class AuthConfigRepository(BaseVersionedConfigRepository[AuthConfigVersion], Aut
                     refresh_token=RefreshTokenRules(
                         ttl_days=refresh_token["ttl_days"],
                         retention_days=refresh_token["retention_days"],
+                        reuse_window_seconds=refresh_token["reuse_window_seconds"],
                     ),
                 ),
                 created_at=auth_config_model.created_at,

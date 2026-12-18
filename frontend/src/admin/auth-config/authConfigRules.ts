@@ -79,6 +79,14 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
         hint: "retention",
         validate: schemaFieldError(zRefreshTokenRules.shape.retentionDays),
       },
+      {
+        group: "refreshToken",
+        field: "reuseWindowSeconds",
+        id: "reuseWindow",
+        unit: "seconds",
+        hint: "reuseWindow",
+        validate: schemaFieldError(zRefreshTokenRules.shape.reuseWindowSeconds),
+      },
     ],
   },
 ];
