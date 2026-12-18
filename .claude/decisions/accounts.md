@@ -157,6 +157,8 @@
   0..60, 0 turns it off. It covers two client waits for `/refresh/`, the aborted request and its retry;
   shorter, a lost response is a re-login again. `POSTGRES_POOL_TIMEOUT` stays below one wait, so a request
   starved of a connection fails with a 5xx and its retry rotates as usual.
+- Accepted: a thief holding the cookie and the browser's user agent, replaying within the window, gets a
+  branch no later replay reveals; it ends only with logout or session expiry. 0 is the kill switch.
 - Rejected: a client deadline header on `/refresh/` (#100) — couples a client timeout and a server check
   through a non-standard header, where providers solve it with a window.
 - Rejected: replacing the undelivered successor instead of branching — reordered parallel requests revoke
