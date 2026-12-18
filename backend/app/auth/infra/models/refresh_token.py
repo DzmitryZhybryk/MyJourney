@@ -39,5 +39,6 @@ class RefreshToken(AuthBaseDBModel):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    used_user_agent: Mapped[str | None] = mapped_column(String(512), default=None)
     ip_address: Mapped[str | None] = mapped_column(String(45), default=None)
     user_agent: Mapped[str | None] = mapped_column(String(512), default=None)

@@ -507,7 +507,7 @@ async def test_refresh_rotates_token_within_session_and_returns_new_pair(
     token_issuer: TokenIssuer,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """Валидный секрет: старый токен использован, новый — в той же сессии и не использован, коммит."""
+    """Валидный секрет: старый токен использован этим браузером, новый — в той же сессии и не использован, коммит."""
     user_credentials_entity = make_user_credentials()
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     auth_session_entity = make_auth_session(user_id=user_credentials_entity.user_id)
@@ -522,6 +522,7 @@ async def test_refresh_rotates_token_within_session_and_returns_new_pair(
     result = await auth_service.refresh(refresh_secret=secret, client_metadata=_CLIENT_METADATA)
 
     assert old_token.is_used
+    assert old_token.used_user_agent == _CLIENT_METADATA.user_agent
     new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
     new_token = fake_refresh_token_repository.by_hash[new_hash]
     assert new_token.session_id == auth_session_entity.session_id
@@ -662,8 +663,8 @@ async def test_refresh_used_token_logs_reuse_warning(
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
+            used_user_agent=_CLIENT_METADATA.user_agent,
             ip_address=_CLIENT_METADATA.ip_address,
-            user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
 
@@ -689,7 +690,7 @@ async def test_refresh_used_token_from_other_client_logs_mismatch(
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
 ) -> None:
-    """Токен выдан другому IP и браузеру — в предупреждении оба совпадения ложны."""
+    """Токен выдан другому IP и обменян другим браузером — в предупреждении оба совпадения ложны."""
     auth_session_entity = make_auth_session()
     await fake_auth_session_repository.insert_auth_session(auth_session_entity)
     secret = "leaked-secret"
@@ -698,8 +699,9 @@ async def test_refresh_used_token_from_other_client_logs_mismatch(
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=dt.datetime.now(tz=dt.UTC),
+            used_user_agent="Other/1.0",
             ip_address="9.9.9.9",
-            user_agent="Other/1.0",
+            user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
 
@@ -777,7 +779,7 @@ async def test_refresh_replay_within_reuse_window_issues_token_in_same_session(
         session_id=auth_session_entity.session_id,
         token_hash=token_issuer.hash_refresh_secret(secret),
         used_at=used_at,
-        user_agent=_CLIENT_METADATA.user_agent,
+        used_user_agent=_CLIENT_METADATA.user_agent,
     )
     successor_token = make_refresh_token(session_id=auth_session_entity.session_id, token_hash="successor-hash")
     await fake_refresh_token_repository.insert_refresh_token(replayed_token)
@@ -824,8 +826,8 @@ async def test_refresh_replay_within_reuse_window_logs_reuse_forgiven(
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
+            used_user_agent=_CLIENT_METADATA.user_agent,
             ip_address=_CLIENT_METADATA.ip_address,
-            user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
 
@@ -844,9 +846,13 @@ async def test_refresh_replay_within_reuse_window_logs_reuse_forgiven(
 
 
 @pytest.mark.parametrize(
-    ("seconds_since_used", "user_agent"),
-    [(_REUSE_WINDOW_SECONDS + 5, _CLIENT_METADATA.user_agent), (5, "Other/1.0")],
-    ids=["after-window", "other-browser"],
+    ("seconds_since_used", "used_user_agent", "issued_user_agent"),
+    [
+        (_REUSE_WINDOW_SECONDS + 5, _CLIENT_METADATA.user_agent, _CLIENT_METADATA.user_agent),
+        (5, "Other/1.0", "Other/1.0"),
+        (5, "Thief/1.0", _CLIENT_METADATA.user_agent),
+    ],
+    ids=["after-window", "replayed-by-other-browser", "used-first-by-other-browser"],
 )
 async def test_refresh_replay_outside_reuse_window_revokes_session_and_raises_invalid_refresh_token(
     auth_service: AuthService,
@@ -856,9 +862,10 @@ async def test_refresh_replay_outside_reuse_window_revokes_session_and_raises_in
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     token_issuer: TokenIssuer,
     seconds_since_used: int,
-    user_agent: str,
+    used_user_agent: str,
+    issued_user_agent: str,
 ) -> None:
-    """Окно включено, но повтор после него или токен выдан другому браузеру — кража: сессия завершена, токена нет."""
+    """Окно включено, но повтор после него или токен обменял другой браузер — кража: сессия завершена, токена нет."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
@@ -876,7 +883,8 @@ async def test_refresh_replay_outside_reuse_window_revokes_session_and_raises_in
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=seconds_since_used),
-            user_agent=user_agent,
+            used_user_agent=used_user_agent,
+            user_agent=issued_user_agent,
         ),
     )
 
@@ -914,7 +922,7 @@ async def test_refresh_replay_of_older_token_within_reuse_window_revokes_session
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=now - dt.timedelta(seconds=10),
-            user_agent=_CLIENT_METADATA.user_agent,
+            used_user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
     await fake_refresh_token_repository.insert_refresh_token(
@@ -922,7 +930,7 @@ async def test_refresh_replay_of_older_token_within_reuse_window_revokes_session
             session_id=auth_session_entity.session_id,
             token_hash="newer-hash",
             used_at=now - dt.timedelta(seconds=5),
-            user_agent=_CLIENT_METADATA.user_agent,
+            used_user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
 
@@ -965,7 +973,7 @@ async def test_refresh_replay_within_reuse_window_in_dead_session_logs_reuse_war
             session_id=auth_session_entity.session_id,
             token_hash=token_issuer.hash_refresh_secret(secret),
             used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
-            user_agent=_CLIENT_METADATA.user_agent,
+            used_user_agent=_CLIENT_METADATA.user_agent,
         ),
     )
 

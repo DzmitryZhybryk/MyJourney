@@ -43,13 +43,14 @@ def test_is_used_reflects_used_at() -> None:
     assert used.is_used
 
 
-def test_mark_used_sets_used_at() -> None:
-    """Ставит ``used_at``."""
-    refresh_token_entity = make_refresh_token(used_at=None)
+def test_mark_used_sets_used_at_and_used_user_agent() -> None:
+    """Ставит ``used_at`` и запоминает браузер, который обменял токен."""
+    refresh_token_entity = make_refresh_token(used_at=None, user_agent="Issued/1.0")
 
-    refresh_token_entity.mark_used()
+    refresh_token_entity.mark_used(_USER_AGENT)
 
     assert refresh_token_entity.used_at is not None
+    assert refresh_token_entity.used_user_agent == _USER_AGENT
 
 
 def test_seconds_since_used_unused_token_returns_none() -> None:
@@ -64,11 +65,17 @@ def test_seconds_since_used_counts_from_used_at() -> None:
     assert refresh_token_entity.seconds_since_used == pytest.approx(10, abs=1)
 
 
-def test_is_replay_forgivable_last_used_token_within_window_returns_true() -> None:
-    """Последний обменянный токен сессии, повтор в окне из того же браузера — прощается."""
+@pytest.mark.parametrize(
+    "issued_user_agent",
+    [_USER_AGENT, "Old/1.0", None],
+    ids=["same-browser", "browser-updated-after-issue", "issued-without-user-agent"],
+)
+def test_is_replay_forgivable_last_used_token_within_window_returns_true(issued_user_agent: str | None) -> None:
+    """Последний обменянный токен сессии, повтор в окне из браузера, что его обменял, — прощается при любой выдаче."""
     refresh_token_entity = make_refresh_token(
         used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
-        user_agent=_USER_AGENT,
+        used_user_agent=_USER_AGENT,
+        user_agent=issued_user_agent,
     )
 
     assert refresh_token_entity.is_replay_forgivable(
@@ -78,8 +85,23 @@ def test_is_replay_forgivable_last_used_token_within_window_returns_true() -> No
     )
 
 
+def test_is_replay_forgivable_token_used_by_other_browser_returns_false() -> None:
+    """Токен выдан этому браузеру, но обменял его другой — вор успел первым, повтор владельца не прощается."""
+    refresh_token_entity = make_refresh_token(
+        used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
+        used_user_agent="Thief/1.0",
+        user_agent=_USER_AGENT,
+    )
+
+    assert not refresh_token_entity.is_replay_forgivable(
+        user_agent=_USER_AGENT,
+        reuse_window_seconds=_REUSE_WINDOW_SECONDS,
+        last_used_refresh_token_entity=refresh_token_entity,
+    )
+
+
 @pytest.mark.parametrize(
-    ("seconds_since_used", "token_user_agent", "request_user_agent", "reuse_window_seconds", "last_used"),
+    ("seconds_since_used", "used_user_agent", "request_user_agent", "reuse_window_seconds", "last_used"),
     [
         (5, _USER_AGENT, _USER_AGENT, 0, "self"),
         (_REUSE_WINDOW_SECONDS + 1, _USER_AGENT, _USER_AGENT, _REUSE_WINDOW_SECONDS, "self"),
@@ -101,7 +123,7 @@ def test_is_replay_forgivable_last_used_token_within_window_returns_true() -> No
 )
 def test_is_replay_forgivable_condition_broken_returns_false(
     seconds_since_used: int | None,
-    token_user_agent: str | None,
+    used_user_agent: str | None,
     request_user_agent: str | None,
     reuse_window_seconds: int,
     last_used: Literal["self", "other", "none"],
@@ -113,7 +135,7 @@ def test_is_replay_forgivable_condition_broken_returns_false(
             if seconds_since_used is not None
             else None
         ),
-        user_agent=token_user_agent,
+        used_user_agent=used_user_agent,
     )
     last_used_refresh_token_entity = {
         "self": refresh_token_entity,

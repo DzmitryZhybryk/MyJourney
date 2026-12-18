@@ -305,8 +305,7 @@ class AuthService:
                         reuse_window_seconds=auth_config_entity.snapshot.refresh_token.reuse_window_seconds,
                         last_used_refresh_token_entity=last_used_refresh_token_entity,
                     )
-                    and not auth_session_entity.is_revoked
-                    and not auth_session_entity.is_expired
+                    and auth_session_entity.is_live
                 )
                 if not is_replay_forgiven:
                     logger.warning(
@@ -314,15 +313,15 @@ class AuthService:
                         session_id=auth_session_entity.session_id,
                         seconds_since_used=refresh_token_entity.seconds_since_used,
                         ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
-                        user_agent_matches=refresh_token_entity.user_agent == client_metadata.user_agent,
-                        session_was_live=not auth_session_entity.is_revoked and not auth_session_entity.is_expired,
+                        user_agent_matches=refresh_token_entity.used_user_agent == client_metadata.user_agent,
+                        session_was_live=auth_session_entity.is_live,
                     )
                     auth_session_entity.revoke()
                     await self._uow.auth_session_repository.update_auth_session_by_id(auth_session_entity)
                     await self._uow.commit()
                     raise InvalidRefreshTokenError()
 
-            if auth_session_entity.is_revoked or auth_session_entity.is_expired:
+            if not auth_session_entity.is_live:
                 raise InvalidRefreshTokenError()
 
             user_credentials_entity = await self._uow.user_credentials_repository.find_user_credentials_by_user_id(
@@ -339,7 +338,7 @@ class AuthService:
                     ip_address_matches=refresh_token_entity.ip_address == client_metadata.ip_address,
                 )
             else:
-                refresh_token_entity.mark_used()
+                refresh_token_entity.mark_used(client_metadata.user_agent)
                 await self._uow.refresh_token_repository.update_refresh_token_by_id(refresh_token_entity)
 
             auth_session_entity.prolong(auth_config_entity.snapshot.refresh_token.ttl_days)

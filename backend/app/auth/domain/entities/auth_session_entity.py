@@ -50,6 +50,16 @@ class AuthSessionEntity:
         """
         return self.expires_at < dt.datetime.now(tz=dt.UTC)
 
+    @property
+    def is_live(self) -> bool:
+        """
+        Признак того, что сессия не завершена и не истекла: её токены ещё принимаются.
+
+        Scenarios:
+            - обновление сессии: прощается ли повтор токена и принимается ли токен
+        """
+        return not self.is_revoked and not self.is_expired
+
     def revoke(self) -> None:
         """
         Завершает сессию.

@@ -109,6 +109,7 @@ def make_refresh_token(
     created_at: dt.datetime | None = None,
     expires_at: dt.datetime | None = None,
     used_at: dt.datetime | None = None,
+    used_user_agent: str | None = None,
     ip_address: str | None = None,
     user_agent: str | None = None,
 ) -> RefreshTokenEntity:
@@ -120,6 +121,7 @@ def make_refresh_token(
         created_at=created_at or now,
         expires_at=expires_at or (now + dt.timedelta(days=30)),
         used_at=used_at,
+        used_user_agent=used_user_agent,
         ip_address=ip_address,
         user_agent=user_agent,
     )

@@ -7,9 +7,9 @@ const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
 const REFRESH_PATH = "/v1/auth/refresh/";
 const REFRESH_FAILED: RefreshOutcome = { type: "failed" };
-// Bounds a request holding the cross-tab refresh lock (refresh, logout). An abort may land after the backend
-// committed a rotation; the retry in `requestAccessToken` is then forgiven by the backend's reuse window
-// (`auth` config), which must stay longer than this timeout.
+// Bounds a request holding the cross-tab refresh lock (refresh, logout). Contract with the backend: its reuse
+// window covers two of these (an aborted request whose rotation committed, then the retry), and its wait for a
+// database connection stays below one, so a starved request fails with a retryable 5xx instead of an abort.
 const SESSION_REQUEST_TIMEOUT_MS = 15_000;
 
 type RefreshAttempt = RefreshOutcome | { readonly type: "retryable" };

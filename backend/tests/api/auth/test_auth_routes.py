@@ -481,7 +481,7 @@ async def test_refresh_replay_within_reuse_window_returns_200_and_sets_cookie(
     deterministic_hasher: Sha256DeterministicHasher,
     find_set_cookie: Callable[..., str | None],
 ) -> None:
-    """Повтор из того же браузера в окне прощения → 200 и новый секрет в cookie; браузер берётся из ``User-Agent``."""
+    """Повтор из браузера, обменявшего токен, в окне → 200, новый секрет в cookie; браузер — из ``User-Agent``."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2, snapshot=make_auth_config_snapshot(reuse_window_seconds=30), created_by=ADMIN_ID
@@ -495,7 +495,7 @@ async def test_refresh_replay_within_reuse_window_returns_200_and_sets_cookie(
         session_id=auth_session_entity.session_id,
         token_hash=deterministic_hasher.digest(secret),
         used_at=dt.datetime.now(tz=dt.UTC) - dt.timedelta(seconds=5),
-        user_agent=user_agent,
+        used_user_agent=user_agent,
     )
     fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
     fake_auth_session_repository.by_id[auth_session_entity.session_id] = auth_session_entity

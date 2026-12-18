@@ -128,6 +128,7 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
             "created_at": refresh_token_entity.created_at,
             "expires_at": refresh_token_entity.expires_at,
             "used_at": refresh_token_entity.used_at,
+            "used_user_agent": refresh_token_entity.used_user_agent,
             "ip_address": refresh_token_entity.ip_address,
             "user_agent": refresh_token_entity.user_agent,
         }
@@ -153,6 +154,7 @@ class RefreshTokenRepository(BaseDBRepository[RefreshToken], RefreshTokenReposit
             created_at=refresh_token_model.created_at,
             expires_at=refresh_token_model.expires_at,
             used_at=refresh_token_model.used_at,
+            used_user_agent=refresh_token_model.used_user_agent,
             ip_address=refresh_token_model.ip_address,
             user_agent=refresh_token_model.user_agent,
         )

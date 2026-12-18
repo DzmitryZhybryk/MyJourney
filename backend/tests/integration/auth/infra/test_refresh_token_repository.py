@@ -65,12 +65,12 @@ async def test_find_refresh_token_by_hash_for_update_unknown_hash_returns_none(d
     assert found is None
 
 
-async def test_update_refresh_token_by_id_persists_used_at(
+async def test_update_refresh_token_by_id_persists_used_at_and_used_user_agent(
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Изменённый ``used_at`` виден из новой сессии."""
+    """Изменённые ``used_at`` и ``used_user_agent`` видны из новой сессии."""
     user_id = uuid4()
     token_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="rt-update@example.com", username="rt_update")
@@ -92,6 +92,7 @@ async def test_update_refresh_token_by_id_persists_used_at(
         token_hash="update-hash",
         expires_at=_EXPIRES_AT,
         used_at=_USED_AT,
+        used_user_agent="Used-UA",
     )
     async with session_factory() as writer:
         await RefreshTokenRepository(writer).update_refresh_token_by_id(used_token)
@@ -104,6 +105,7 @@ async def test_update_refresh_token_by_id_persists_used_at(
 
     assert found is not None
     assert found.used_at == _USED_AT
+    assert found.used_user_agent == "Used-UA"
 
 
 async def test_find_last_used_refresh_token_by_session_id_returns_latest_used_of_session(
