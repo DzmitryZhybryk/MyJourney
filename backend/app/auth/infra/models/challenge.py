@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from typing import Final
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -24,9 +25,11 @@ class Challenge(DateTimeMixin, AuthBaseDBModel):
     """
 
     __tablename__ = "challenges"
+
+    ACTIVE_USER_ID_TYPE_INDEX_NAME: Final[str] = "ix_challenges_active_user_id_type"
     __table_args__ = (
         Index(
-            "ix_challenges_active_user_id_type",
+            ACTIVE_USER_ID_TYPE_INDEX_NAME,
             "user_id",
             "challenge_type",
             unique=True,
