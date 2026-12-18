@@ -91,7 +91,6 @@ class AuthService:
                 password=password,
             )
             await self._uow.user_credentials_repository.insert_user_credentials(user_credentials_entity)
-            await self._uow.flush()
             await self._users_client.create_user(
                 CreateUserRequest(
                     user_id=user_credentials_entity.user_id,

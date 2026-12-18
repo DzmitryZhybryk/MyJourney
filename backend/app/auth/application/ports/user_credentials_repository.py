@@ -13,11 +13,18 @@ class UserCredentialsRepositoryPort(Protocol):
         """
         Добавляет учётные данные; email и username уникальны без учёта регистра.
 
+        Занятость проверяется на самой вставке — она ловит и регистрацию, которая заняла email или username
+        параллельно, уже после проверки вызывающего.
+
         Scenarios:
             - регистрация
 
         Args:
             user_credentials_entity: Новые учётные данные
+
+        Raises:
+            EmailAlreadyExistError: Email уже занят
+            UsernameAlreadyExistError: Username уже занят
         """
         ...
 

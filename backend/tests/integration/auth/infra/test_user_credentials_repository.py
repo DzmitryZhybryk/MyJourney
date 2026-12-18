@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
+from app.auth.exceptions import EmailAlreadyExistError, UsernameAlreadyExistError
 from app.auth.infra.models import UserCredentials
 from app.auth.infra.repositories import ChallengeRepository, UserCredentialsRepository
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
@@ -145,10 +146,10 @@ async def test_find_user_credentials_by_email_username_or_login_no_match_returns
     assert await repository.find_user_credentials_by_login("nobody") is None
 
 
-async def test_insert_user_credentials_email_differing_only_by_case_raises_integrity_error(
+async def test_insert_user_credentials_email_differing_only_by_case_raises_email_already_exist(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Email, отличающийся только регистром, нарушает unique-индекс по ``lower(email)`` → ``IntegrityError``."""
+    """Email другого регистра упирается в индекс по ``lower(email)`` → ``EmailAlreadyExistError``."""
     existing = make_user_credentials(email="dup@example.com", username="original_user")
     async with session_factory() as writer:
         await UserCredentialsRepository(writer).insert_user_credentials(existing)
@@ -156,15 +157,14 @@ async def test_insert_user_credentials_email_differing_only_by_case_raises_integ
 
     duplicate = make_user_credentials(email="DUP@Example.com", username="another_user")
     async with session_factory() as writer:
-        await UserCredentialsRepository(writer).insert_user_credentials(duplicate)
-        with pytest.raises(IntegrityError):
-            await writer.commit()
+        with pytest.raises(EmailAlreadyExistError):
+            await UserCredentialsRepository(writer).insert_user_credentials(duplicate)
 
 
-async def test_insert_user_credentials_username_differing_only_by_case_raises_integrity_error(
+async def test_insert_user_credentials_username_differing_only_by_case_raises_username_already_exist(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Username, отличающийся только регистром, нарушает unique-индекс по ``lower(username)`` → ``IntegrityError``."""
+    """Username другого регистра упирается в индекс по ``lower(username)`` → ``UsernameAlreadyExistError``."""
     existing = make_user_credentials(email="original@example.com", username="dup_user")
     async with session_factory() as writer:
         await UserCredentialsRepository(writer).insert_user_credentials(existing)
@@ -172,9 +172,25 @@ async def test_insert_user_credentials_username_differing_only_by_case_raises_in
 
     duplicate = make_user_credentials(email="another@example.com", username="DUP_User")
     async with session_factory() as writer:
-        await UserCredentialsRepository(writer).insert_user_credentials(duplicate)
+        with pytest.raises(UsernameAlreadyExistError):
+            await UserCredentialsRepository(writer).insert_user_credentials(duplicate)
+
+
+async def test_insert_user_credentials_duplicate_user_id_raises_integrity_error(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Конфликт не по email и не по username — дубль первичного ключа — остаётся ``IntegrityError``."""
+    user_id = uuid4()
+    async with session_factory() as writer:
+        await UserCredentialsRepository(writer).insert_user_credentials(
+            make_user_credentials(user_id=user_id, email="pk-first@example.com", username="pk_first"),
+        )
+        await writer.commit()
+
+    duplicate = make_user_credentials(user_id=user_id, email="pk-second@example.com", username="pk_second")
+    async with session_factory() as writer:
         with pytest.raises(IntegrityError):
-            await writer.commit()
+            await UserCredentialsRepository(writer).insert_user_credentials(duplicate)
 
 
 async def test_update_user_credentials_by_user_id_persists_email_verified_at(
