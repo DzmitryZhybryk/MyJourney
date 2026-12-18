@@ -1,5 +1,7 @@
 """Транзакционная модель общая для всех доменных UoW и проверяется здесь один раз, на пробной таблице."""
 
+import contextlib
+from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 import pytest
@@ -8,6 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.shared.infra.db.postgres.exceptions import NestedTransactionError
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
+
+
+async def _raise_boom(_uow: BaseUnitOfWork) -> None:
+    raise RuntimeError("boom")
 
 
 async def test_transaction_commit_persists_across_sessions(
@@ -92,17 +98,26 @@ async def test_transaction_inside_open_block_on_same_session_raises_nested_trans
     assert found == row_id
 
 
-async def test_transaction_after_block_failed_opens_again(
+@pytest.mark.parametrize(
+    "end_first_block",
+    [
+        pytest.param(BaseUnitOfWork.commit, id="commit"),
+        pytest.param(BaseUnitOfWork.flush, id="without_commit"),
+        pytest.param(_raise_boom, id="exception"),
+    ],
+)
+async def test_transaction_after_block_closed_opens_again(
     session_factory: async_sessionmaker[AsyncSession],
     uow_probe_table: sa.Table,
+    end_first_block: Callable[[BaseUnitOfWork], Awaitable[None]],
 ) -> None:
-    """Блок, вышедший исключением, снимает отметку с сессии — следующий ``transaction()`` открывается и коммитит."""
+    """Любой выход из блока снимает отметку с сессии — следующий ``transaction()`` открывается и коммитит."""
     row_id = uuid4()
     async with session_factory() as session:
         uow = BaseUnitOfWork(session)
-        with pytest.raises(RuntimeError, match="boom"):
+        with contextlib.suppress(RuntimeError):
             async with uow.transaction():
-                raise RuntimeError("boom")
+                await end_first_block(uow)
         async with uow.transaction():
             await uow.session.execute(sa.insert(uow_probe_table).values(id=row_id))
             await uow.commit()

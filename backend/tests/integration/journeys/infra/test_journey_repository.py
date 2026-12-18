@@ -433,7 +433,7 @@ async def test_find_journeys_page_sort_key_compares_bytewise(db_session: AsyncSe
     ("neighbor_sort_key", "placement", "expected_bounds"),
     [
         ("c", MovePlacementEnum.AFTER, ("c", "m")),
-        ("x", MovePlacementEnum.BEFORE, ("m", "x")),
+        ("m", MovePlacementEnum.BEFORE, ("c", "m")),
         ("x", MovePlacementEnum.AFTER, ("x", None)),
         ("c", MovePlacementEnum.BEFORE, (None, "c")),
     ],
