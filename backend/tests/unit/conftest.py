@@ -1,47 +1,78 @@
 """
-Cross-доменные фикстуры **уровня unit**.
+Фикстуры unit-уровня, нужные больше чем одному домену.
 
-Живут здесь, а не в корневом ``tests/conftest.py`` и не в conftest конкретного
-домена, потому что:
-
-- нужны более чем одному домену (``jwt_service`` потребляют и auth —
-  ``token_issuer``/``auth_service``, и shared — тест самого ``JWTService``), а
-  pytest резолвит фикстуры только вверх по дереву → нужен общий предок;
-- но специфичны именно для unit: ``JWTService`` строится с **явным** тестовым
-  секретом в обход ``settings`` (философия unit — конфиг из конструктора, а не из
-  синглтона). api-тесты так переиспользовать его не смогут — приложение декодит
-  секретом из ``settings``, поэтому им нужна своя согласованная с settings проводка.
-
-Корневой ``tests/conftest.py`` импортируется pytest'ом раньше дочерних, поэтому
-здесь ``app`` импортируется обычным top-level импортом — env-bootstrap уже отработал.
-``jwt_secret``/``jwt_algorithm`` отданы рядом, чтобы тесты, собирающие «сырой» токен
-вручную (истёкший, с кривым ``sub``), брали тот же секрет, что и ``jwt_service`` —
-один источник истины, без рассинхрона литералов.
+``access_token_verifier`` собран на паре ключей ``jwt_key_pair`` в обход ``settings``; api-уровень его
+переиспользовать не может — приложение проверяет токен ключом из ``settings``.
 """
 
+import importlib
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+from typing import Final
+
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 
-from app.shared.infra.jwt import JWTService
+from app.geo.application.services.city import CityService
+from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
+from app.users.application.services.user import UserService
+from app.users.infra.event_publisher import UserEventPublisher
+from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, make_pem_key_pair
+from tests.fakes import FakeEventPublisher, FakeGeoUnitOfWork, FakeUserUnitOfWork
 
-_JWT_SECRET = "unit-test-secret-at-least-32-bytes-long"
-_JWT_ALGORITHM = "HS256"
-_ACCESS_TOKEN_EXPIRE_MINUTES = 15
-
-
-@pytest.fixture
-def jwt_secret() -> str:
-    return _JWT_SECRET
-
-
-@pytest.fixture
-def jwt_algorithm() -> str:
-    return _JWT_ALGORITHM
+# tests/unit/<этот файл> → backend/
+_BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def jwt_service() -> JWTService:
-    return JWTService(
-        secret=_JWT_SECRET,
-        algorithm=_JWT_ALGORITHM,
-        access_token_expire_minutes=_ACCESS_TOKEN_EXPIRE_MINUTES,
+def jwt_key_pair() -> tuple[str, str]:
+    """Закрытый и открытый ключ ES256 в PEM — пара, которой подписывают и проверяют токены теста."""
+    return make_pem_key_pair(ec.generate_private_key(ec.SECP256R1()))
+
+
+@pytest.fixture
+def access_token_verifier(jwt_key_pair: tuple[str, str]) -> JWTAccessTokenVerifier:
+    _, public_key_pem = jwt_key_pair
+    return JWTAccessTokenVerifier(
+        public_key=public_key_pem,
+        algorithm="ES256",
+        issuer=ACCESS_TOKEN_ISSUER,
+        audience=ACCESS_TOKEN_AUDIENCE,
     )
+
+
+@pytest.fixture
+def user_service(fake_user_uow: FakeUserUnitOfWork, fake_event_publisher: FakeEventPublisher) -> UserService:
+    return UserService(uow=fake_user_uow, event_publisher=UserEventPublisher(fake_event_publisher))
+
+
+@pytest.fixture
+def city_service(fake_geo_uow: FakeGeoUnitOfWork) -> CityService:
+    return CityService(uow=fake_geo_uow)
+
+
+@pytest.fixture(scope="session")
+def module_name_of() -> Callable[[Path], str]:
+    """
+    Имя модуля по пути его файла в ``backend/``: ``app/geo/domain/city.py`` → ``app.geo.domain.city``,
+    ``app/geo/__init__.py`` → ``app.geo``.
+    """
+
+    def _module_name(path: Path) -> str:
+        parts = path.resolve().relative_to(_BACKEND_DIR).with_suffix("").parts
+        return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+    return _module_name
+
+
+@pytest.fixture(scope="session")
+def import_app_modules(module_name_of: Callable[[Path], str]) -> Callable[[str], tuple[ModuleType, ...]]:
+    """Импортирует модули ``app/`` по glob-шаблону от корня пакета: ``*/application/services/*.py``."""
+
+    def _import_modules(pattern: str) -> tuple[ModuleType, ...]:
+        return tuple(
+            importlib.import_module(module_name_of(path)) for path in sorted((_BACKEND_DIR / "app").glob(pattern))
+        )
+
+    return _import_modules

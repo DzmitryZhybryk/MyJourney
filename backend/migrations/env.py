@@ -2,18 +2,24 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.runtime.environment import NameFilterParentNames, NameFilterType
+from alembic.runtime.plugins import Plugin
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# Импорт базового класса моделей и явная загрузка модулей с моделями,
-# чтобы все таблицы регистрировались в BaseDBModel.metadata для autogenerate.
+# Явная загрузка модулей с моделями: метадата домена попадает в autogenerate, только когда его модели импортированы.
 from app.auth.infra import models as _auth_models  # noqa: F401
+from app.backoffice.infra import models as _backoffice_models  # noqa: F401
 from app.geo.infra import models as _geo_models  # noqa: F401
 from app.journeys.infra import models as _journeys_models  # noqa: F401
-from app.shared.models import BaseDBModel
+from app.media.infra import models as _media_models  # noqa: F401
+from app.shared.infra.db.postgres.metadata import collect_domain_metadata
 from app.shared.settings import settings
 from app.users.infra import models as _users_models  # noqa: F401
+from migrations.plugins import opclass_compare
+
+Plugin.setup_plugin_from_module(opclass_compare, opclass_compare.PLUGIN_NAME)
 
 config = context.config
 
@@ -22,7 +28,37 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", settings.postgres_dsn)
 
-target_metadata = BaseDBModel.metadata
+target_metadata = collect_domain_metadata()
+
+_MODEL_SCHEMAS = frozenset(metadata.schema for metadata in target_metadata)
+
+
+def include_name(name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames) -> bool:
+    """
+    Ограничивает сравнение, которое делает ``alembic revision --autogenerate``, схемами наших моделей.
+
+    С ``include_schemas`` alembic видит все схемы базы и без фильтра предлагал бы удалить чужие таблицы.
+    В ``public`` лежат только служебные таблицы библиотек — версии миграций и очередь procrastinate,
+    — а моделей там нет. Alembic передаёт ``public`` как ``None``, этого значения среди схем моделей
+    нет, и ``public`` выпадает из сравнения целиком.
+
+    Схему procrastinate alembic не ведёт: её применяет отдельная команда
+    ``python -m app.shared.infra.procrastinate`` в шаге миграции, сразу после ``alembic upgrade head``.
+    В alembic её не кладём, потому что у procrastinate нет SQL для удаления схемы, и
+    ``alembic downgrade`` такой ревизии было бы нечем выполнить.
+
+    Scenarios:
+        - создание ревизии миграции по изменениям моделей
+
+    Args:
+        name: Имя объекта
+        type_: Тип объекта (``schema``, ``table``, ``column``, ``index``, …)
+        parent_names: Имена родительских объектов (сигнатура alembic-хука)
+
+    Returns:
+        ``False`` для схем без наших моделей, иначе ``True``
+    """
+    return type_ != "schema" or name in _MODEL_SCHEMAS
 
 
 def run_migrations_offline() -> None:
@@ -41,6 +77,8 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_schemas=True,
+        include_name=include_name,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -51,7 +89,13 @@ def run_migrations_offline() -> None:
 
 def do_run_migrations(connection: Connection) -> None:
     """Run migrations with given connection."""
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_schemas=True,
+        include_name=include_name,
+        autogenerate_plugins=["alembic.autogenerate.*", opclass_compare.PLUGIN_NAME],
+    )
 
     with context.begin_transaction():
         context.run_migrations()

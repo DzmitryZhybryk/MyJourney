@@ -36,18 +36,24 @@
 		#                         Убрать можно только переездом Mantine на nonce/hash.
 		#   img-src    + data:  — в ассетах есть data:image; текстуры глобуса свои (self).
 		#   connect-src 'self'  — API живёт на том же origin (/v1/*), CORS не нужен.
+	#               + wss://{$DOMAIN} — WebSocket Centrifugo: браузеры с CSP2 не считают wss: частью 'self'.
 		#   blob: НЕ добавлен — в бандле он встречается только в проверках протокола
 		#                         (react-router, three.js), createObjectURL и Worker отсутствуют.
 		#   frame-ancestors     — современная замена X-Frame-Options выше; держим оба.
 		#
 		# Если после деплоя что-то не отрисовалось — смотреть консоль браузера на
 		# "Refused to load/apply": там будет точная директива. Откат — удалить строку.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' wss://{$DOMAIN}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 
 	# API -> backend (единственный origin: CORS не нужен)
 	handle /v1/* {
 		reverse_proxy app:8000
+	}
+
+	# Только точка подключения: HTTP API и /health Centrifugo наружу не открываются.
+	handle /connection/websocket {
+		reverse_proxy centrifugo:8000
 	}
 
 	# Всё остальное -> статика фронта (nginx-unprivileged слушает :8080). handle-блоки взаимоисключающие.
