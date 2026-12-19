@@ -10,7 +10,8 @@
 ```
 
 - **Alloy** читает логи через Docker API, только у контейнеров с `myjourney` в имени, и помнит позицию чтения в
-  томе `alloy_data`. Из JSON-строки он достаёт `level` и `logger` в метки, а `timestamp` — во время строки.
+  томе `alloy_data`. Из JSON-строки он достаёт `level` и `logger` в метки, а `timestamp` — во время строки; у строки
+  без `timestamp` (Centrifugo пишет `time`) время — момент чтения, разница — доли секунды.
 - **Grafana** подключает Loki сама (`ops/grafana/provisioning/datasources/loki.yaml`), руками ничего настраивать не
   нужно. Дев: `http://localhost:${GRAFANA_PORT:-3000}`; прод — по SSH-туннелю (`docs/deployment.md`, раздел 8).
   Логин и пароль — `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` из `.env`.
@@ -22,12 +23,12 @@
 | `app` | всегда `myjourney` |
 | `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, … |
 | `stream` | `stdout` или `stderr` |
-| `level` | `debug`, `info`, `warning`, `error`, `critical` — только у JSON-строк |
+| `level` | бэкенд: `debug`, `info`, `warning`, `error`, `critical`; Centrifugo: `debug`, `info`, `warn`, `error`, `fatal` — только у JSON-строк |
 | `logger` | имя логгера: `app.shared.logging.middleware`, `procrastinate.worker`, `uvicorn.error`, … |
 
 ## Поля строки
 
-Есть всегда: `event` (имя события), `level`, `logger`, `timestamp`.
+У строк бэкенда есть всегда: `event` (имя события), `level`, `logger`, `timestamp`.
 
 Внутри HTTP-запроса API к любой строке добавляются:
 
@@ -50,6 +51,17 @@
 procrastinate: у него событие — `procrastinate.<действие>` (`start_job`, `job_success`, `job_error`,
 `jobs_deferred`, …), а аргументы задач из строки убраны — среди них бывают секреты. Id задачи, имя и очередь
 остаются в полях `job` и `jobs`, длительность выполненной задачи — в поле `duration`.
+
+## Строки Centrifugo
+
+Контейнер `myjourney_centrifugo` пишет свой JSON: `level`, `time`, `message` (текст события) и поля контекста. Токены в
+строки не попадают. `fatal` — Centrifugo не стартовал: битый ключ `JWT_PUBLIC_KEY` или конфиг.
+
+Отказы в подключении Centrifugo пишет уровнем **`info`**, в запрос по `warn|error` они не попадают:
+
+- `invalid connection token` — подпись, `iss` или `aud` токена не сошлись;
+- `client command error` с `error: token expired` — токен протух;
+- `request Origin is not authorized` — страница не из `client.allowed_origins` своего стека.
 
 ## Частые запросы (LogQL, Grafana → Explore → Loki)
 
@@ -80,6 +92,12 @@ procrastinate: у него событие — `procrastinate.<действие>`
 
 # Упавшие фоновые задачи
 {container="myjourney_worker"} | json | event=~"procrastinate.job_error.*"
+
+# Сбои Centrifugo
+{container="myjourney_centrifugo", level=~"warn|error|fatal"}
+
+# Отказы в подключении к Centrifugo (уровень info — в запрос выше не попадают)
+{container="myjourney_centrifugo"} |~ "invalid connection token|token expired|request Origin is not authorized"
 ```
 
 ## Без Grafana

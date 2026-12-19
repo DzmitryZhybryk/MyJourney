@@ -118,6 +118,10 @@ services:
         condition: service_healthy
     restart: "no"
 
+  centrifugo:
+    environment:
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "http://localhost:5273"
+
   # Единственный проброшенный наружу порт (5273 ≠ дев-5173). Playwright бьёт сюда (E2E_BASE_URL),
   # /v1 проксируется на app внутри сети проекта. dev-CMD сам делает npm install (named-volume
   # node_modules на первом старте пуст — см. frontend/Dockerfile).
@@ -130,6 +134,7 @@ services:
       target: dev
     environment:
       API_PROXY_TARGET: "http://app:8000"
+      CENTRIFUGO_PROXY_TARGET: "http://centrifugo:8000"
     ports:
       - "5273:5173"
     volumes:
@@ -156,6 +161,8 @@ services:
         condition: service_healthy
       myjourney_e2e_admin:
         condition: service_completed_successfully
+      centrifugo:
+        condition: service_healthy
 
 volumes:
   frontend_e2e_node_modules:

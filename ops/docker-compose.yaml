@@ -107,6 +107,17 @@ services:
     restart: unless-stopped
     develop: *rebuild-on-deps
 
+  centrifugo:
+    container_name: myjourney_centrifugo
+    environment:
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "http://localhost:5173"
+    ports:
+      - "8060:8000"
+    restart: unless-stopped
+    networks:
+      - default
+    logging: *default-logging
+
   myjourney_pg:
     container_name: myjourney_pg
     ports:

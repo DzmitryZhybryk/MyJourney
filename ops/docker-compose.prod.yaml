@@ -3,7 +3,7 @@ name: myjourney
 # ─────────────────────────────────────────────────────────────────────────────
 # ПРОД-стек, override поверх docker-compose.base.yaml. Отличия от dev:
 #   • образы pull'ятся из GHCR (build оставлен для локальной сборки/отладки);
-#   • НЕТ проброса портов у внутренних сервисов (postgres/loki/grafana/app/frontend) —
+#   • НЕТ проброса портов у внутренних сервисов (postgres/loki/grafana/app/frontend/centrifugo) —
 #     наружу торчит только Caddy (80/443). ВАЖНО: docker `ports:` обходит ufw, поэтому
 #     единственная публичная точка входа — Caddy;
 #   • app/worker/frontend на prod-таргете `final` (без volume-mount и --reload).
@@ -44,8 +44,8 @@ services:
       - "443:443"
       - "443:443/udp"        # HTTP/3
     environment:
-      DOMAIN: ${DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      DOMAIN: ${DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
       - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data      # выпущенные TLS-сертификаты — НЕ удалять
@@ -53,6 +53,7 @@ services:
     depends_on:
       - app
       - frontend
+      - centrifugo
     networks:
       - default
     logging: *default-logging
@@ -97,6 +98,15 @@ services:
       dockerfile: Dockerfile
       target: final
     container_name: myjourney_frontend
+    restart: unless-stopped
+    networks:
+      - default
+    logging: *default-logging
+
+  centrifugo:
+    container_name: myjourney_centrifugo
+    environment:
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "https://${DOMAIN}"
     restart: unless-stopped
     networks:
       - default
