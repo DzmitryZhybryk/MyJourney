@@ -1,0 +1,14 @@
+{
+  "client": {
+    "token": {
+      "issuer": "myjourney-auth",
+      "audience": "myjourney-api"
+    }
+  },
+  "health": {
+    "enabled": true
+  },
+  "usage_stats": {
+    "disabled": true
+  }
+}

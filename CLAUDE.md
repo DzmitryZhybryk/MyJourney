@@ -22,7 +22,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 - **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Самодостаточный uv-проект: backend-команды (`uv`, `make`, `pytest`) запускаются **из `backend/`**, venv — `backend/.venv`. Домены — каталоги в `backend/app/` (каждый: `domain/` `application/` `infra/` `presentation/`), общая инфраструктура — `backend/app/shared/`.
 - **`frontend/`** — Vite/React SPA.
-- **`ops/`** — оркестрация и инфра-конфиги: compose-файлы (общий `base` плюс override dev, prod, e2e), `Caddyfile`, конфиги логирования. Compose запускается через `make`-таргеты (`--project-directory .`), поэтому пути внутри относятся к **корню** репо, а не к `ops/`.
+- **`ops/`** — оркестрация и инфра-конфиги: compose-файлы (общий `base` плюс override dev, prod, e2e), `Caddyfile`, конфиги логирования и Centrifugo. Compose запускается через `make`-таргеты (`--project-directory .`), поэтому пути внутри относятся к **корню** репо, а не к `ops/`.
 - **Корень** — `.env` / `.env.example`, `Makefile`-оркестратор, `CHANGELOG.md`, `docs/`.
 
 ## Commands
@@ -124,4 +124,4 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 - `architecture-reviewer` (глобальный, read-only) судит проект по политике из раздела «Архитектурная политика».
 - Ревью кода — встроенные `/code-review` (баги в диффе) и `/security-review`. Механику ловят `make lint` / `make typecheck`.
 - Планы, задачи, идеи, заметки и технологии на будущее — `.plan/` в корне (сам себя исключает из git),
-  файл на пункт; раскладка и формат — skill `backlog`, сводку по задачам хук показывает при старте сессии.
+  файл на пункт; раскладка и формат — skill `backlog`.

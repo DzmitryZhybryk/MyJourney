@@ -8,21 +8,26 @@
 
 ```
 Интернет ──443/80──▶ Caddy (TLS, reverse-proxy) ─┬─ /v1/*  ▶ app:8000  (FastAPI)
+                                                  ├─ /connection/websocket ▶ centrifugo:8000 (WebSocket)
                                                   └─ /*     ▶ frontend:8080 (nginx + SPA)
                      app/worker ▶ myjourney_pg (Postgres, НЕ виден снаружи)
                      myjourney_pg_backup ▶ pg_dump по расписанию
                      loki/alloy/grafana — логирование (наружу не публикуется)
 ```
 
-- **Наружу открыт только Caddy** (80/443). Postgres/Grafana/Loki/app/frontend — без проброса портов,
-  доступны лишь внутри docker-сети `myjourney-network`.
+- **Наружу открыт только Caddy** (80/443). Postgres/Grafana/Loki/app/frontend/Centrifugo — без проброса портов,
+  доступны лишь внутри docker-сети `myjourney-network`. У Centrifugo снаружи достижима только точка подключения
+  `/connection/websocket`: HTTP API (публикация по ключу `CENTRIFUGO_HTTP_API_KEY`) и `/health` Caddy не проксирует.
+- **Centrifugo** (`ops/centrifugo/config.json`) держит постоянные соединения браузеров. Подключение проверяет сам,
+  по access-токену и открытому ключу `JWT_PUBLIC_KEY`, без запроса к бэкенду.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
 - Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
 
 ## Предпосылки
 
-- **VPS** (рекомендуется тариф от 6 GB RAM: postgres + app + worker + frontend + loki + alloy + grafana + caddy).
+- **VPS** (рекомендуется тариф от 6 GB RAM: postgres + app + worker + frontend + loki + alloy + grafana + caddy +
+  centrifugo; у Centrifugo потолок 256 MiB — `mem_limit` в `ops/docker-compose.base.yaml`).
 - **Домен** с возможностью править DNS.
 - Аккаунт **Resend** для отправки email (верификация домена-отправителя).
 
@@ -93,6 +98,7 @@ cp .env.example .env
 make jwt-keys >> .env     # -> JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (пара ES256, сразу в .env)
 openssl rand -base64 32 | tr '+/' '-_'   # -> CHALLENGE_CODE_ENCRYPTION_KEY
 openssl rand -base64 32   # -> POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD
+openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY
 ```
 
 Обязательно проставь: `ENVIRONMENT=production`, `RELOAD=` (пусто), `POSTGRES_ECHO=false`,
@@ -323,4 +329,8 @@ docker exec -i myjourney_pg sh -c \
 - **Автодеплой упал на `git pull --ff-only`** — на сервере правили tracked-файл руками (например,
   `ops/Caddyfile`). Перед мержем в `main`: `git restore <файл>` на сервере. Сменился только конфиг
   Caddy — `make prod-up` контейнер не пересоздаст, нужен `docker compose ... restart caddy`.
+- **Правка `ops/centrifugo/config.json`** доходит только после рестарта контейнера: `docker compose ... restart
+  centrifugo` (в деве — `make restart`). Перед рестартом проверь конфиг одноразовым контейнером:
+  `docker compose ... run --rm --no-deps centrifugo centrifugo checkconfig --strict`. Не `exec`: после `git pull`
+  работающий контейнер видит прежнюю версию файла до рестарта. Без `--strict` опечатка в ключе молча игнорируется.
 - **Полная остановка** (данные сохраняются): `make prod-down`.

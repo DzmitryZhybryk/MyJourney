@@ -94,3 +94,8 @@ updates:
       - dependency-name: "prodrigestivill/postgres-backup-local"
         update-types:
           - "version-update:semver-major"
+      # Мажор Centrifugo переименовывает ключи конфига: health остаётся зелёным, а подключение по токену
+      # CI на PR в dev не проверяет — сломанный мажор уехал бы зелёным. Мажор — руками, с checkconfig --strict.
+      - dependency-name: "centrifugo/centrifugo"
+        update-types:
+          - "version-update:semver-major"

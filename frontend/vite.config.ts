@@ -2,9 +2,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The default is the dev backend's published port: the dev Vite runs on the host. The e2e stack
-// runs Vite in a container and sets the in-network address explicitly.
+// The defaults are the published ports of the dev backend and Centrifugo: the dev Vite runs on the
+// host. The e2e stack runs Vite in a container and sets the in-network addresses explicitly.
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8050";
+const centrifugoProxyTarget = process.env.CENTRIFUGO_PROXY_TARGET ?? "http://127.0.0.1:8060";
 
 /**
  * Vitest test scope by extension: unit (`*.test.ts`, pure logic) vs component (`*.test.tsx`,
@@ -35,6 +36,10 @@ export default defineConfig({
       "/v1": {
         target: apiProxyTarget,
         changeOrigin: true,
+      },
+      "/connection": {
+        target: centrifugoProxyTarget,
+        ws: true,
       },
     },
   },
