@@ -44,8 +44,8 @@ services:
       - "443:443"
       - "443:443/udp"        # HTTP/3
     environment:
-      DOMAIN: ${DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      DOMAIN: ${DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
       - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data      # выпущенные TLS-сертификаты — НЕ удалять
