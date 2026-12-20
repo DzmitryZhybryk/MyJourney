@@ -10,7 +10,7 @@ alternative, read its file: the alternative may already be rejected.
 | `admin.md` | where admin routes live; admin schemas and names; whose rows an admin route may read; the SPA admin |
 | `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call; how a projection screen edits |
 | `config.md` | how a domain stores, seeds, edits config |
-| `realtime.md` | how the backend reaches the browser; which origins may connect |
+| `realtime.md` | how the backend reaches the browser and a person; message kinds; channel owners; allowed origins |
 | `domains.md` | whether tables of different domains may reference each other; where an HTTP status is decided; what PUT and PATCH answer; how others learn of a change; what an event carries; who builds an event; which Postgres schema a table goes into |
 | `geo.md` | how a city differs from a place; what a journey stores about a city and where names come from; how gazetteer names are stored per language; where gazetteer data comes from and what a provider must allow |
 | `journeys.md` | what one journey record represents; what date a journey carries |
