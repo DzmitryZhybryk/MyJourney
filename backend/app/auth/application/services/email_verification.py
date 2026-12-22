@@ -1,12 +1,12 @@
 import hmac
 from uuid import UUID
 
-from app.auth.application.ports.browser_channel_publisher import AuthBrowserChannelPublisherPort
 from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import VerifyEmailCommand
 from app.auth.application.schemas.results import SendEmailVerificationResult
+from app.auth.application.schemas.signals import AuthSignalTypeEnum, TokenStaleSignal
 from app.auth.domain.entities import ChallengeEntity
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.auth.exceptions import (
@@ -14,6 +14,7 @@ from app.auth.exceptions import (
     ChallengeNotFoundError,
     VerificationCodeInvalidError,
 )
+from app.shared.infra.centrifugo import BrowserChannelPublisherPort, PersonalSignal
 from app.shared.infra.crypto import SecretCipherPort
 from app.shared.infra.procrastinate import TaskBusPort
 from app.shared.versioned_config import ConfigMissingError
@@ -27,7 +28,7 @@ class EmailVerificationService:
         secret_cipher: SecretCipherPort,
         task_bus: TaskBusPort,
         event_publisher: AuthEventPublisherPort,
-        browser_channel_publisher: AuthBrowserChannelPublisherPort,
+        browser_channel_publisher: BrowserChannelPublisherPort,
     ) -> None:
         self._uow = uow
         self._secret_cipher = secret_cipher
@@ -180,5 +181,7 @@ class EmailVerificationService:
             await self._uow.challenge_repository.update_challenge_by_id(challenge_entity)
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(user_credentials_entity)
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
-            await self._browser_channel_publisher.bind_to(self._uow.session).publish_token_stale(user_id)
+            await self._browser_channel_publisher.bind_to(self._uow.session).publish(
+                PersonalSignal(user_id=user_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
+            )
             await self._uow.commit()

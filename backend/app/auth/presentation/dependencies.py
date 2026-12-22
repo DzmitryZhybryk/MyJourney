@@ -12,7 +12,6 @@ from app.auth.application.services.email_verification import EmailVerificationSe
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.exceptions import InvalidRefreshTokenError
 from app.auth.infra.access_token_signer import get_access_token_signer
-from app.auth.infra.browser_channel_publisher import AuthBrowserChannelPublisher
 from app.auth.infra.clients.internal_users_client import InternalUsersClient
 from app.auth.infra.event_publisher import AuthEventPublisher
 from app.auth.infra.uow import AuthUnitOfWork
@@ -60,12 +59,6 @@ def auth_event_publisher_dependency(
     event_publisher: Annotated[EventPublisherPort, Depends(event_publisher_dependency)],
 ) -> AuthEventPublisher:
     return AuthEventPublisher(event_publisher)
-
-
-def auth_browser_channel_publisher_dependency(
-    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
-) -> AuthBrowserChannelPublisher:
-    return AuthBrowserChannelPublisher(browser_channel_publisher)
 
 
 def task_bus_dependency(request: Request) -> TaskBusPort:
@@ -163,10 +156,7 @@ def email_verification_service_dependency(
     secret_cipher: Annotated[SecretCipherPort, Depends(secret_cipher_dependency)],
     task_bus: Annotated[TaskBusPort, Depends(task_bus_dependency)],
     event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
-    browser_channel_publisher: Annotated[
-        AuthBrowserChannelPublisher,
-        Depends(auth_browser_channel_publisher_dependency),
-    ],
+    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> EmailVerificationService:
     return EmailVerificationService(
         uow=uow,
@@ -181,10 +171,7 @@ def account_service_dependency(
     *,
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
     event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
-    browser_channel_publisher: Annotated[
-        AuthBrowserChannelPublisher,
-        Depends(auth_browser_channel_publisher_dependency),
-    ],
+    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> AccountService:
     return AccountService(
         uow=uow,

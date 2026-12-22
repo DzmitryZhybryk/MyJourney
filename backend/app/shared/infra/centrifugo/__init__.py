@@ -1,4 +1,3 @@
-from app.shared.infra.centrifugo.contracts.auth import TokenStaleSignal
 from app.shared.infra.centrifugo.ports import (
     BrowserChannelPublisherPort,
     BrowserChannelTransportPort,
@@ -14,5 +13,4 @@ __all__ = [
     "Publication",
     "SessionBoundBrowserChannelPublisherPort",
     "Signal",
-    "TokenStaleSignal",
 ]

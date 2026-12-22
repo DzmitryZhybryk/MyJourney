@@ -1,7 +1,6 @@
 from types import MappingProxyType
 from uuid import UUID
 
-from app.auth.application.ports.browser_channel_publisher import AuthBrowserChannelPublisherPort
 from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import GetAccountsByIdsCommand, UpdateAccountRoleCommand
@@ -12,6 +11,7 @@ from app.auth.application.schemas.results import (
     GetCurrentAccountResult,
     UpdateAccountRoleResult,
 )
+from app.auth.application.schemas.signals import AuthSignalTypeEnum, TokenStaleSignal
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.permissions import expand_permissions
 from app.auth.domain.role_transitions import ROLE_TRANSITIONS
@@ -21,6 +21,7 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
+from app.shared.infra.centrifugo import BrowserChannelPublisherPort, PersonalSignal
 from app.shared.infra.jwt import PermissionEnum, PermissionRequiredError
 
 
@@ -32,7 +33,7 @@ class AccountService:
         *,
         uow: AuthUnitOfWorkPort,
         event_publisher: AuthEventPublisherPort,
-        browser_channel_publisher: AuthBrowserChannelPublisherPort,
+        browser_channel_publisher: BrowserChannelPublisherPort,
     ) -> None:
         self._uow = uow
         self._event_publisher = event_publisher
@@ -204,7 +205,9 @@ class AccountService:
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(
                 target_account_credentials_entity,
             )
-            await self._browser_channel_publisher.bind_to(self._uow.session).publish_token_stale(account_id)
+            await self._browser_channel_publisher.bind_to(self._uow.session).publish(
+                PersonalSignal(user_id=account_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
+            )
             await self._uow.commit()
 
         return UpdateAccountRoleResult(
