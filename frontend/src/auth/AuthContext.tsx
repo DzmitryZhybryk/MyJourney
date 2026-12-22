@@ -12,6 +12,7 @@ import {
   subscribeAccessToken,
 } from "./tokenStore";
 import { AuthContext, type AuthContextValue } from "./useAuth";
+import { useTokenStaleRefresh } from "./useTokenStaleRefresh";
 import { resetVerifyBannerDismissed } from "./verifyBannerStorage";
 
 // The provider sits at the root but the dialog is opened rarely, and only when logged in. A static
@@ -34,6 +35,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [isBootstrapping, setIsBootstrapping] = useState<boolean>(() => getAccessToken() === null);
   const [verifyDialog, setVerifyDialog] = useState<VerifyDialogState>("never-opened");
   const isAuthenticated = accessToken !== null;
+
+  useTokenStaleRefresh();
 
   useEffect(() => {
     return subscribeAccessToken((token) => setAccessTokenState(token));

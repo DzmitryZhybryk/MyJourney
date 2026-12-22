@@ -5,11 +5,14 @@
  * needs via `server.use(...)` (errors, conflicts) without touching the rest. The server starts and
  * stops in `src/test/setup.ts`.
  *
+ * The WebSocket of the realtime layer goes to `centrifugo`: any component with a session in the tree opens
+ * it, and an unhandled frame fails the test.
+ *
  * Unit tests do not use these: they install their own `fetch` mock via `vi.stubGlobal` and bypass
  * MSW (see `api/client.test.ts`). MSW works only at the component layer, where `fetch` is not replaced.
  */
 
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, ws } from "msw";
 import { setupServer } from "msw/node";
 
 import type {
@@ -255,6 +258,19 @@ export const FEED_YEARS: readonly number[] = [2019, 2021];
 /** What the distance preview handler answers for any pair. */
 export const ESTIMATED_DISTANCE_KM = 1234;
 
+/** Centrifugo of component tests: accepts the connection and every subscription, publishes nothing. */
+export const centrifugo = ws.link(`ws://${location.host}/connection/websocket`);
+
+/**
+ * A reply to one command of the Centrifugo JSON protocol: the same `id`, an empty result under the command's
+ * own key. A connect reply without `ping` keeps the SDK from waiting for server pings.
+ */
+function replyToCentrifugoCommand(command: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { id, ...body } = command;
+  const method = Object.keys(body)[0];
+  return { id, [method]: method === "connect" ? { client: "test-client" } : {} };
+}
+
 export const handlers = [
   http.post("/v1/auth/register/", () => HttpResponse.json(successTokenBody, { status: 201 })),
   http.post("/v1/auth/login/", () => HttpResponse.json(successTokenBody, { status: 200 })),
@@ -359,6 +375,17 @@ export const handlers = [
   }),
   // The account list ignores the query: a test that checks what the page asks for captures the request.
   http.get("/v1/admin/backoffice/accounts/", () => HttpResponse.json(TEST_ACCOUNTS_PAGE)),
+  centrifugo.addEventListener("connection", ({ client }) => {
+    // The SDK batches commands into one frame, one JSON object per line.
+    client.addEventListener("message", (event) => {
+      for (const line of String(event.data).split("\n")) {
+        if (line !== "") {
+          const command = JSON.parse(line) as Readonly<Record<string, unknown>>;
+          client.send(JSON.stringify(replyToCentrifugoCommand(command)));
+        }
+      }
+    });
+  }),
 ];
 
 export const server = setupServer(...handlers);

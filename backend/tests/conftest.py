@@ -39,6 +39,7 @@ _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "CHALLENGE_CODE_ENCRYPTION_KEY": "oh_PRYy2ap1CNNTxWoeJY-mNqAOYdnFYPEB7df0H63k=",
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
+    "CENTRIFUGO_HTTP_API_KEY": "test-centrifugo-key",
     "MEDIA_S3_ENDPOINT_URL": "http://s3.localhost:9050",
     "MEDIA_S3_ACCESS_KEY_ID": "test-access-key",
     "MEDIA_S3_SECRET_ACCESS_KEY": "test-secret-key",

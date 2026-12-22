@@ -4654,6 +4654,21 @@
         ],
         "title": "VideoUploadRules",
         "description": "Правила загрузки вида-видео."
+      },
+      "TokenStaleSignal": {
+        "description": "Учётная запись изменилась: claims в access-токене пользователя устарели, вкладке пора перевыпустить токен.",
+        "properties": {
+          "type": {
+            "const": "auth.token_stale",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TokenStaleSignal",
+        "type": "object"
       }
     },
     "securitySchemes": {

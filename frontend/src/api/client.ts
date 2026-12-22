@@ -8,6 +8,7 @@ const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
 const REFRESH_PATH = "/v1/auth/refresh/";
 const REFRESH_FAILED: RefreshOutcome = { type: "failed" };
+const REFRESH_UNAVAILABLE: RefreshOutcome = { type: "unavailable" };
 // Bounds a request holding the cross-tab refresh lock (refresh, logout). Contract with the backend: its reuse
 // window covers two of these (an aborted request whose rotation committed, then the retry), and its wait for a
 // database connection stays below one, so a starved request fails with a retryable 5xx instead of an abort.
@@ -17,7 +18,7 @@ type RefreshAttempt = RefreshOutcome | { readonly type: "retryable" };
 
 const REFRESH_RETRYABLE: RefreshAttempt = { type: "retryable" };
 
-let pendingRefresh: Promise<boolean> | null = null;
+let pendingRefresh: Promise<RefreshOutcome> | null = null;
 
 /**
  * A 403 for a missing permission is retried once too: the access token lives for minutes, so a
@@ -85,7 +86,7 @@ function sendWithSession(request: Request): Promise<Response> {
 
 /**
  * Calls `/refresh/` directly: the SDK has no `refresh()` (excluded in `openapi-ts.config.ts`), so it
- * offers no way to the endpoint around the cross-tab queue of `ensureRefreshed`.
+ * offers no way to the endpoint around the cross-tab queue of `refreshAccessToken`.
  *
  * The path is a string, not a `Request`: outside a browser (jsdom + undici) a relative URL in
  * the `Request` constructor fails with "Failed to parse URL".
@@ -106,7 +107,7 @@ async function requestAccessToken(): Promise<RefreshOutcome> {
   }
 
   const retry = await attemptRefresh();
-  return retry.type === "retryable" ? REFRESH_FAILED : retry;
+  return retry.type === "retryable" ? REFRESH_UNAVAILABLE : retry;
 }
 
 /**
@@ -150,13 +151,14 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
  * The only way to `/refresh/`: single-flight inside the tab, queued across tabs by
  * `refreshAcrossTabs`. Concurrent callers share one pending promise: 401 retries from `appFetch`,
  * the `AuthContext` bootstrap (including the double effect run under StrictMode), the email
- * verification dialog. Critical because the backend rotates refresh tokens with reuse detection: a
+ * verification dialog, the realtime connection's token getter. Critical because the backend rotates refresh tokens with reuse detection: a
  * `/refresh/` with a cookie another call has just rotated ends this browser's session unless the backend's
  * reuse window forgives it, and an operator may turn that window off.
  *
- * Resolves `true` if a valid session exists (access token stored in `tokenStore`).
+ * On `refreshed` the token is already in `tokenStore`. `unavailable` means the backend was not reached, so the
+ * session may still be alive: a caller that can wait retries instead of ending it.
  */
-export function ensureRefreshed(): Promise<boolean> {
+export function refreshAccessToken(): Promise<RefreshOutcome> {
   if (pendingRefresh !== null) {
     return pendingRefresh;
   }
@@ -164,20 +166,25 @@ export function ensureRefreshed(): Promise<boolean> {
   pendingRefresh = (async () => {
     try {
       const outcome = await refreshAcrossTabs(requestAccessToken);
-      if (outcome.type === "failed") {
-        return false;
+      if (outcome.type === "refreshed") {
+        setAccessToken(outcome.accessToken);
       }
 
-      setAccessToken(outcome.accessToken);
-      return true;
+      return outcome;
     } catch {
-      return false;
+      return REFRESH_UNAVAILABLE;
     } finally {
       pendingRefresh = null;
     }
   })();
 
   return pendingRefresh;
+}
+
+/** `refreshAccessToken` for callers that only need to know whether a session exists now. */
+export async function ensureRefreshed(): Promise<boolean> {
+  const outcome = await refreshAccessToken();
+  return outcome.type === "refreshed";
 }
 
 /**

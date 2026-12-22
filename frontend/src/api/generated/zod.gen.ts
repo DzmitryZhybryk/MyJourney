@@ -725,6 +725,15 @@ export const zGetUploadRulesResponse = z.object({
 });
 
 /**
+ * TokenStaleSignal
+ *
+ * Учётная запись изменилась: claims в access-токене пользователя устарели, вкладке пора перевыпустить токен.
+ */
+export const zTokenStaleSignal = z.object({
+  type: z.literal('auth.token_stale')
+});
+
+/**
  * LoginRequest
  */
 export const zLoginRequestWritable = z.object({

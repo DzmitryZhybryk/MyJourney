@@ -176,6 +176,12 @@ class ResendSettings(BaseModel):
     RESEND_TIMEOUT_SECONDS: float = 10.0
 
 
+class CentrifugoSettings(BaseModel):
+    CENTRIFUGO_HTTP_API_KEY: SecretStr = Field(min_length=1)
+    CENTRIFUGO_API_URL: str = "http://centrifugo:8000/api"
+    CENTRIFUGO_TIMEOUT_SECONDS: float = 5.0
+
+
 class ChallengeSettings(BaseModel):
     CHALLENGE_CODE_ENCRYPTION_KEY: SecretStr
 
@@ -240,6 +246,7 @@ class Settings(
     WebSettings,
     JWTSignerSettings,
     ResendSettings,
+    CentrifugoSettings,
     ChallengeSettings,
     GeoDatasetsSettings,
     MediaStorageSettings,

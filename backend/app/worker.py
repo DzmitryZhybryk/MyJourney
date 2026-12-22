@@ -3,8 +3,8 @@ Worker entrypoint для procrastinate-задач.
 
 Поднимает только те компоненты, которые нужны исполнителю tasks:
 ``SqlAlchemyComponent`` (даёт ``SessionMaker`` задачам, которые пишут в БД),
-``ResendComponent`` (даёт ``EmailTransportPort``), ``MediaStorageComponent``
-(хранилища бакетов media) и ``ProcrastinateComponent``
+``ResendComponent`` (даёт ``EmailTransportPort``), ``CentrifugoComponent``
+(даёт ``BrowserChannelTransportPort``), ``MediaStorageComponent`` (хранилища бакетов media) и ``ProcrastinateComponent``
 (App + подключённые blueprint'ы доменов). Издателя событий нет: задачи воркера событий не публикуют.
 
 Таски получают зависимости из реестра компонентов: он целиком лежит в
@@ -15,7 +15,7 @@ Schema procrastinate worker не трогает: её применяет шаг 
 
 Процесс блокируется в ``run_worker_async`` до SIGTERM/SIGINT; procrastinate
 сам graceful-shutdown'ит in-flight jobs, после чего ``run_components``
-освобождает ресурсы компонентов (psycopg-пул, httpx-пул, клиент S3, пул SQLAlchemy) в обратном порядке.
+освобождает ресурсы компонентов (psycopg-пул, httpx-пулы, клиент S3, пул SQLAlchemy) в обратном порядке.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ import asyncio
 from app.composition.tasks import TASK_BLUEPRINTS
 from app.media.infra.component import MediaStorageComponent
 from app.shared.enums import AppEnvEnum
+from app.shared.infra.centrifugo.component import CentrifugoComponent
 from app.shared.infra.db.postgres.component import SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components
@@ -48,6 +49,7 @@ async def run_worker() -> None:  # pragma: no cover — entry-point обвязк
     components: list[BaseComponent] = [
         SqlAlchemyComponent(settings),
         ResendComponent(settings),
+        CentrifugoComponent(settings),
         MediaStorageComponent(settings),
         ProcrastinateComponent(settings=settings, blueprints=TASK_BLUEPRINTS),
     ]

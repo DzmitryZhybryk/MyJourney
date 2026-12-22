@@ -93,7 +93,7 @@ describe("sdk", () => {
     expect(error).not.toBeInstanceOf(ApiError);
   });
 
-  it("в SDK нет refresh: к /refresh/ ведёт только очередь вкладок ensureRefreshed, а logout на месте", async () => {
+  it("в SDK нет refresh: к /refresh/ ведёт только очередь вкладок refreshAccessToken, а logout на месте", async () => {
     const sdk = await import("./sdk");
 
     expect(sdk).not.toHaveProperty("refresh");
