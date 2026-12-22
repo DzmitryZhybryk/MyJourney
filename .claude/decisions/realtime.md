@@ -67,6 +67,25 @@
 - Rejected: a signal port per domain (until 2026-12-22) — it only filled in a constant over the shared publisher.
 - Source: Centrifugo design review (#96), 2026-12-20; PR #301, 2026-12-22
 
+## A signal is sent by the use case that changes the data, never derived from an integration event
+- `auth.token_stale` is sent only where token claims change (email verification, role change), in the use case's
+  transaction before commit. Registration sends none.
+- Why: an event is a snapshot for other domains and does not say what changed, so a subscriber cannot tell a
+  change of claims from any other change of the account.
+- Rejected: `auth` subscribing to its own `AccountChangedEvent` and signalling from there — a signal on every
+  account change, registration included, with nothing in the snapshot to filter by.
+- Rejected: one shared task subscribed to every domain's events — it would know the rules of all domains.
+- Source: PR #301, 2026-12-21
+
+## A hidden tab does not refresh the token for its connection; a tab catches up after a drop by refreshing
+- `frontend/src/realtime/connection.ts`: a hidden tab asked for a new token disconnects and reconnects when it
+  becomes visible. After a resubscribe `useTokenStaleRefresh` refreshes if the token is still the one held at the
+  drop.
+- Why: a signal carries no data, so a refresh replaces whatever was missed.
+- Rejected: Centrifugo history and recovery for the `signals` channel — a refresh already restores the state.
+- Rejected: every tab refreshing on the SDK's timer, hidden ones included — why not recorded.
+- Source: PR #301, 2026-12-21
+
 ## A closed app is reached through push transports behind a `notifications` port; whether to push is its rule, not a presence check
 - Email now (`shared/infra/email/`), push later. The push implementation is an adapter chosen when push is
   built: own Web Push / FCM / APNs adapters or Centrifugo PRO's push API (paid; it sends through the same

@@ -151,9 +151,9 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
  * The only way to `/refresh/`: single-flight inside the tab, queued across tabs by
  * `refreshAcrossTabs`. Concurrent callers share one pending promise: 401 retries from `appFetch`,
  * the `AuthContext` bootstrap (including the double effect run under StrictMode), the email
- * verification dialog, the realtime connection's token getter. Critical because the backend rotates refresh tokens with reuse detection: a
- * `/refresh/` with a cookie another call has just rotated ends this browser's session unless the backend's
- * reuse window forgives it, and an operator may turn that window off.
+ * verification dialog, the realtime connection's token getter. Critical because the backend rotates refresh
+ * tokens with reuse detection: a `/refresh/` with a cookie another call has just rotated ends this browser's
+ * session unless the backend's reuse window forgives it, and an operator may turn that window off.
  *
  * On `refreshed` the token is already in `tokenStore`. `unavailable` means the backend was not reached, so the
  * session may still be alive: a caller that can wait retries instead of ending it.

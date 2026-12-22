@@ -41,14 +41,15 @@
 - Source: PR #205, 2026-11-08
 
 ## Tabs take turns on `/refresh/` through a Web Lock; the holder broadcasts its outcome, and only a queued tab takes it
-- `api/crossTabRefresh.ts`: the holder posts success or failure on a `BroadcastChannel`; a tab
+- `api/crossTabRefresh.ts`: the holder posts its outcome (`refreshed`, `failed`: the session is over,
+  `unavailable`: the backend was not reached, the session may live) on a `BroadcastChannel`; a tab
   still queued takes it and leaves the queue without a request of its own. The lock and channel
   names are a contract with tabs of an older build: renaming them lets the two refresh in parallel
   again after a deploy.
 - Logout takes the same lock (`runBetweenRefreshes`): it waits for a refresh in flight in any tab and
   revokes the cookie that refresh left behind, so the refresh's token cannot revive the tab after it.
 - The generated SDK has no `/refresh/` operation (excluded in `openapi-ts.config.ts`, pinned by
-  `sdk.test.ts`): `ensureRefreshed` is the only way to it. `logout` stays generated.
+  `sdk.test.ts`): `refreshAccessToken` (`ensureRefreshed` for a yes/no answer) is the only way to it. `logout` stays generated.
 - Why: backend reuse detection ends the session all tabs of the browser share when a tab presents the
   cookie another tab has just rotated, unless the backend's reuse window forgives it, and an operator may
   set that window to 0; tabs opened together hit it. Even forgiven, each parallel tab costs a rotation.

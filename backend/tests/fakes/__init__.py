@@ -1,6 +1,7 @@
 """
 Переиспользуемые in-memory фейки, модуль на владельца порта: домен (``auth``, ``backoffice``, ``geo``,
-``journeys``, ``media``, ``users``) или shared-вертикаль (``crypto``, ``di``, ``email``, ``events``, ``procrastinate``).
+``journeys``, ``media``, ``users``) или shared-вертикаль (``centrifugo``, ``crypto``, ``di``, ``email``, ``events``,
+``procrastinate``).
 """
 
 from tests.fakes.auth import (
@@ -14,6 +15,7 @@ from tests.fakes.auth import (
     FakeUsersClient,
 )
 from tests.fakes.backoffice import AccountsPageQuery, FakeAccountRepository, FakeBackofficeUnitOfWork
+from tests.fakes.centrifugo import FakeBrowserChannelTransport
 from tests.fakes.crypto import FakeSaltedHasher
 from tests.fakes.di import FakeComponent
 from tests.fakes.email import FakeEmailTransport
@@ -32,6 +34,7 @@ __all__ = [
     "FakeAuthSessionRepository",
     "FakeAuthUnitOfWork",
     "FakeBackofficeUnitOfWork",
+    "FakeBrowserChannelTransport",
     "FakeChallengeRepository",
     "FakeCitiesClient",
     "FakeCityRepository",

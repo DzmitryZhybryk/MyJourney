@@ -23,7 +23,7 @@ from app.auth.exceptions import (
 from app.shared.events import AccountChangedEvent
 from app.shared.infra.jwt import PermissionRequiredError
 from tests.builders import ADMIN_ID, TARGET_ACCOUNT_ID, make_user_credentials
-from tests.fakes import FakeAuthUnitOfWork, FakeEventPublisher, FakeUserCredentialsRepository
+from tests.fakes import FakeAuthUnitOfWork, FakeEventPublisher, FakeTaskBus, FakeUserCredentialsRepository
 
 _PROMOTE: Final[UpdateAccountRoleCommand] = UpdateAccountRoleCommand(role=UserRoleEnum.ADMIN, expected_version=1)
 
@@ -145,6 +145,26 @@ async def test_update_account_role_promotes_target_stores_publishes_and_commits(
         ),
     ]
     fake_auth_uow.commit_mock.assert_awaited_once()
+
+
+async def test_update_account_role_signals_token_stale_to_target_account(
+    account_service: AccountService,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_task_bus: FakeTaskBus,
+    fake_auth_uow: FakeAuthUnitOfWork,
+) -> None:
+    """Сигнал «токен устарел» уходит тому, чью роль сменили, а не админу, и ставится в сессии UoW."""
+    await fake_user_credentials_repository.insert_user_credentials(
+        make_user_credentials(user_id=ADMIN_ID, role=UserRoleEnum.ADMIN),
+    )
+    await fake_user_credentials_repository.insert_user_credentials(make_user_credentials(user_id=TARGET_ACCOUNT_ID))
+
+    await account_service.update_account_role(user_id=ADMIN_ID, account_id=TARGET_ACCOUNT_ID, command=_PROMOTE)
+
+    assert fake_task_bus.bound_session is fake_auth_uow.session
+    assert [deferred.kwargs for deferred in fake_task_bus.bound.deferred] == [
+        {"channel": f"signals:#{TARGET_ACCOUNT_ID}", "data": {"type": "auth.token_stale"}},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -299,9 +319,10 @@ async def test_update_account_role_same_role_returns_current_state_without_write
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_event_publisher: FakeEventPublisher,
+    fake_task_bus: FakeTaskBus,
     fake_auth_uow: FakeAuthUnitOfWork,
 ) -> None:
-    """Цель уже в этой роли → её роль и версия как есть: версия не растёт, события и коммита нет."""
+    """Цель уже в этой роли → её роль и версия как есть: версия не растёт, нет ни события, ни сигнала, ни коммита."""
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(user_id=ADMIN_ID, role=UserRoleEnum.ADMIN),
     )
@@ -318,4 +339,5 @@ async def test_update_account_role_same_role_returns_current_state_without_write
     assert result == UpdateAccountRoleResult(role=UserRoleEnum.ADMIN, version=4)
     assert fake_user_credentials_repository.by_user_id[TARGET_ACCOUNT_ID].version == 4
     assert fake_event_publisher.bound.published == []
+    assert fake_task_bus.bound.deferred == []
     fake_auth_uow.commit_mock.assert_not_awaited()
