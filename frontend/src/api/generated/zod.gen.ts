@@ -98,15 +98,6 @@ export const zGetCityNamesResponse = z.object({
 });
 
 /**
- * GetCurrentAccountResponse
- */
-export const zGetCurrentAccountResponse = z.object({
-  email: z.string(),
-  username: z.string(),
-  emailVerified: z.boolean()
-});
-
-/**
  * GetCurrentUserResponse
  *
  * Профиль текущего пользователя.
@@ -623,6 +614,16 @@ export const zAdminUpdateAccountRoleRequest = z.strictObject({
 export const zAdminUpdateAccountRoleResponse = z.object({
   role: zUserRoleEnum,
   version: z.int()
+});
+
+/**
+ * GetCurrentAccountResponse
+ */
+export const zGetCurrentAccountResponse = z.object({
+  email: z.string(),
+  username: z.string(),
+  emailVerified: z.boolean(),
+  role: zUserRoleEnum
 });
 
 /**

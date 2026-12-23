@@ -404,6 +404,7 @@ export type GetCurrentAccountResponse = {
    * Emailverified
    */
   emailVerified: boolean;
+  role: UserRoleEnum;
 };
 
 /**

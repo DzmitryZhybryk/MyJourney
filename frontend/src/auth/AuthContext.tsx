@@ -36,7 +36,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [verifyDialog, setVerifyDialog] = useState<VerifyDialogState>("never-opened");
   const isAuthenticated = accessToken !== null;
 
-  useTokenStaleRefresh();
+  useTokenStaleRefresh(isAuthenticated);
 
   useEffect(() => {
     return subscribeAccessToken((token) => setAccessTokenState(token));

@@ -6,7 +6,6 @@ import { subscribeToPersonalSignals } from "./connection";
 export interface SignalHandlers<T> {
   readonly onSignal: (signal: T) => void;
   readonly onSubscribed?: (context: { readonly isResubscribe: boolean }) => void;
-  readonly onInterrupted?: () => void;
 }
 
 /**
@@ -32,7 +31,6 @@ export function useSignal<S extends z.ZodMiniType>(schema: S, handlers: SignalHa
           }
         },
         onSubscribed: (context) => handlersRef.current.onSubscribed?.(context),
-        onInterrupted: () => handlersRef.current.onInterrupted?.(),
       }),
     [schema],
   );

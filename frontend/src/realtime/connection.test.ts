@@ -16,15 +16,13 @@ const cleanups: (() => void)[] = [];
 function listenToPersonalSignals() {
   const received: unknown[] = [];
   const subscribed: boolean[] = [];
-  const onInterrupted = vi.fn<() => void>();
   cleanups.push(
     subscribeToPersonalSignals({
       onPublication: (data) => received.push(data),
       onSubscribed: ({ isResubscribe }) => subscribed.push(isResubscribe),
-      onInterrupted,
     }),
   );
-  return { received, subscribed, onInterrupted };
+  return { received, subscribed };
 }
 
 /** Answers `/refresh/` with `respond` and counts the requests. */
@@ -159,16 +157,15 @@ describe("подписки", () => {
     );
   });
 
-  it("после обрыва сообщает слушателю о разрыве и о повторной подписке", async () => {
+  it("после обрыва сообщает слушателю о повторной подписке", async () => {
     const centrifugo = installCentrifugo();
     setAccessToken(makeAccessToken({ sub: "user-1" }));
-    const { subscribed, onInterrupted } = listenToPersonalSignals();
+    const { subscribed } = listenToPersonalSignals();
     await vi.waitFor(() => expect(subscribed).toEqual([false]), WAIT);
 
     centrifugo.dropConnections();
 
     await vi.waitFor(() => expect(subscribed).toEqual([false, true]), WAIT);
-    expect(onInterrupted).toHaveBeenCalledOnce();
   });
 });
 

@@ -159,6 +159,7 @@ export function makeToken(payload: Readonly<Record<string, unknown>>): string {
 type TokenClaims = {
   sub?: string;
   email_verified?: boolean;
+  role?: string;
   exp?: number;
 };
 
@@ -170,6 +171,7 @@ export function makeAccessToken(claims: TokenClaims = {}): string {
   return makeToken({
     sub: claims.sub ?? "user-test",
     email_verified: claims.email_verified ?? true,
+    role: claims.role ?? "user",
     exp: claims.exp ?? 4_102_444_800, // 2100-01-01, safely in the future
   });
 }
@@ -186,11 +188,15 @@ export const TEST_CURRENT_USER: GetCurrentUserResponse = {
   marketingEmailsConsent: false,
 };
 
-/** Current account (`/v1/auth/me/`): login data shown in the header menu and on the profile page. */
+/**
+ * Current account (`/v1/auth/me/`). Agrees with the default claims of `makeAccessToken`: under the real
+ * `AuthProvider` a difference sends the tab to `/refresh/`.
+ */
 export const TEST_CURRENT_ACCOUNT: GetCurrentAccountResponse = {
   email: "traveler@example.com",
   username: "traveler_42",
   emailVerified: true,
+  role: "user",
 };
 
 const successTokenBody = { accessToken: TEST_ACCESS_TOKEN, tokenType: "bearer" };

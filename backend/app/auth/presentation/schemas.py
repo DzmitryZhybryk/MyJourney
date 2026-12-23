@@ -2,6 +2,7 @@ from typing import Annotated, Self
 
 from pydantic import ConfigDict, EmailStr, Field, SecretStr, StringConstraints, model_validator
 
+from app.auth.domain.enums import UserRoleEnum
 from app.auth.exceptions import TermsNotAcceptedError
 from app.shared.schemas.base import CamelModel
 
@@ -86,6 +87,7 @@ class GetCurrentAccountResponse(CamelModel):
     email: str
     username: str
     email_verified: bool
+    role: UserRoleEnum
 
 
 class SendEmailVerificationResponse(CamelModel):

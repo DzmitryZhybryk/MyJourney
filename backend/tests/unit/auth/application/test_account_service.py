@@ -29,23 +29,25 @@ _PROMOTE: Final[UpdateAccountRoleCommand] = UpdateAccountRoleCommand(role=UserRo
 
 
 @pytest.mark.parametrize(
-    ("email_verified_at", "expected_email_verified"),
+    ("email_verified_at", "expected_email_verified", "role"),
     [
-        (None, False),
-        (dt.datetime(2026, 1, 1, tzinfo=dt.UTC), True),
+        (None, False, UserRoleEnum.USER),
+        (dt.datetime(2026, 1, 1, tzinfo=dt.UTC), True, UserRoleEnum.ADMIN),
     ],
 )
-async def test_get_current_account_returns_login_identifiers(
+async def test_get_current_account_returns_account(
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     email_verified_at: dt.datetime | None,
     expected_email_verified: bool,
+    role: UserRoleEnum,
 ) -> None:
-    """Email, username и статус подтверждения email учётной записи."""
+    """Email, username, статус подтверждения email и роль учётной записи."""
     user_credentials_entity = make_user_credentials(
         email="neo@example.com",
         username="neo",
         email_verified_at=email_verified_at,
+        role=role,
     )
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
 
@@ -55,6 +57,7 @@ async def test_get_current_account_returns_login_identifiers(
         email="neo@example.com",
         username="neo",
         email_verified=expected_email_verified,
+        role=role,
     )
 
 

@@ -3624,13 +3624,17 @@
           "emailVerified": {
             "type": "boolean",
             "title": "Emailverified"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRoleEnum"
           }
         },
         "type": "object",
         "required": [
           "email",
           "username",
-          "emailVerified"
+          "emailVerified",
+          "role"
         ],
         "title": "GetCurrentAccountResponse"
       },

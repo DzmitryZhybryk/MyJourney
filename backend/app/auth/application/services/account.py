@@ -41,10 +41,11 @@ class AccountService:
 
     async def get_current_account(self, user_id: UUID) -> GetCurrentAccountResult:
         """
-        Возвращает email, username и статус подтверждения email текущего пользователя.
+        Возвращает email, username, статус подтверждения email и роль текущего пользователя.
 
         Scenarios:
             - username и email на странице профиля и email в меню профиля в шапке
+            - открытая вкладка сверяет с ними свой access-токен: сигнал о смене мог до неё не дойти
 
         Args:
             user_id: Идентификатор пользователя из access-токена.
@@ -66,6 +67,7 @@ class AccountService:
             email=user_credentials_entity.email,
             username=user_credentials_entity.username,
             email_verified=user_credentials_entity.is_email_verified,
+            role=user_credentials_entity.role,
         )
 
     async def get_accounts_by_ids(self, command: GetAccountsByIdsCommand) -> GetAccountsByIdsResult:

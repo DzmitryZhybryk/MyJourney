@@ -10,7 +10,6 @@ const CONNECTION_PATH = "/connection/websocket";
 export interface ChannelHandlers {
   readonly onPublication: (data: unknown) => void;
   readonly onSubscribed?: (context: { readonly isResubscribe: boolean }) => void;
-  readonly onInterrupted?: () => void;
 }
 
 export interface SubscribeOptions {
@@ -24,18 +23,13 @@ interface ChannelState {
   hasSubscribed: boolean;
 }
 
-interface LoadedClient {
-  readonly sdk: typeof import("centrifuge");
-  readonly client: Centrifuge;
-}
-
 type Unsubscribe = () => void;
 
 const NOOP: Unsubscribe = () => {};
 
 const channels = new Map<string, ChannelState>();
 const personalListeners = new Map<ChannelHandlers, Unsubscribe>();
-let loaded: LoadedClient | null = null;
+let loaded: Centrifuge | null = null;
 let loading: Promise<void> | null = null;
 let isWatchingSession = false;
 let currentSub: string | null = null;
@@ -117,7 +111,7 @@ function handleTokenChange(token: string | null): void {
     return;
   }
 
-  const { client } = loaded;
+  const client = loaded;
   // Channels change while disconnected, so the next connection subscribes only the new account's ones.
   client.disconnect();
   client.setToken("");
@@ -137,7 +131,7 @@ function handleTokenChange(token: string | null): void {
 function handleVisibilityChange(): void {
   if (document.visibilityState === "visible" && isParked && loaded !== null && currentSub !== null) {
     isParked = false;
-    loaded.client.connect();
+    loaded.connect();
   }
 }
 
@@ -149,9 +143,8 @@ function loadClient(): void {
   loading = import("centrifuge")
     .then((sdk) => {
       const client = new sdk.Centrifuge(connectionUrl(), { getToken: () => getConnectionToken(sdk) });
-      const loadedClient = { sdk, client };
-      loaded = loadedClient;
-      channels.forEach((state, channel) => attach(loadedClient, channel, state));
+      loaded = client;
+      channels.forEach((state, channel) => attach(client, channel, state));
       handleTokenChange(getAccessToken());
     })
     // Live updates are an extra: without the chunk the app works, and the next login tries again.
@@ -179,7 +172,7 @@ async function getConnectionToken(sdk: typeof import("centrifuge")): Promise<str
   if (document.visibilityState === "hidden") {
     isParked = true;
     // A disconnect during getToken makes the SDK drop this attempt and ignore the rejection below.
-    loaded?.client.disconnect();
+    loaded?.disconnect();
     throw new Error("Connection parked while the tab is hidden");
   }
 
@@ -202,7 +195,7 @@ function isExpired(token: string): boolean {
   return claims === null || claims.exp * 1000 <= Date.now();
 }
 
-function attach({ sdk, client }: LoadedClient, channel: string, state: ChannelState): void {
+function attach(client: Centrifuge, channel: string, state: ChannelState): void {
   const subscription = client.newSubscription(channel, state.getToken ? { getToken: state.getToken } : {});
   subscription.on("publication", (context) => {
     state.listeners.forEach((listener) => listener.onPublication(context.data));
@@ -211,11 +204,6 @@ function attach({ sdk, client }: LoadedClient, channel: string, state: ChannelSt
     const isResubscribe = state.hasSubscribed;
     state.hasSubscribed = true;
     state.listeners.forEach((listener) => listener.onSubscribed?.({ isResubscribe }));
-  });
-  subscription.on("subscribing", (context) => {
-    if (context.code === sdk.subscribingCodes.transportClosed) {
-      state.listeners.forEach((listener) => listener.onInterrupted?.());
-    }
   });
   subscription.subscribe();
   state.subscription = subscription;
@@ -227,6 +215,6 @@ function detach(state: ChannelState): void {
   }
 
   state.subscription.unsubscribe();
-  loaded.client.removeSubscription(state.subscription);
+  loaded.removeSubscription(state.subscription);
   state.subscription = null;
 }
