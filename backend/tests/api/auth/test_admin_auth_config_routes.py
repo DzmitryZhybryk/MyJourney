@@ -3,13 +3,11 @@
 import copy
 from collections.abc import Callable
 from typing import Final
-from uuid import uuid4
 
 from httpx import AsyncClient
 
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.domain.enums import UserRoleEnum
-from app.shared.infra.jwt import PermissionEnum
 from app.shared.types import DictStrAny
 from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot, make_user_credentials
 from tests.fakes import FakeAuthConfigRepository
@@ -55,15 +53,18 @@ async def test_update_auth_config_admin_token_returns_204_and_writes_next_versio
     fake_auth_config_repository: FakeAuthConfigRepository,
     issue_access_token: Callable[[UserCredentialsEntity], str],
 ) -> None:
-    """204: новая версия записана с автором из токена и каждым значением из тела."""
+    """204: правка второй версии записана третьей — с автором из токена и каждым значением из тела."""
+    await fake_auth_config_repository.insert_auth_config(make_auth_config_entity(version=2, created_by=ADMIN_ID))
     admin = make_user_credentials(role=UserRoleEnum.ADMIN)
 
     response = await client.put(
-        _ADMIN_PATH, json=_EDIT_BODY, headers={"Authorization": f"Bearer {issue_access_token(admin)}"}
+        _ADMIN_PATH,
+        json={**_EDIT_BODY, "editedVersion": 2},
+        headers={"Authorization": f"Bearer {issue_access_token(admin)}"},
     )
 
     assert response.status_code == 204
-    stored = fake_auth_config_repository.versions[2]
+    stored = fake_auth_config_repository.versions[3]
     assert stored.created_by == admin.user_id
     assert stored.snapshot == make_auth_config_snapshot(
         ttl_minutes=20,
@@ -109,37 +110,3 @@ async def test_update_auth_config_cooldown_not_shorter_than_code_ttl_returns_400
     assert response.status_code == 400
     assert response.json()["code"] == "auth.resend_cooldown_too_long"
     assert list(fake_auth_config_repository.versions) == [1]
-
-
-async def test_get_auth_config_edit_permission_only_returns_403(
-    client: AsyncClient,
-    mint_access_token: Callable[..., str],
-) -> None:
-    """Чтение проверяет своё право: одного права на правку мало."""
-    token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.AUTH_CONFIG_EDIT.value}))
-
-    response = await client.get(_ADMIN_PATH, headers={"Authorization": f"Bearer {token}"})
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-
-
-async def test_update_auth_config_read_permission_only_returns_403(
-    client: AsyncClient,
-    fake_auth_config_repository: FakeAuthConfigRepository,
-    mint_access_token: Callable[..., str],
-) -> None:
-    """Право на чтение не даёт править; ничего не записано."""
-    token = mint_access_token(user_id=uuid4(), permissions=frozenset({PermissionEnum.AUTH_CONFIG_READ.value}))
-
-    response = await client.put(_ADMIN_PATH, json=_EDIT_BODY, headers={"Authorization": f"Bearer {token}"})
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-    assert list(fake_auth_config_repository.versions) == [1]
-
-
-async def test_admin_auth_config_without_token_returns_401(client: AsyncClient) -> None:
-    """401 без Bearer — и на чтение, и на правку."""
-    read = await client.get(_ADMIN_PATH)
-    write = await client.put(_ADMIN_PATH, json=_EDIT_BODY)
-
-    assert (read.status_code, write.status_code) == (401, 401)

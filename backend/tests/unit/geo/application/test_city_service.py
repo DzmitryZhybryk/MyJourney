@@ -35,6 +35,22 @@ async def test_search_cities_maps_candidate_fields(
     assert fake_geo_uow.transactions_started == 1
 
 
+async def test_search_cities_returns_at_most_limit(
+    city_service: CityService,
+    fake_city_repository: FakeCityRepository,
+) -> None:
+    """Лимит из команды доходит до запроса: кандидатов не больше него."""
+    fake_city_repository.cities.extend(
+        [make_city(en="Moscow", population=10_000_000), make_city(en="Mostar", population=100_000)]
+    )
+
+    result = await city_service.search_cities(
+        SearchCitiesCommand(search_text="Mos", language=LanguageEnum.EN, limit=1),
+    )
+
+    assert [item.name for item in result.items] == ["Moscow"]
+
+
 async def test_search_cities_resolves_names_under_language_and_flags_missing(
     city_service: CityService,
     fake_city_repository: FakeCityRepository,

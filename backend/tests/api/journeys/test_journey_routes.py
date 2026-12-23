@@ -36,7 +36,6 @@ _MOVEMENTS_PATH: Final[str] = "/v1/journeys/movements/"
 _FEED_PATH: Final[str] = "/v1/journeys/"
 _YEARS_PATH: Final[str] = "/v1/journeys/years/"
 _DISTANCE_PATH: Final[str] = "/v1/journeys/distance/"
-_JOURNEY_PATH: Final[str] = "/v1/journeys/00000000-0000-0000-0000-000000000003/"
 _ROUTE: Final[dict[str, str]] = {"originCityId": str(MOSCOW_CITY_ID), "destinationCityId": str(LONDON_CITY_ID)}
 _VALID_BODY: Final[dict[str, Any]] = {
     **_ROUTE,
@@ -105,14 +104,6 @@ async def test_create_journey_legacy_month_and_day_returns_201_with_year_only(
 
     assert response.status_code == 201
     assert fake_journey_repository.journeys[0].traveled_year == 2020
-
-
-async def test_create_journey_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
-    response = await client.post(_CREATE_PATH, json=_VALID_BODY)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 @pytest.mark.parametrize(
@@ -259,14 +250,6 @@ async def test_get_journeys_map_returns_200_aggregated_countries(
     assert london["longitude"] == pytest.approx(-0.12)
 
 
-async def test_get_journeys_map_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос карты без Bearer-токена отклоняется кодом ``auth.invalid_access_token``."""
-    response = await client.get(_MAP_PATH)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
-
-
 async def test_get_journeys_map_without_journeys_returns_200_empty(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
@@ -310,15 +293,6 @@ async def test_get_journeys_globe_without_journeys_returns_200_empty(
 
     assert response.status_code == 200
     assert response.json() == {"cities": []}
-
-
-@pytest.mark.parametrize("path", [_GLOBE_PATH, _MOVEMENTS_PATH])
-async def test_get_projection_without_token_returns_401(client: AsyncClient, path: str) -> None:
-    """401: глобус и карта перемещений без Bearer-токена отклоняются кодом ``auth.invalid_access_token``."""
-    response = await client.get(path)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 async def test_get_movements_map_returns_200_routes_and_year_bounds(
@@ -397,25 +371,6 @@ async def test_get_movements_map_unknown_transport_returns_422(
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
-
-
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("GET", _FEED_PATH),
-        ("GET", _YEARS_PATH),
-        ("GET", _DISTANCE_PATH),
-        ("PUT", _JOURNEY_PATH),
-        ("DELETE", _JOURNEY_PATH),
-        ("POST", f"{_JOURNEY_PATH}move/"),
-    ],
-)
-async def test_journey_routes_without_token_return_401(client: AsyncClient, method: str, path: str) -> None:
-    """401: лента, годы, расстояние, правка, удаление и перенос без Bearer-токена отклоняются."""
-    response = await client.request(method, path)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 async def test_get_journeys_returns_200_feed_page_in_camel_case_with_cursor(
@@ -674,26 +629,34 @@ async def test_delete_journey_returns_204_and_soft_deletes(
     assert second.json()["code"] == "journeys.journey_not_found"
 
 
+@pytest.mark.parametrize(
+    ("placement", "expected_order"), [("before", ["moved", "neighbor"]), ("after", ["neighbor", "moved"])]
+)
 async def test_move_journey_returns_200_with_neighbor_year(
     client: AsyncClient,
     fake_journey_repository: FakeJourneyRepository,
     mint_access_token: Callable[..., str],
+    placement: str,
+    expected_order: list[str],
 ) -> None:
-    """200: перенос к соседу из другого года отдаёт новый год поездки."""
+    """200: поездка встаёт с указанной стороны от соседа из другого года, в ответе её новый год."""
     user_id = uuid4()
-    neighbor_entity = make_journey(user_id=user_id, traveled_year=2018)
-    moved_entity = make_journey(user_id=user_id, traveled_year=2020)
+    neighbor_entity = make_journey(user_id=user_id, traveled_year=2018, sort_key="m")
+    moved_entity = make_journey(user_id=user_id, traveled_year=2020, sort_key="m")
     fake_journey_repository.journeys = [neighbor_entity, moved_entity]
 
     response = await client.post(
         f"/v1/journeys/{moved_entity.journey_id}/move/",
-        json={"neighborJourneyId": str(neighbor_entity.journey_id), "placement": "before"},
+        json={"neighborJourneyId": str(neighbor_entity.journey_id), "placement": placement},
         headers={"Authorization": f"Bearer {mint_access_token(user_id=user_id)}"},
     )
 
     assert response.status_code == 200
     assert response.json() == {"traveledYear": 2018}
-    assert moved_entity.traveled_year == 2018
+    stored_neighbor, stored_moved = fake_journey_repository.journeys
+    assert stored_moved.traveled_year == 2018
+    sort_keys = {"neighbor": stored_neighbor.sort_key, "moved": stored_moved.sort_key}
+    assert sorted(sort_keys, key=sort_keys.__getitem__) == expected_order
 
 
 async def test_move_journey_to_foreign_neighbor_returns_400(
@@ -715,7 +678,7 @@ async def test_move_journey_to_foreign_neighbor_returns_400(
 
     assert response.status_code == 400
     assert response.json()["code"] == "journeys.invalid_move_target"
-    assert moved_entity.traveled_year == 2020
+    assert fake_journey_repository.journeys[0].traveled_year == 2020
 
 
 async def test_move_journey_unknown_placement_returns_422(

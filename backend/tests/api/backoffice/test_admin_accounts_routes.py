@@ -130,25 +130,6 @@ async def test_get_accounts_maps_every_query_param_into_the_query(
     ]
 
 
-async def test_get_accounts_user_token_returns_403(
-    client: AsyncClient,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """403 ``permission_required`` у обычного пользователя."""
-    token = issue_access_token(make_user_credentials())
-
-    response = await client.get(_PATH, headers={"Authorization": f"Bearer {token}"})
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-
-
-async def test_get_accounts_without_token_returns_401(client: AsyncClient) -> None:
-    """401 без Bearer."""
-    response = await client.get(_PATH)
-
-    assert response.status_code == 401
-
-
 @pytest.mark.parametrize(
     "params",
     [

@@ -8,7 +8,7 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.shared.settings import PostgresSettings
 
-_EMPTY_DATABASE: Final[str] = "migrations_check"
+_EMPTY_DATABASE: Final[str] = "empty_database"
 
 
 @pytest.fixture
@@ -17,10 +17,10 @@ def empty_database_settings(
     postgres_settings: PostgresSettings,
 ) -> Iterator[PostgresSettings]:
     """
-    ``PostgresSettings`` на пустую базу в том же контейнере — для прогона миграций с нуля.
+    ``PostgresSettings`` на пустую базу в том же контейнере, свою на каждый тест.
 
-    Своя база, а не общая: на общей миграции уже накатаны, а тесту нужен прогон с нуля и откат до base; схема
-    procrastinate, которую кладёт сюда тест, в общую базу попасть не должна.
+    На общей базе миграции уже накатаны, а схеме procrastinate там не место: её таблицы не входят в TRUNCATE
+    между тестами и пережили бы тест, который их создал.
     """
     admin_engine = create_engine(_postgres_container.get_connection_url(), isolation_level="AUTOCOMMIT")
     try:

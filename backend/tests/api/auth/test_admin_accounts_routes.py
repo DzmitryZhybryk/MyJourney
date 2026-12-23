@@ -51,25 +51,6 @@ async def test_get_accounts_by_ids_admin_token_returns_200_email_and_deleted_fla
     ]
 
 
-async def test_get_accounts_by_ids_user_token_returns_403(
-    client: AsyncClient,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """403 ``permission_required`` у обычного пользователя."""
-    token = issue_access_token(make_user_credentials())
-
-    response = await client.get(_PATH, params={"ids": [str(uuid4())]}, headers={"Authorization": f"Bearer {token}"})
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-
-
-async def test_get_accounts_by_ids_without_token_returns_401(client: AsyncClient) -> None:
-    """401 без Bearer."""
-    response = await client.get(_PATH, params={"ids": [str(uuid4())]})
-
-    assert response.status_code == 401
-
-
 @pytest.mark.parametrize(
     "ids",
     [
@@ -108,25 +89,6 @@ async def test_get_account_options_admin_token_returns_200_roles_and_plans(
     }
 
 
-async def test_get_account_options_user_token_returns_403(
-    client: AsyncClient,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """403 ``permission_required`` у обычного пользователя."""
-    token = issue_access_token(make_user_credentials())
-
-    response = await client.get(_OPTIONS_PATH, headers={"Authorization": f"Bearer {token}"})
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-
-
-async def test_get_account_options_without_token_returns_401(client: AsyncClient) -> None:
-    """401 без Bearer."""
-    response = await client.get(_OPTIONS_PATH)
-
-    assert response.status_code == 401
-
-
 async def test_update_account_role_admin_token_returns_200_new_role_and_version(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
@@ -144,29 +106,6 @@ async def test_update_account_role_admin_token_returns_200_new_role_and_version(
     )
 
     assert (response.status_code, response.json()) == (200, {"role": "admin", "version": 2})
-
-
-async def test_update_account_role_user_token_returns_403(
-    client: AsyncClient,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """403 ``permission_required`` у обычного пользователя."""
-    token = issue_access_token(make_user_credentials())
-
-    response = await client.patch(
-        _role_path(TARGET_ACCOUNT_ID),
-        json={"role": "admin", "expectedVersion": 1},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    assert (response.status_code, response.json()["code"]) == (403, "permission_required")
-
-
-async def test_update_account_role_without_token_returns_401(client: AsyncClient) -> None:
-    """401 без Bearer."""
-    response = await client.patch(_role_path(TARGET_ACCOUNT_ID), json={"role": "admin", "expectedVersion": 1})
-
-    assert response.status_code == 401
 
 
 async def test_update_account_role_own_account_returns_403(

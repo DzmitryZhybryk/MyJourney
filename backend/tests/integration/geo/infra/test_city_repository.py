@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -126,6 +126,17 @@ async def test_search_cities_by_name_puts_cities_without_population_last(db_sess
     cities = await CityRepository(db_session).search_cities_by_name(search_text="Mo", limit=10)
 
     assert [city_entity.city_id for city_entity in cities] == [town_id, unknown_id]
+
+
+async def test_search_cities_by_name_equal_population_orders_by_external_id(db_session: AsyncSession) -> None:
+    """Одинаковое население → порядок по ``external_id``, а не по порядку строк в таблице."""
+    cities_in_reverse = [make_city_model(city_id=UUID(int=number), en="Springfield") for number in (3, 2, 1)]
+    db_session.add_all(cities_in_reverse)
+    await db_session.commit()
+
+    cities = await CityRepository(db_session).search_cities_by_name(search_text="Spring", limit=10)
+
+    assert [city_entity.city_id for city_entity in cities] == [UUID(int=1), UUID(int=2), UUID(int=3)]
 
 
 async def test_find_cities_by_ids_returns_only_existing(db_session: AsyncSession) -> None:

@@ -1,11 +1,12 @@
 import asyncio
+import datetime as dt
 from typing import Final
 from uuid import UUID, uuid4
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.journeys.application.ports.journey_repository import JourneyFilters, JourneyOrderScope
 from app.journeys.domain.entities import JourneyEntity
@@ -45,7 +46,10 @@ async def _insert(db_session: AsyncSession, *journey_entities: JourneyEntity) ->
     return repository
 
 
-async def test_insert_journey_persists_snapshot(db_session: AsyncSession) -> None:
+async def test_insert_journey_persists_snapshot(
+    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Поездка ложится плоским снимком: города, страны, координаты, год, ``distance_km``."""
     user_id = uuid4()
     journey_entity = make_journey(
@@ -54,10 +58,11 @@ async def test_insert_journey_persists_snapshot(db_session: AsyncSession) -> Non
         traveled_year=2020,
     )
 
-    await JourneyRepository(db_session).insert_journey(journey_entity)
-    await db_session.commit()
+    await _insert(db_session, journey_entity)
 
-    journey_model = (await db_session.execute(sa.select(Journey))).scalar_one()
+    async with session_factory() as reader:
+        journey_model = (await reader.scalars(sa.select(Journey))).one()
+
     assert journey_model.id == journey_entity.journey_id
     assert journey_model.user_id == user_id
     assert journey_model.origin_city_id == MOSCOW_CITY_ID
@@ -469,12 +474,19 @@ async def test_unique_sort_key_index_ignores_deleted_rows(db_session: AsyncSessi
 
 
 async def test_lock_sort_keys_serializes_concurrent_inserts_into_one_year(
+    db_engine: AsyncEngine,
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Две параллельные вставки в один год: вторая ждёт блокировку первой и получает ключ после её ключа."""
+    """Две параллельные вставки в один год: вторая ждёт commit первой и получает ключ после её ключа."""
     user_id = uuid4()
     scope = JourneyOrderScope(user_id=user_id, traveled_year=2020)
-    async with session_factory() as first_session, session_factory() as second_session:
+    # Соединение первой сессии держит тест: иначе NullPool закроет его на commit, и блокировка, которую
+    # забыли отпустить вместе с транзакцией, снялась бы сама.
+    async with (
+        db_engine.connect() as first_connection,
+        session_factory(bind=first_connection) as first_session,
+        session_factory() as second_session,
+    ):
         first_repository = JourneyRepository(first_session)
         second_repository = JourneyRepository(second_session)
         await first_repository.lock_sort_keys(scope)
@@ -510,13 +522,17 @@ async def test_lock_sort_keys_serializes_concurrent_inserts_into_one_year(
 # --- правка, перенос, удаление -----------------------------------------------------------------
 
 
-async def test_update_journey_by_id_persists_revise_and_move(db_session: AsyncSession) -> None:
-    """Новые города, транспорт, расстояние, год и ключ ложатся в строку."""
+async def test_update_journey_by_id_persists_revise_and_move(
+    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Новые города, транспорт, расстояние, год и ключ ложатся в строку; чужая поездка прежняя."""
     user_id = uuid4()
     journey_entity = make_journey(
         user_id=user_id, traveled_year=2020, sort_key="m", transport_type=TransportTypeEnum.AIR
     )
-    repository = await _insert(db_session, journey_entity)
+    neighbour = make_journey(traveled_year=2020, sort_key="m", transport_type=TransportTypeEnum.AIR)
+    repository = await _insert(db_session, journey_entity, neighbour)
 
     journey_entity.revise(
         origin=_PARIS, destination=MOSCOW_POINT, transport_type=TransportTypeEnum.LAND, distance_km=2480
@@ -525,7 +541,18 @@ async def test_update_journey_by_id_persists_revise_and_move(db_session: AsyncSe
     await repository.update_journey_by_id(journey_entity)
     await db_session.commit()
 
-    stored = await repository.find_journey_by_id_and_user_id(journey_id=journey_entity.journey_id, user_id=user_id)
+    async with session_factory() as reader:
+        reader_repository = JourneyRepository(reader)
+        stored = await reader_repository.find_journey_by_id_and_user_id(
+            journey_id=journey_entity.journey_id, user_id=user_id
+        )
+        stored_neighbour = await reader_repository.find_journey_by_id_and_user_id(
+            journey_id=neighbour.journey_id, user_id=neighbour.user_id
+        )
+
+    assert stored_neighbour is not None
+    assert (stored_neighbour.traveled_year, stored_neighbour.sort_key) == (2020, "m")
+    assert stored_neighbour.transport_type is TransportTypeEnum.AIR
     assert stored is not None
     assert stored.origin.city_id == _PARIS_CITY_ID
     assert stored.destination.city_id == MOSCOW_CITY_ID
@@ -536,7 +563,10 @@ async def test_update_journey_by_id_persists_revise_and_move(db_session: AsyncSe
     assert stored.updated_at is not None
 
 
-async def test_deleted_journey_drops_out_of_feed_and_years_but_stays_findable(db_session: AsyncSession) -> None:
+async def test_deleted_journey_drops_out_of_feed_and_years_but_stays_findable(
+    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Удалённая поездка: пропадает из ленты и лет, но точечный поиск её отдаёт (решает сервис)."""
     user_id = uuid4()
     journey_entity = make_journey(user_id=user_id, traveled_year=2020)
@@ -546,16 +576,43 @@ async def test_deleted_journey_drops_out_of_feed_and_years_but_stays_findable(db
     await repository.update_journey_by_id(journey_entity)
     await db_session.commit()
 
-    page = await repository.find_journeys_page_by_user_id(
-        user_id=user_id,
-        page=CursorPageQuery(cursor=None, limit=10),
-        filters=_NO_FILTERS,
-    )
-    stored = await repository.find_journey_by_id_and_user_id(journey_id=journey_entity.journey_id, user_id=user_id)
+    async with session_factory() as reader:
+        reader_repository = JourneyRepository(reader)
+        page = await reader_repository.find_journeys_page_by_user_id(
+            user_id=user_id,
+            page=CursorPageQuery(cursor=None, limit=10),
+            filters=_NO_FILTERS,
+        )
+        years = await reader_repository.find_journey_years_by_user_id(user_id)
+        stored = await reader_repository.find_journey_by_id_and_user_id(
+            journey_id=journey_entity.journey_id, user_id=user_id
+        )
+
     assert page.items == ()
-    assert await repository.find_journey_years_by_user_id(user_id) == ()
+    assert years == ()
     assert stored is not None
     assert stored.is_deleted
+
+
+@pytest.mark.parametrize("deleted_at", [None, DELETED_AT], ids=["live", "deleted"])
+async def test_find_journey_by_id_and_user_id_for_update_returns_and_locks_row(
+    db_session: AsyncSession,
+    contender_session: AsyncSession,
+    deleted_at: dt.datetime | None,
+) -> None:
+    """Своя поездка, и удалённая тоже, находится, и второй участник её до конца транзакции не возьмёт."""
+    journey_entity = make_journey(deleted_at=deleted_at)
+    repository = await _insert(db_session, journey_entity)
+    journey_id, user_id = journey_entity.journey_id, journey_entity.user_id
+
+    locked = await repository.find_journey_by_id_and_user_id_for_update(journey_id=journey_id, user_id=user_id)
+
+    assert locked is not None
+    assert locked.journey_id == journey_id
+    with pytest.raises(OperationalError):
+        await JourneyRepository(contender_session).find_journey_by_id_and_user_id_for_update(
+            journey_id=journey_id, user_id=user_id
+        )
 
 
 async def test_find_journey_by_id_and_user_id_hides_other_users_journey(db_session: AsyncSession) -> None:

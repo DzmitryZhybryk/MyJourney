@@ -224,7 +224,36 @@ async def test_find_accounts_page_email_filter_is_case_insensitive_substring(
     [("_", UUID(int=1)), ("%", UUID(int=2))],
     ids=["underscore", "percent"],
 )
-async def test_find_accounts_page_substring_treats_like_wildcards_literally(
+async def test_find_accounts_page_email_filter_treats_like_wildcards_literally(
+    account_repository: AccountRepository,
+    needle: str,
+    expected_user_id: UUID,
+) -> None:
+    """``_`` и ``%`` в фильтре по email ищутся как символы, а не как шаблоны LIKE."""
+    for user_id, email in [
+        (UUID(int=1), "neo_one@example.com"),
+        (UUID(int=2), "100%neo@example.com"),
+        (UUID(int=3), "plain@example.com"),
+    ]:
+        await account_repository.upsert_account_auth_part(
+            user_id=user_id, auth_part=make_account_auth_part(email=email)
+        )
+
+    page = await account_repository.find_accounts_page(
+        page=_FIRST_PAGE,
+        filters=make_account_filters(email_contains=needle),
+        sort_direction=SortDirectionEnum.DESC,
+    )
+
+    assert [item.user_id for item in page.items] == [expected_user_id]
+
+
+@pytest.mark.parametrize(
+    ("needle", "expected_user_id"),
+    [("_", UUID(int=1)), ("%", UUID(int=2))],
+    ids=["underscore", "percent"],
+)
+async def test_find_accounts_page_display_name_filter_treats_like_wildcards_literally(
     account_repository: AccountRepository,
     needle: str,
     expected_user_id: UUID,

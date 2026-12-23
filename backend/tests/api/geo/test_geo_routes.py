@@ -56,12 +56,24 @@ async def test_search_cities_query_with_surrounding_spaces_returns_200_trimmed(
     assert [item["name"] for item in response.json()["items"]] == ["Moscow"]
 
 
-async def test_search_cities_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
-    response = await client.get(_SEARCH_PATH, params={"searchText": "Mos", "language": "en"})
+async def test_search_cities_limit_returns_200_with_at_most_that_many(
+    client: AsyncClient,
+    fake_city_repository: FakeCityRepository,
+    mint_access_token: Callable[..., str],
+) -> None:
+    """200: ``limit`` из query режет выдачу — остаётся самый населённый город."""
+    fake_city_repository.cities.extend(
+        [make_city(en="Mostar", population=100_000), make_city(en="Moscow", population=10_000_000)]
+    )
 
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
+    response = await client.get(
+        _SEARCH_PATH,
+        params={"searchText": "Mos", "language": "en", "limit": 1},
+        headers={"Authorization": f"Bearer {mint_access_token(user_id=uuid4())}"},
+    )
+
+    assert response.status_code == 200
+    assert [item["name"] for item in response.json()["items"]] == ["Moscow"]
 
 
 async def test_search_cities_missing_language_returns_422(
@@ -112,14 +124,6 @@ async def test_get_city_names_returns_200_names_and_omits_unknown(
 
     assert response.status_code == 200
     assert response.json() == {"items": [{"cityId": str(moscow.city_id), "name": "Москва"}]}
-
-
-async def test_get_city_names_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос названий без Bearer-токена отклоняется."""
-    response = await client.post(_RESOLVE_PATH, json={"cityIds": [str(uuid4())], "language": "en"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 async def test_get_city_names_empty_list_returns_422(

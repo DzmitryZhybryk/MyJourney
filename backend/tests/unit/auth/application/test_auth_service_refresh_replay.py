@@ -202,9 +202,8 @@ async def test_refresh_replay_within_reuse_window_issues_token_in_same_session(
     new_token = fake_refresh_token_repository.by_hash[new_hash]
     assert new_token.session_id == auth_session_entity.session_id
     assert not new_token.is_used
-    assert fake_refresh_token_repository.by_hash["successor-hash"] is successor_token
-    assert not successor_token.is_used
-    assert replayed_token.used_at == used_at
+    assert not fake_refresh_token_repository.by_hash[successor_token.token_hash].is_used
+    assert fake_refresh_token_repository.by_hash[replayed_token.token_hash].used_at == used_at
     stored_session = fake_auth_session_repository.by_id[auth_session_entity.session_id]
     assert not stored_session.is_revoked
     assert stored_session.expires_at > dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1)

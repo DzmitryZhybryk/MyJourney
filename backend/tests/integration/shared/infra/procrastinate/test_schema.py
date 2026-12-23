@@ -3,11 +3,8 @@
 применение по наличию таблицы ``procrastinate_jobs``.
 """
 
-from procrastinate import PsycopgConnector
-
 from app.shared.infra.procrastinate.component import ProcrastinateApp
 from app.shared.infra.procrastinate.schema import ensure_procrastinate_schema
-from app.shared.settings import PostgresSettings
 
 
 async def _procrastinate_jobs_oid(procrastinate_app: ProcrastinateApp) -> object:
@@ -18,20 +15,12 @@ async def _procrastinate_jobs_oid(procrastinate_app: ProcrastinateApp) -> object
     return result["table_oid"]
 
 
-async def test_ensure_procrastinate_schema_applies_then_is_idempotent(
-    postgres_settings: PostgresSettings,
-) -> None:
+async def test_ensure_procrastinate_schema_applies_then_is_idempotent(procrastinate_app: ProcrastinateApp) -> None:
     """Пустая БД → схема применяется; повторный вызов → no-op (не падает на дублирующих CREATE)."""
-    procrastinate_app = ProcrastinateApp(connector=PsycopgConnector(conninfo=postgres_settings.postgres_libpq_dsn))
-    await procrastinate_app.open_async()
-    try:
-        # Прекондиция: свежий контейнер — procrastinate-схемы ещё нет (лоудно ловит контаминацию).
-        assert await _procrastinate_jobs_oid(procrastinate_app) is None
+    assert await _procrastinate_jobs_oid(procrastinate_app) is None
 
-        await ensure_procrastinate_schema(procrastinate_app)
-        assert await _procrastinate_jobs_oid(procrastinate_app) is not None
+    await ensure_procrastinate_schema(procrastinate_app)
+    assert await _procrastinate_jobs_oid(procrastinate_app) is not None
 
-        await ensure_procrastinate_schema(procrastinate_app)
-        assert await _procrastinate_jobs_oid(procrastinate_app) is not None
-    finally:
-        await procrastinate_app.close_async()
+    await ensure_procrastinate_schema(procrastinate_app)
+    assert await _procrastinate_jobs_oid(procrastinate_app) is not None

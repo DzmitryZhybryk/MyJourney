@@ -432,7 +432,7 @@ async def test_logout_revokes_token_session(
     await auth_service.logout(secret)
 
     assert fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
-    assert refresh_token_entity.used_at == used_at
+    assert fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash].used_at == used_at
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -518,8 +518,9 @@ async def test_refresh_rotates_token_within_session_and_returns_new_pair(
 
     result = await auth_service.refresh(refresh_secret=secret, client_metadata=CLIENT_METADATA)
 
-    assert old_token.is_used
-    assert old_token.used_user_agent == CLIENT_METADATA.user_agent
+    stored_old_token = fake_refresh_token_repository.by_hash[old_token.token_hash]
+    assert stored_old_token.is_used
+    assert stored_old_token.used_user_agent == CLIENT_METADATA.user_agent
     new_hash = deterministic_hasher.digest(result.token_pair.refresh_token.secret.get_secret_value())
     new_token = fake_refresh_token_repository.by_hash[new_hash]
     assert new_token.session_id == auth_session_entity.session_id
@@ -595,8 +596,9 @@ async def test_refresh_no_config_raises_config_missing(
     with pytest.raises(ConfigMissingError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=CLIENT_METADATA)
 
-    assert not old_token.is_used
-    assert list(fake_refresh_token_repository.by_hash.values()) == [old_token]
+    [stored_token] = fake_refresh_token_repository.by_hash.values()
+    assert stored_token.token_hash == old_token.token_hash
+    assert not stored_token.is_used
     assert fake_auth_session_repository.by_id[auth_session_entity.session_id].expires_at == session_expires_at
     fake_auth_uow.commit_mock.assert_not_awaited()
 
@@ -649,8 +651,9 @@ async def test_refresh_dead_session_raises_invalid_refresh_token(
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=CLIENT_METADATA)
 
-    assert not refresh_token_entity.is_used
-    assert list(fake_refresh_token_repository.by_hash.values()) == [refresh_token_entity]
+    [stored_token] = fake_refresh_token_repository.by_hash.values()
+    assert stored_token.token_hash == refresh_token_entity.token_hash
+    assert not stored_token.is_used
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -674,7 +677,7 @@ async def test_refresh_missing_account_raises_invalid_refresh_token(
     with pytest.raises(InvalidRefreshTokenError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=CLIENT_METADATA)
 
-    assert not refresh_token_entity.is_used
+    assert not fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash].is_used
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -692,5 +695,5 @@ async def test_refresh_token_without_session_raises_refresh_token_without_sessio
     with pytest.raises(RefreshTokenWithoutSessionError):
         await auth_service.refresh(refresh_secret=secret, client_metadata=CLIENT_METADATA)
 
-    assert not refresh_token_entity.is_used
+    assert not fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash].is_used
     fake_auth_uow.commit_mock.assert_not_awaited()

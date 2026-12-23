@@ -3,12 +3,10 @@ from typing import Final
 from uuid import uuid4
 
 import pytest
-import sqlalchemy as sa
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
-from app.users.infra.models import User
 from app.users.infra.repositories import UserRepository
 from tests.builders import DELETED_AT, make_user_entity
 
@@ -61,7 +59,10 @@ async def test_find_user_by_id_returns_soft_deleted_user(
 
 
 async def test_find_user_by_id_unknown_id_returns_none(db_session: AsyncSession) -> None:
-    """Неизвестный id → ``None``."""
+    """Неизвестный id → ``None``, а не другой пользователь."""
+    await UserRepository(db_session).insert_user(make_user_entity())
+    await db_session.commit()
+
     found = await UserRepository(db_session).find_user_by_id(uuid4())
 
     assert found is None
@@ -69,20 +70,20 @@ async def test_find_user_by_id_unknown_id_returns_none(db_session: AsyncSession)
 
 async def test_find_user_by_id_for_update_locks_row(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
 ) -> None:
-    """Row-лок реальный: вторая сессия не возьмёт строку под ``NOWAIT``."""
+    """Row-лок реальный: второй такой же поиск ждёт конца первой транзакции."""
     user_entity = make_user_entity()
     async with session_factory() as writer:
         await UserRepository(writer).insert_user(user_entity)
         await writer.commit()
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await UserRepository(holder).find_user_by_id_for_update(user_entity.user_id)
         assert locked is not None
 
-        nowait_query = sa.select(User).where(User.id == user_entity.user_id).with_for_update(nowait=True)
         with pytest.raises(OperationalError):
-            await contender.execute(nowait_query)
+            await UserRepository(contender_session).find_user_by_id_for_update(user_entity.user_id)
 
 
 async def test_find_user_by_id_for_update_returns_soft_deleted_user(
@@ -102,7 +103,10 @@ async def test_find_user_by_id_for_update_returns_soft_deleted_user(
 
 
 async def test_find_user_by_id_for_update_unknown_id_returns_none(db_session: AsyncSession) -> None:
-    """Неизвестный id под локом → ``None``."""
+    """Неизвестный id под локом → ``None``, а не другой пользователь."""
+    await UserRepository(db_session).insert_user(make_user_entity())
+    await db_session.commit()
+
     found = await UserRepository(db_session).find_user_by_id_for_update(uuid4())
 
     assert found is None
