@@ -146,8 +146,7 @@ test.describe("Жизненный цикл сессии", () => {
     expect(maxConcurrentRefreshes()).toBe(1);
 
     // The tabs above may still hold access tokens of a revoked session: only the cookie presented to
-    // `/refresh/` proves it survived. A request, not one more tab: every tab renders the WebGL globe in
-    // software, and a fourth one pushes the test past its timeout on a loaded CI runner.
+    // `/refresh/` proves it survived.
     const refreshResponse = await context.request.post(REFRESH_URL);
     expect(refreshResponse.status()).toBe(200);
   });
