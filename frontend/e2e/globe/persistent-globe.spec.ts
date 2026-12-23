@@ -31,6 +31,8 @@ async function hitsGlobeAtCenter(page: Page, locator: Locator): Promise<boolean>
  * too (a headless browser without a GPU); a canvas failure is isolated by a boundary inside the host itself.
  */
 test.describe("Постоянный глобус", () => {
+  test.use({ hasGlobe: true });
+
   test("грань хоста следует за маршрутом: login до входа, home после", async ({ page, request }) => {
     const { username, password } = await registerUser(request);
     const globe = page.locator(".persistent-globe");

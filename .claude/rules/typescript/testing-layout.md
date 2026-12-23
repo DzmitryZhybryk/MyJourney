@@ -60,6 +60,9 @@ codes (A/B/D/K/L…) in the docstrings of the specs; there is no separate plan f
   WebKit (`WEBKIT_SECURE_COOKIE_REASON`); lift the skip only with an https `E2E_BASE_URL`.
 - e2e: argon2 hashing saturates the CPU under full parallelism — that is why `workers` is capped and
   `expect.timeout` is 15 s.
+- e2e: the WebGL globe is off by default (`e2e/fixtures.ts`): a runner without a GPU draws it on the CPU and tests
+  hit their timeout. A spec about the globe sets `test.use({ hasGlobe: true })`; a context opened with
+  `browser.newContext()` needs its own `blockGlobe(context)`.
 - e2e stack healthchecks hit `127.0.0.1`, never `localhost`: alpine resolves `localhost` to `::1`
   first, and the dev servers listen on IPv4 only.
 
