@@ -1,11 +1,6 @@
-"""
-Integration-харнес Centrifugo: образ и ``config.json`` — те же, с которыми сервер работает в стеке.
+"""Integration-харнес Centrifugo: образ и ``config.json`` — те же, с которыми сервер работает в стеке."""
 
-Образ читается из compose, а не дублируется: иначе после обновления стека тесты проверяли бы старую версию.
-"""
-
-import re
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from typing import Final
 
@@ -27,18 +22,11 @@ _CENTRIFUGO_PORT: Final[int] = 8000
 _HTTP_API_KEY: Final[str] = "integration-api-key"
 
 
-def _stack_image() -> str:
-    compose = (_OPS_DIR / "docker-compose.base.yaml").read_text(encoding="utf-8")
-    match = re.search(r"^\s+image: (centrifugo/centrifugo:\S+)$", compose, flags=re.MULTILINE)
-    assert match is not None, "образ Centrifugo не найден в docker-compose.base.yaml"
-    return match.group(1)
-
-
 @pytest.fixture(scope="session")
-def centrifugo_container() -> Iterator[DockerContainer]:
+def centrifugo_container(stack_image: Callable[[str], str]) -> Iterator[DockerContainer]:
     _, public_key_pem = make_pem_key_pair(ec.generate_private_key(ec.SECP256R1()))
     container = (
-        DockerContainer(image=_stack_image())
+        DockerContainer(image=stack_image("centrifugo/centrifugo"))
         .with_volume_mapping(
             host=str(_OPS_DIR / "centrifugo" / "config.json"),
             container="/centrifugo/config.json",

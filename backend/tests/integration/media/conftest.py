@@ -8,7 +8,7 @@ Integration-харнес хранилища media: S3-эмулятор RustFS в
 префиксом ключа, а не пересозданием бакетов.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Final
 from uuid import uuid4
 
@@ -27,9 +27,6 @@ from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.settings import MediaStorageSettings
 from devtools.storage_bootstrap import bootstrap_buckets
 
-_RUSTFS_IMAGE: Final[str] = (
-    "rustfs/rustfs:1.0.4@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
-)
 _RUSTFS_PORT: Final[int] = 9000
 _ACCESS_KEY_ID: Final[str] = "integration-access-key"
 _SECRET_ACCESS_KEY: Final[str] = "integration-secret-key"
@@ -37,9 +34,9 @@ _FRONTEND_ORIGIN: Final[str] = "http://frontend.test"
 
 
 @pytest.fixture(scope="session")
-def _rustfs_container() -> Iterator[DockerContainer]:
+def _rustfs_container(stack_image: Callable[[str], str]) -> Iterator[DockerContainer]:
     container = (
-        DockerContainer(image=_RUSTFS_IMAGE)
+        DockerContainer(image=stack_image("rustfs/rustfs"))
         .with_env(key="RUSTFS_ACCESS_KEY", value=_ACCESS_KEY_ID)
         .with_env(key="RUSTFS_SECRET_KEY", value=_SECRET_ACCESS_KEY)
         .with_exposed_ports(_RUSTFS_PORT)
