@@ -102,7 +102,7 @@ openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY
 ```
 
 Обязательно проставь: `ENVIRONMENT=production`, `RELOAD=` (пусто), `POSTGRES_ECHO=false`,
-`POSTGRES_HOST=myjourney_pg`, `DOMAIN=<твой домен>`, `ACME_EMAIL=<email>`, `RESEND_*`.
+`DOMAIN=<твой домен>`, `ACME_EMAIL=<email>`, `RESEND_*`.
 
 ### 1.6. Доступ к приватным образам GHCR
 
@@ -318,7 +318,7 @@ docker exec -i myjourney_pg sh -c \
 
 - **Caddy не берёт сертификат** — проверь, что DNS указывает на сервер (`dig +short <домен>`) и
   порты 80/443 открыты (ufw + провайдер). Логи: `docker compose ... logs caddy`.
-- **app unhealthy** — `docker compose ... logs app`; проверь `.env` (POSTGRES_HOST=myjourney_pg, секреты).
+- **app unhealthy** — `docker compose ... logs app`; проверь секреты в `.env`.
 - **Откат на предыдущую версию** — образы тегируются commit-SHA. На сервере:
 
   ```bash

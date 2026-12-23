@@ -11,8 +11,8 @@ database on this host.
 
 ## Access
 
-`POSTGRES_HOST=myjourney_pg` resolves only inside the docker network; from the host the port is
-published as `5439`.
+The default `POSTGRES_HOST` (`myjourney_pg`) resolves only inside the docker network; from the host
+the port is published as `5439`.
 
 ```bash
 docker exec -it myjourney_pg sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'   # inside the container, simplest

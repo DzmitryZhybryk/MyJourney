@@ -20,7 +20,7 @@ class PostgresSettings(BaseModel):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: SecretStr
     POSTGRES_DB: str
-    POSTGRES_HOST: str = "localhost"
+    POSTGRES_HOST: str = "myjourney_pg"
     POSTGRES_PORT: int = 5432
     POSTGRES_POOL_PRE_PING: bool = True  # ВКЛЮЧЕНО: Проверка соединений перед использованием
     POSTGRES_POOL_RECYCLE: int = 3600  # Переустановка соединений старше 1 часа

@@ -46,7 +46,7 @@ Backend — из `backend/`:
 
 ```bash
 uv sync                          # зависимости и сам проект (editable) в backend/.venv
-uv run --env-file ../.env python -m app   # запуск приложения локально
+POSTGRES_HOST=localhost POSTGRES_PORT=5439 uv run --env-file ../.env python -m app   # приложение на хосте, база — из дев-стека
 make format | lint | typecheck   # ruff fix+format, ruff lint, ty
 make test                        # unit + api, без Docker
 make coverage                    # то же + покрытие
