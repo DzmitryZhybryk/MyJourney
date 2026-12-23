@@ -125,11 +125,13 @@ async def test_delete_objects_removes_existing_and_ignores_missing_keys(
 ) -> None:
     """Удаление убирает существующие объекты и не спотыкается об отсутствующий ключ."""
     key = f"{key_prefix}r1/thumb.webp"
+    url = f"{media_storage_settings.MEDIA_S3_ENDPOINT_URL}/{media_storage_settings.MEDIA_S3_PUBLIC_BUCKET}/{key}"
     await public_storage.put_object(key=key, body=b"webp", content_type="image/webp", cache_control="no-cache")
+    before = await anonymous_http_client.get(url)
 
     await public_storage.delete_objects([key, f"{key_prefix}missing.webp"])
 
-    response = await anonymous_http_client.get(
-        f"{media_storage_settings.MEDIA_S3_ENDPOINT_URL}/{media_storage_settings.MEDIA_S3_PUBLIC_BUCKET}/{key}"
-    )
-    assert response.status_code == 404
+    after = await anonymous_http_client.get(url)
+    assert before.status_code == 200
+    # S3 отвечает 403 вместо 404 тому, у кого нет права на список объектов бакета.
+    assert after.status_code in {403, 404}

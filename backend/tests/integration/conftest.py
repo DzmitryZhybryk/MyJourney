@@ -18,6 +18,7 @@ async-соединения не «утекают» между event loop'ами.
 
 import datetime as dt
 import os
+import re
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -56,8 +57,8 @@ from app.users.domain.entities import UserEntity  # noqa: F401 — гарант�
 from app.users.infra import models as _users_models  # noqa: F401
 from tests.builders import make_auth_session, make_job_context, make_user_credentials
 
-_POSTGRES_IMAGE: Final[str] = "postgres:18-alpine"
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
+_OPS_DIR: Final[Path] = _BACKEND_DIR.parent / "ops"
 _DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
@@ -106,10 +107,29 @@ def _run_module(*, command: tuple[str, ...], settings: PostgresSettings) -> subp
     )
 
 
+def _read_stack_image(name: str) -> str:
+    pattern = re.compile(rf"^\s+image: ({re.escape(name)}:\S+)$", flags=re.MULTILINE)
+    images = {
+        image
+        for compose_path in _OPS_DIR.glob("docker-compose*.yaml")
+        for image in pattern.findall(compose_path.read_text(encoding="utf-8"))
+    }
+    if len(images) != 1:
+        pytest.fail(f"в compose-файлах нужна ровно одна версия образа {name}, найдено: {sorted(images)}")
+
+    return images.pop()
+
+
 @pytest.fixture(scope="session")
-def _postgres_container() -> Iterator[PostgresContainer]:
+def stack_image() -> Callable[[str], str]:
+    """``stack_image("postgres")`` — образ с той же версией и digest, что в compose-файлах стека."""
+    return _read_stack_image
+
+
+@pytest.fixture(scope="session")
+def _postgres_container(stack_image: Callable[[str], str]) -> Iterator[PostgresContainer]:
     """Поднимает PG-контейнер на всю сессию и накатывает на него миграции."""
-    with PostgresContainer(_POSTGRES_IMAGE, driver="psycopg") as container:
+    with PostgresContainer(stack_image("postgres"), driver="psycopg") as container:
         upgrade = _run_module(command=("alembic", "upgrade", "head"), settings=_container_settings(container))
         if upgrade.returncode != 0:
             pytest.fail(f"alembic upgrade head:\n{upgrade.stderr}")

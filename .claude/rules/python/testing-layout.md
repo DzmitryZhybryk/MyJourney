@@ -21,6 +21,11 @@ Two orthogonal axes: **level** (speed and dependencies) and **domain** (mirror o
 
 Most of the value is in `unit/`; keep integration and api thin.
 
+A test container takes its image from the `stack_image` fixture, which reads it from the compose files in
+`ops/`: `stack_image("postgres")`. Test code never holds an image version: Dependabot bumps only compose, so a
+copy goes stale and the tests check a version the stack no longer runs. CI skips integration tests on a PR into
+`dev`: after bumping an image they use, run `make test-integration`.
+
 ## Layout
 
 Top level by level, then mirror `app/<domain>/<layer>`: `tests/<level>/<domain>/<layer>/test_*.py`.
