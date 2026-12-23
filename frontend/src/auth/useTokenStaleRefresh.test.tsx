@@ -12,6 +12,7 @@ const CHANNEL = "signals:#user-1";
 const WAIT = { timeout: 3000 };
 const STALE_TOKEN = makeAccessToken({ sub: "user-1", email_verified: false });
 const FRESH_TOKEN = makeAccessToken({ sub: "user-1", email_verified: true });
+const ANOTHER_STALE_TOKEN = makeAccessToken({ sub: "user-1", email_verified: false, exp: 4_102_444_801 });
 
 let stopWatching: () => void = () => {};
 
@@ -50,8 +51,14 @@ async function renderSignedIn() {
   };
 }
 
+/** Moves only the clock: the SDK's timers and MSW keep running for real. */
+function passOneMinute(): void {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+}
+
 afterEach(() => {
   stopWatching();
+  vi.useRealTimers();
 });
 
 describe("useTokenStaleRefresh", () => {
@@ -84,5 +91,31 @@ describe("useTokenStaleRefresh", () => {
     // Only the bootstrap one: the hook would have called fetch synchronously on the resubscribe.
     expect(refreshCount()).toBe(1);
     stopInterruptionProbe();
+  });
+
+  it("если токен сменился без связи, но успел устареть до подписки, обновляет его", async () => {
+    const { centrifugo } = await renderSignedIn();
+    const onInterrupted = vi.fn();
+    const stopInterruptionProbe = subscribeToPersonalSignals({ onPublication: () => {}, onInterrupted });
+
+    centrifugo.dropConnections();
+    await vi.waitFor(() => expect(onInterrupted).toHaveBeenCalledOnce(), WAIT);
+    act(() => setAccessToken(ANOTHER_STALE_TOKEN));
+    passOneMinute();
+
+    expect(await screen.findByText("verified: true")).toBeInTheDocument();
+    stopInterruptionProbe();
+  });
+
+  it("при первой подписке обновляет токен, полученный давно", async () => {
+    installCentrifugo();
+    server.use(http.post("/v1/auth/refresh/", () => HttpResponse.json({ accessToken: FRESH_TOKEN })));
+    setAccessToken(STALE_TOKEN);
+    passOneMinute();
+
+    renderWithProviders(<VerifiedProbe />, { withAuthProvider: true });
+    expect(screen.getByText("verified: false")).toBeInTheDocument();
+
+    expect(await screen.findByText("verified: true")).toBeInTheDocument();
   });
 });

@@ -66,6 +66,7 @@ describe("tokenStore", () => {
     const freshModule = await import("./tokenStore");
 
     expect(freshModule.getAccessToken()).toBe("persisted");
+    expect(freshModule.getAccessTokenAgeMs()).toBe(Number.POSITIVE_INFINITY);
   });
 
   it("при инициализации возвращает null, если sessionStorage бросает", async () => {

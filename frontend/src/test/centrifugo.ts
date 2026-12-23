@@ -24,8 +24,19 @@ export interface CentrifugoServer {
   readonly dropConnections: () => void;
 }
 
-/** Replaces the default Centrifugo until the end of the test; `rejectedTokens` get "token expired" on connect. */
-export function installCentrifugo(rejectedTokens: readonly string[] = []): CentrifugoServer {
+export interface CentrifugoOptions {
+  /** Get "token expired" on connect. Read on every connect, so a test may add a token that expired meanwhile. */
+  readonly rejectedTokens?: readonly string[];
+  /** Tells the SDK the token expires this soon after connecting, so it asks for another one. */
+  readonly tokenTtlSeconds?: number;
+}
+
+/** Replaces the default Centrifugo until the end of the test. */
+export function installCentrifugo({
+  rejectedTokens = [],
+  tokenTtlSeconds,
+}: CentrifugoOptions = {}): CentrifugoServer {
+  const expiry = tokenTtlSeconds === undefined ? {} : { expires: true, ttl: tokenTtlSeconds };
   const connectTokens: string[] = [];
   const subscriptions: { channel: string; token: string | undefined }[] = [];
   const unsubscribedChannels: string[] = [];
@@ -37,7 +48,7 @@ export function installCentrifugo(rejectedTokens: readonly string[] = []): Centr
       connectTokens.push(token);
       return rejectedTokens.includes(token)
         ? { id, error: TOKEN_EXPIRED_ERROR }
-        : { id, connect: { client: "test-client" } };
+        : { id, connect: { client: "test-client", ...expiry } };
     }
 
     if ("subscribe" in body) {

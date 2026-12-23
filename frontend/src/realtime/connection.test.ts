@@ -189,7 +189,7 @@ describe("токен соединения", () => {
     // Local clocks behind the server: the token looks alive here and expired there.
     const rejected = makeAccessToken({ sub: "user-1" });
     const fresh = makeAccessToken({ sub: "user-1", exp: LATER_EXP });
-    const centrifugo = installCentrifugo([rejected]);
+    const centrifugo = installCentrifugo({ rejectedTokens: [rejected] });
     const refresh = stubRefresh(refreshedWith(fresh));
     setAccessToken(rejected);
 
@@ -249,6 +249,27 @@ describe("токен соединения", () => {
 
     await vi.waitFor(() => expect(subscribed).toHaveLength(1), WAIT);
     expect(centrifugo.connectTokens).toEqual([fresh]);
+    expect(refresh.count()).toBe(1);
+  });
+
+  it("подключённая вкладка, скрытая к истечению токена, отключается, а открытая берёт новый", async () => {
+    const expiredTokens: string[] = [];
+    const centrifugo = installCentrifugo({ rejectedTokens: expiredTokens, tokenTtlSeconds: 1 });
+    const first = makeAccessToken({ sub: "user-1" });
+    const fresh = makeAccessToken({ sub: "user-1", exp: LATER_EXP });
+    const refresh = stubRefresh(refreshedWith(fresh));
+    setAccessToken(first);
+    const { subscribed } = listenToPersonalSignals();
+    await vi.waitFor(() => expect(subscribed).toEqual([false]), WAIT);
+
+    setVisibility("hidden");
+    await vi.waitFor(() => expect(centrifugo.openConnections()).toBe(0), WAIT);
+    expect(refresh.count()).toBe(0);
+    expiredTokens.push(first);
+    setVisibility("visible");
+
+    await vi.waitFor(() => expect(subscribed).toEqual([false, true]), WAIT);
+    expect(centrifugo.connectTokens.at(-1)).toBe(fresh);
     expect(refresh.count()).toBe(1);
   });
 });

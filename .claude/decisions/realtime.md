@@ -77,14 +77,19 @@
 - Rejected: one shared task subscribed to every domain's events — it would know the rules of all domains.
 - Source: PR #301, 2026-12-21
 
-## A hidden tab does not refresh the token for its connection; a tab catches up after a drop by refreshing
+## A hidden tab does not refresh the token for its connection; a tab catches up on subscribing by refreshing
 - `frontend/src/realtime/connection.ts`: a hidden tab asked for a new token disconnects and reconnects when it
-  becomes visible. After a resubscribe `useTokenStaleRefresh` refreshes if the token is still the one held at the
-  drop.
+  becomes visible. On every subscription, the first included, `useTokenStaleRefresh` refreshes a token received
+  more than a few seconds ago; a token restored from `sessionStorage` counts as old. After a drop it also
+  refreshes a recent token if it is still the one held at the drop.
+- Accepted: a page reload with a live token costs one `/refresh/`; a signal lost within those few seconds waits
+  for the token to expire.
 - Why: a signal carries no data, so a refresh replaces whatever was missed.
+- Rejected: refreshing only when the token is still the one held at the drop (until 2026-12-23) — a token
+  replaced while the tab was not subscribed, or restored on page load, hid a missed signal until it expired.
 - Rejected: Centrifugo history and recovery for the `signals` channel — a refresh already restores the state.
 - Rejected: every tab refreshing on the SDK's timer, hidden ones included — why not recorded.
-- Source: PR #301, 2026-12-21
+- Source: PR #301, 2026-12-23
 
 ## A closed app is reached through push transports behind a `notifications` port; whether to push is its rule, not a presence check
 - Email now (`shared/infra/email/`), push later. The push implementation is an adapter chosen when push is
