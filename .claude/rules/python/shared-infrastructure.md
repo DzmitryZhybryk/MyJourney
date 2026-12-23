@@ -6,10 +6,9 @@ paths:
 
 # Backend shared infrastructure (`backend/app/shared/`)
 
-`shared/` is sliced by **vertical**: each technical integration is a self-contained package with its
-lifecycle, clients, protocols and helpers. Before writing DB access, an HTTP client, email,
-background tasks, events between modules, JWT, hashing, pagination, manual ordering, logging, tracing or an exception base,
-look in `shared/` and reuse what is there.
+`shared/` is sliced by **vertical**: each technical integration is a self-contained package.
+Before writing DB access, an HTTP client, email, background tasks, events between modules, JWT,
+hashing, pagination, manual ordering, logging, tracing or an exception base, reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
   a pool-owning component to copy from — `infra/db/postgres/component.py`.
@@ -42,8 +41,7 @@ exception carries no HTTP status: category → status is decided only in `resolv
 maps it to text:
 
 - once production exists, a `code` is stable — never rename or remove one;
-- while there is no production (the same condition that lets the init migration be edited in
-  place), a `code` may be renamed or removed, in the same change as the frontend that maps it.
+- until then a `code` may be renamed or removed, in the same change as the frontend that maps it.
 
 ## Patterns
 
@@ -61,5 +59,7 @@ maps it to text:
   `event_publisher.bind_to(uow.session).publish_<event>(entity)`. Every path that changes a published
   field publishes it; a missed one leaves the subscriber silently stale. The entity carries `VersionedEntityMixin`: read
   under a row lock, one `_bump_version()` per domain operation, written through
-  `_execute_versioned_update`. Subscriptions live only in `app/composition/events.py`; a
-  subscriber ignores a snapshot not newer than the one it stored.
+  `_execute_versioned_update`. A subscriber ignores a snapshot not newer than the one it stored.
+- What every module adds to (event subscriptions, task blueprints, schemas outside routes) is one
+  list per kind in `app/composition/`, wired once in `main.py` / `worker.py`: a new module adds a
+  line there, not in the entry points.
