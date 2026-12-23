@@ -8,9 +8,9 @@ import { getRefreshCookie, getStoredAccessToken, WEBKIT_SECURE_COOKIE_REASON } f
  * local token. The menu item's presence (C1) is checked indirectly by clicking it.
  */
 test.describe("Выход", () => {
-  test("logout из меню профиля ведёт на /login и чистит сессию", async ({ authedPage, context, browserName }) => {
-    test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
+  test.skip(({ browserName }) => browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
 
+  test("logout из меню профиля ведёт на /login и чистит сессию", async ({ authedPage, context }) => {
     // The refresh cookie is set at login; record "before" so the "after" assertion is meaningful.
     expect(await getRefreshCookie(context)).toBeDefined();
 

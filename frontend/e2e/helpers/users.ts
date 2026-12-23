@@ -65,17 +65,22 @@ export async function registerUser(request: APIRequestContext): Promise<Register
 }
 
 /**
- * Performs a UI login: fills the form at `/login` and waits for the dashboard (`/home`).
+ * Submits the login form of the open `/login` page and waits for the dashboard (`/home`).
  *
  * `exact: true` is required: `getByLabel` matches a case-insensitive substring, and "Password"
  * without it also catches the eye button (aria-label "Toggle password visibility").
  */
-export async function loginViaUi(page: Page, credentials: Credentials): Promise<void> {
-  await page.goto("/login");
+export async function submitLoginForm(page: Page, credentials: Credentials): Promise<void> {
   await page.getByLabel("Username or email", { exact: true }).fill(credentials.login);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
 
-  // The profile button lives only on HomePage: its appearance means a successful login and redirect to `/home`.
   await expect(page.getByRole("button", { name: "Open profile menu" })).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/u);
+}
+
+/** Performs a UI login from a fresh `/login` page (flow B: it has no spec of its own, every logged-in test runs it). */
+export async function loginViaUi(page: Page, credentials: Credentials): Promise<void> {
+  await page.goto("/login");
+  await submitLoginForm(page, credentials);
 }

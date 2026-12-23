@@ -61,8 +61,13 @@ codes (A/B/D/K/L…) in the docstrings of the specs; there is no separate plan f
 - e2e: argon2 hashing saturates the CPU under full parallelism — that is why `workers` is capped and
   `expect.timeout` is 15 s.
 - e2e: the WebGL globe is off by default (`e2e/fixtures.ts`): a runner without a GPU draws it on the CPU and tests
-  hit their timeout. A spec about the globe sets `test.use({ hasGlobe: true })`; a context opened with
-  `browser.newContext()` needs its own `blockGlobe(context)`.
+  hit their timeout. Only a test that asserts on the canvas itself sets `test.use({ hasGlobe: true })`; the
+  host's faces and pointer events work with the globe blocked. Firefox on Linux has no WebGL without a GPU, so
+  such a test skips it (`FIREFOX_LINUX_WEBGL_REASON`). A context opened with `browser.newContext()` needs its
+  own `blockGlobe(context)`.
+- e2e: a page renders nothing until the auth bootstrap ends, so `toHaveURL` alone passes before a redirect.
+  Wait for content first, then check the URL. A skip goes on `describe`: inside the test body it runs after
+  the fixtures have registered and logged in a user.
 - e2e stack healthchecks hit `127.0.0.1`, never `localhost`: alpine resolves `localhost` to `::1`
   first, and the dev servers listen on IPv4 only.
 

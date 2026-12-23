@@ -67,7 +67,8 @@
 
 ## Every e2e scenario runs in Chromium, Firefox and WebKit
 - A scenario skips a browser only when it cannot run there: WebKit drops `Secure` cookies over http
-  (`WEBKIT_SECURE_COOKIE_REASON`), and the admin flow edits one shared config (Chromium only).
+  (`WEBKIT_SECURE_COOKIE_REASON`), Firefox on Linux has no WebGL without a GPU
+  (`FIREFOX_LINUX_WEBGL_REASON`), and the admin flow edits one shared config (Chromium only).
 - Why: a scenario that checks only our logic still runs on each engine's DOM, CSS and APIs. Sorting
   new specs into "engine-dependent" or not is a guess, and a wrong guess drops exactly the surprise
   the matrix is there to catch.

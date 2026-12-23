@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
-import { loginViaUi, registerUser } from "../helpers/users";
+import { FIREFOX_LINUX_WEBGL_REASON, GLOBE_CHUNK } from "../helpers/globe";
+import { submitLoginForm } from "../helpers/users";
 
 async function hitsGlobeAtCenter(page: Page, locator: Locator): Promise<boolean> {
   await expect(locator, `${locator} должен быть подключён к DOM для проверки центра`).toBeAttached();
@@ -23,31 +24,44 @@ async function hitsGlobeAtCenter(page: Page, locator: Locator): Promise<boolean>
 }
 
 /**
- * E2E: the app-global globe background (flow W): the host face follows the route (flight login -> home,
- * journey form -> home).
+ * E2E: the app-global globe background (flow W).
  *
- * The check is structural (by `.persistent-globe` data attributes), deliberately WITHOUT depending
- * on WebGL/canvas: the host's CSS layer (framing + scrim) must work where WebGL is unavailable
- * too (a headless browser without a GPU); a canvas failure is isolated by a boundary inside the host itself.
+ * The only test that runs the real WebGL globe: Vitest mocks its renderer, and a failure is silent in the
+ * app because a boundary inside the host swallows it. Waiting for `GLOBE_CHUNK` also guards `blockGlobe`:
+ * once the pattern stops matching the chunk, blocking would turn off unnoticed.
  */
-test.describe("Постоянный глобус", () => {
+test.describe("Настоящий глобус", () => {
   test.use({ hasGlobe: true });
+  test.skip(
+    ({ browserName }) => browserName === "firefox" && process.platform === "linux",
+    FIREFOX_LINUX_WEBGL_REASON,
+  );
 
-  test("грань хоста следует за маршрутом: login до входа, home после", async ({ page, request }) => {
-    const { username, password } = await registerUser(request);
+  test("глобус рисуется на /login и переживает вход: на /home тот же canvas", async ({ page, freshUser }) => {
     const globe = page.locator(".persistent-globe");
+    const canvas = globe.locator("canvas");
+    const chunkRequest = page.waitForRequest(GLOBE_CHUNK);
 
-    // Public face: on /login the host is mounted and framed for the login form.
     await page.goto("/login");
+    await chunkRequest;
     await expect(globe).toHaveAttribute("data-screen", "login");
-    await expect(globe).toHaveAttribute("data-visible", "true");
+    await expect(canvas).toBeVisible();
+    const canvasNode = await canvas.elementHandle();
 
-    // After login the host is NOT unmounted: the same node switches to the dashboard face.
-    await loginViaUi(page, { login: username, password });
+    await submitLoginForm(page, { login: freshUser.username, password: freshUser.password });
+
     await expect(globe).toHaveAttribute("data-screen", "home");
-    await expect(globe).toHaveAttribute("data-visible", "true");
+    await expect(canvas).toBeVisible();
+    expect(await canvasNode?.evaluate((node) => node.isConnected)).toBe(true);
   });
+});
 
+/**
+ * E2E: the host of the globe (flow W): its face follows the route, and events pass through the page to it.
+ *
+ * The globe itself is blocked: the host's CSS layer (framing + scrim) must work without WebGL.
+ */
+test.describe("Хост глобуса", () => {
   test("форма поездки — грань того же глобуса: уход на дашборд перелетает, а не пересоздаёт его", async ({
     authedPage,
   }) => {
@@ -63,7 +77,7 @@ test.describe("Постоянный глобус", () => {
 
     await expect(globe).toHaveAttribute("data-screen", "home");
     await expect(globe).toHaveAttribute("data-visible", "true");
-    // The same DOM node as on the form: WebGL was not reloaded, hence the flight.
+    // The same DOM node as on the form: a remounted host would reload WebGL instead of flying.
     expect(await hostNode?.evaluate((node) => node.isConnected)).toBe(true);
   });
 

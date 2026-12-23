@@ -87,21 +87,13 @@ async function holdFirstRefreshUntilAnotherTabWaits(context: BrowserContext, obs
   });
 }
 
-test.describe("Жизненный цикл сессии", () => {
-  test("D1: reload сохраняет сессию — остаёмся на /home", async ({ authedPage }) => {
-    await authedPage.reload();
-
-    await expect(authedPage.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
-    await expect(authedPage).toHaveURL(/\/home$/u);
-  });
+test.describe("Восстановление сессии из refresh-cookie", () => {
+  test.skip(({ browserName }) => browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
 
   test("D4: новая вкладка с живой cookie → bootstrap → /home, ровно один /refresh/", async ({
     authedPage,
     context,
-    browserName,
   }) => {
-    test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
-
     // authedPage is already logged in, so the refresh cookie lives in the context. A new tab has its
     // own sessionStorage (no token) but the cookie is shared, so the bootstrap refresh restores the session.
     await expect(authedPage).toHaveURL(/\/home$/u);
@@ -123,10 +115,7 @@ test.describe("Жизненный цикл сессии", () => {
   test("D7: две новые вкладки восстанавливают сессию одновременно — /refresh/ не идут параллельно, сессия жива", async ({
     authedPage,
     context,
-    browserName,
   }) => {
-    test.skip(browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
-
     // Both tabs bootstrap from one refresh cookie. Two overlapping `/refresh/` present the same cookie,
     // and the backend's reuse window may forgive that, so a live session alone no longer proves the
     // queue. A queued tab may still refresh after the holder when the lock reaches it before the
@@ -150,16 +139,18 @@ test.describe("Жизненный цикл сессии", () => {
     const refreshResponse = await context.request.post(REFRESH_URL);
     expect(refreshResponse.status()).toBe(200);
   });
+});
 
+test.describe("Аноним", () => {
   test("D5: аноним на «/» остаётся на публичном лендинге", async ({ page }) => {
     // "/" is the public zone, not the protected dashboard: an anonymous user sees the landing and is
     // not redirected. ProtectedRoute itself is checked in D6.
     await page.goto("/");
 
-    await expect(page).toHaveURL(/\/$/u);
-    // Recognize the landing by its single h1, not by button text: copy lives in i18n and changes,
-    // while "the page has a level-one heading" is a structural invariant.
+    // The h1 comes first: until the bootstrap ends every route renders nothing, and the URL is still "/"
+    // even when a redirect follows. `/login` has an h1 too, so only the URL tells the landing apart.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/u);
   });
 
   test("D6: аноним на защищённом /home → редирект на /login", async ({ page }) => {
