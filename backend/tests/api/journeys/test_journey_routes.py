@@ -10,7 +10,7 @@ from app.geo.presentation.dependencies import geo_uow_dependency
 from app.journeys.application.ports.journey_repository import MovementConnection, VisitedCity
 from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.presentation.dependencies import cities_client_dependency
-from app.shared.schemas.base import BFastAPI
+from app.shared.infra.fastapi.app import BFastAPI
 from tests.builders import (
     LONDON_CITY_ID,
     LONDON_POINT,

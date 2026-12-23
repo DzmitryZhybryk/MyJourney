@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from structlog.testing import capture_logs
 from structlog.typing import Processor
 
-from app.shared.schemas.base import BFastAPI
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.settings import settings
 
 type MakeAsyncClient = Callable[[BFastAPI], AsyncClient]

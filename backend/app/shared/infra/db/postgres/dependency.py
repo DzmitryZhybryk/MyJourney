@@ -6,7 +6,7 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.db.postgres.component import SessionMaker
-from app.shared.schemas.base import BFastAPI
+from app.shared.infra.fastapi.app import BFastAPI
 
 __all__ = [
     "db_session_dependency",

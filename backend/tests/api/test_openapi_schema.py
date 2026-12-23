@@ -8,7 +8,7 @@ from typing import Final
 
 from fastapi.openapi.utils import get_openapi
 
-from app.shared.schemas.base import BFastAPI
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.types import DictStrAny
 
 _SNAPSHOT_PATH: Final[Path] = Path(__file__).resolve().parents[2] / "openapi.json"

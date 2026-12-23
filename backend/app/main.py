@@ -26,12 +26,12 @@ from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.email.component import ResendComponent
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.procrastinate.bus_component import TaskBusComponent
 from app.shared.infra.procrastinate.component import ProcrastinateComponent
 from app.shared.infra.telemetry import get_api_telemetry_config
 from app.shared.logging import configure_logging, get_logger
 from app.shared.logging.middleware import HTTPLoggingMiddleware
-from app.shared.schemas.base import BFastAPI
 from app.shared.settings import settings
 from app.shared.types import DictStrAny
 from app.users.presentation.routes import users_router

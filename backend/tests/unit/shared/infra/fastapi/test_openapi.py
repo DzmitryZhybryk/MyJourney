@@ -2,7 +2,7 @@ from typing import cast
 
 from pydantic import BaseModel
 
-from app.shared.schemas.openapi import add_extra_schemas
+from app.shared.infra.fastapi.openapi import add_extra_schemas
 from app.shared.types import DictStrAny
 
 
