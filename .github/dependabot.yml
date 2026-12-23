@@ -56,6 +56,10 @@ updates:
       # drift gate. Снять игнор вместе со снятием пина, когда TS 7 поедет в стабильном
       # релизе openapi-ts (проверено эмпирически на 0.97.3/0.99.0 — падают).
       - dependency-name: "@hey-api/openapi-ts"
+      # В 5.108.9 useInfiniteQuery не выводит тип страницы из опций, сгенерированных hey-api, и tsc падает.
+      - dependency-name: "@tanstack/react-query"
+        versions:
+          - "5.108.9"
 
   # Базовые Docker-образы запинены по digest (supply-chain) — Dependabot поднимает PR при
   # выходе нового digest тега, иначе пины заморозили бы и security-патчи самих образов.
