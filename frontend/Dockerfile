@@ -11,18 +11,8 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
 # -----------------------------------------------------------------------------
-# dev: used by docker-compose (target: dev). Sources are volume-mounted at runtime; CMD syncs
-# node_modules at start and runs the Vite dev server.
-# -----------------------------------------------------------------------------
-FROM deps AS dev
-COPY . .
-EXPOSE 5173
-# `npm install` at start syncs the node_modules named volume with package.json/lock (the volume
-# survives a rebuild and would otherwise go stale when dependencies change).
-CMD ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0"]
-
-# -----------------------------------------------------------------------------
-# build: production bundle (tsc -b && vite build) -> /app/dist
+# build: production bundle (tsc -b && vite build) -> /app/dist. The e2e stack runs this stage itself,
+# with `vite preview` (ops/docker-compose.e2e.yaml).
 # -----------------------------------------------------------------------------
 FROM deps AS build
 COPY . .

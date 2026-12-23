@@ -19,7 +19,7 @@ def empty_database_settings(
     """
     ``PostgresSettings`` на пустую базу в том же контейнере, свою на каждый тест.
 
-    На общей базе миграции уже накатаны, а схеме procrastinate там не место: её таблицы не входят в TRUNCATE
+    На общей базе миграции уже накатаны, а схеме procrastinate там не место: её таблицы не входят в очистку
     между тестами и пережили бы тест, который их создал.
     """
     admin_engine = create_engine(_postgres_container.get_connection_url(), isolation_level="AUTOCOMMIT")

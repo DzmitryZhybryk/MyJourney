@@ -6,7 +6,7 @@
 без event loop, чтобы не упираться в loop-scope ``pytest-asyncio`` (главная боль session-scoped
 async-фикстур: psycopg3-async соединение привязано к loop'у, в котором создано).
 
-**Изоляция** между тестами — TRUNCATE всех таблиц на входе в ``db_engine``:
+**Изоляция** между тестами — очистка всех таблиц на входе в ``db_engine``:
 чистый старт независимо от того, коммитил ли прошлый тест. Движок и сессии —
 function-scoped: создаются и закрываются в одном function-loop'е, поэтому
 async-соединения не «утекают» между event loop'ами.
@@ -42,7 +42,7 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.auth.domain.entities import AuthSessionEntity
 
-# Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для TRUNCATE).
+# Импорт моделей регистрирует таблицы в метадатах их доменов (нужно для очистки таблиц).
 from app.auth.infra import models as _auth_models  # noqa: F401
 from app.auth.infra.repositories import AuthSessionRepository, UserCredentialsRepository
 from app.backoffice.infra import models as _backoffice_models  # noqa: F401
@@ -63,6 +63,14 @@ _CONTENDER_LOCK_TIMEOUT: Final[str] = "200ms"
 _DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
+)
+# DELETE, а не TRUNCATE: тот пересоздаёт файлы каждой таблицы, даже пустой. Роль replica выключает
+# внешние ключи на эту транзакцию, поэтому порядок таблиц не важен.
+_CLEAR_TABLES: Final[str] = "; ".join(
+    (
+        "SET LOCAL session_replication_role = replica",
+        *(f"DELETE FROM {table}" for table in _ALL_TABLES),  # noqa: S608 — имена таблиц из моделей
+    )
 )
 
 
@@ -155,14 +163,14 @@ async def db_engine(_postgres_container: PostgresContainer) -> AsyncIterator[Asy
     """
     Async-движок на контейнерный DSN, чистый на каждый тест.
 
-    Function-scoped: создаётся и закрывается в том же loop'е, что и тест. TRUNCATE на
+    Function-scoped: создаётся и закрывается в том же loop'е, что и тест. Очистка таблиц на
     входе гарантирует пустую схему независимо от того, коммитил ли прошлый тест.
     ``NullPool`` — каждая сессия берёт собственное соединение (нужно для тестов с
     двумя конкурентными сессиями и row-локами).
     """
     engine = create_async_engine(_postgres_container.get_connection_url(), poolclass=NullPool)
     async with engine.begin() as conn:
-        await conn.execute(sa.text(f"TRUNCATE {', '.join(_ALL_TABLES)} CASCADE"))
+        await conn.execute(sa.text(_CLEAR_TABLES))
 
     yield engine
     await engine.dispose()

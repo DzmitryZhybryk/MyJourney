@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from aiobotocore.session import AioSession, get_session
 from aiobotocore.stub import AioStubber
 from botocore.exceptions import EndpointConnectionError
+from botocore.loaders import Loader
 from pydantic import SecretStr
 
 from app.media.infra.s3_client import open_s3_client
@@ -29,6 +31,29 @@ def _isolated_aws_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
     monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "missing-config"))
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "missing-credentials"))
+
+
+@pytest.fixture(scope="session")
+def _botocore_loader() -> Loader:
+    """
+    Загрузчик моделей AWS с кешем на всю сессию: разбор модели S3 — почти всё время открытия клиента.
+
+    Создан напрямую: загрузчик из ``get_session()`` прочитал бы ``~/.aws`` раньше, чем его отрежет
+    ``_isolated_aws_environment``.
+    """
+    return Loader()
+
+
+@pytest.fixture(autouse=True)
+def _shared_botocore_loader(monkeypatch: pytest.MonkeyPatch, _botocore_loader: Loader) -> None:
+    """Клиенты всех тестов берут модель S3 из общего кеша."""
+
+    def _get_session() -> AioSession:
+        session = get_session()
+        session.register_component("data_loader", _botocore_loader)
+        return session
+
+    monkeypatch.setattr("app.media.infra.s3_client.get_session", _get_session)
 
 
 @pytest.fixture

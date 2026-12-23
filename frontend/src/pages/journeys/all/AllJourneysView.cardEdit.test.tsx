@@ -1,3 +1,4 @@
+import { cleanup } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +17,7 @@ import { act, createTestQueryClient, findMenuItem, screen, waitFor, within } fro
 
 const [MOSCOW, LONDON, PARIS] = GEO_CITIES;
 const [MOSCOW_TO_LONDON] = FEED_JOURNEYS;
+const JSDOM_FRAME_MS = 17;
 
 /** Records the bodies of journey saves (PUT) and answers 204, as the backend does. */
 function recordSaves(): unknown[] {
@@ -47,6 +49,13 @@ function card(): HTMLElement {
 
 describe("AllJourneysView — правка в карточке поездки", () => {
   afterEach(() => {
+    // jsdom schedules frames with the faked `setTimeout`: a frame left on the fake clock would stop
+    // `requestAnimationFrame` for every later file of the worker.
+    if (vi.isFakeTimers()) {
+      cleanup();
+      vi.advanceTimersByTime(JSDOM_FRAME_MS);
+    }
+
     vi.useRealTimers();
   });
 
