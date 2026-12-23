@@ -110,7 +110,11 @@ export function RuleNumber({
         onChange={changeInput}
         onBlur={close}
         onKeyDown={(event) => {
-          if (event.key === "Enter") close();
+          if (event.key === "Enter") {
+            // Closing moves focus to the value button before the keypress, which would click it and reopen the field.
+            event.preventDefault();
+            close();
+          }
           if (event.key === "Escape") cancel();
         }}
         aria-label={label}

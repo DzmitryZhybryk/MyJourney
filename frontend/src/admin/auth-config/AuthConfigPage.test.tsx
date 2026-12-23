@@ -65,6 +65,16 @@ describe("AuthConfigPage", () => {
     expect(screen.getByText("1 change not saved")).toBeInTheDocument();
   });
 
+  it("Enter закрывает поле с новым значением, фокус — на значении", async () => {
+    const { user } = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}4{Enter}");
+
+    expect(screen.queryByRole("textbox", { name: "Entry attempts" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Entry attempts: 4" })).toHaveFocus();
+  });
+
   it("значение за пределом показывает границу из схемы и не даёт сохранить", async () => {
     const { user } = renderPage();
 
