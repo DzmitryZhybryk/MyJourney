@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.procrastinate import SessionBoundTaskBusPort, TaskBusPort
+from tests.fakes.session import FakeSession
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,13 +19,21 @@ class DeferredTask:
 
 
 class FakeSessionBoundTaskBus(SessionBoundTaskBusPort):
-    """Сессионно-привязанный фейк: пишет defer'ы в ``deferred`` вместо постановки в очередь."""
+    """
+    Сессионно-привязанный фейк: пишет defer'ы в ``deferred`` вместо постановки в очередь.
+
+    Defer в ``FakeSession`` без последующего ``commit`` исчезает из ``deferred`` при её ``rollback``.
+    """
 
     def __init__(self) -> None:
         self.deferred: list[DeferredTask] = []
+        self.session: AsyncSession | None = None
 
     async def defer(self, *, task_name: str, lock: str | None = None, **task_kwargs: Any) -> None:
-        self.deferred.append(DeferredTask(task_name=task_name, lock=lock, kwargs=task_kwargs))
+        deferred_task = DeferredTask(task_name=task_name, lock=lock, kwargs=task_kwargs)
+        self.deferred.append(deferred_task)
+        if isinstance(self.session, FakeSession):
+            self.session.on_rollback(lambda: self.deferred.remove(deferred_task))
 
 
 class FakeTaskBus(TaskBusPort):
@@ -42,4 +51,5 @@ class FakeTaskBus(TaskBusPort):
 
     def bind_to(self, session: AsyncSession) -> SessionBoundTaskBusPort:
         self.bound_session = session
+        self.bound.session = session
         return self.bound

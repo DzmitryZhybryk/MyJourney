@@ -68,6 +68,13 @@ def test_centrifugo_config_namespace_is_among_checked_channel_sections() -> None
     assert dict(_channel_sections(config))["auth"] == {"name": "auth", "allow_subscribe_for_client": True}
 
 
+def test_centrifugo_config_signals_namespace_is_limited_to_channel_user() -> None:
+    """В ``signals`` пользователь без токена подписки подписывается только на свой канал ``signals:#<user_id>``."""
+    signals = dict(_channel_sections(_CONFIG))["signals"]
+
+    assert signals["allow_user_limited_channels"] is True
+
+
 def test_centrifugo_config_admin_is_disabled() -> None:
     """Веб-админка Centrifugo не включена."""
     assert _CONFIG.get("admin", {}).get("enabled") is not True

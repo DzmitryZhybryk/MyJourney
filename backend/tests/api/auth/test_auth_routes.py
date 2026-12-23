@@ -546,7 +546,7 @@ async def test_get_current_account_returns_200_camelcase_account(
     mint_access_token: Callable[..., str],
     past: dt.datetime,
 ) -> None:
-    """Валидный токен → 200 ``{email, username, emailVerified}`` учётной записи."""
+    """Валидный токен → 200 ``{email, username, emailVerified, role}`` учётной записи."""
     user_credentials_entity = make_user_credentials(email="neo@example.com", username="neo", email_verified_at=past)
     fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
     token = mint_access_token(user_id=user_credentials_entity.user_id)
@@ -554,7 +554,7 @@ async def test_get_current_account_returns_200_camelcase_account(
     response = await client.get("/v1/auth/me/", headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 200
-    assert response.json() == {"email": "neo@example.com", "username": "neo", "emailVerified": True}
+    assert response.json() == {"email": "neo@example.com", "username": "neo", "emailVerified": True, "role": "user"}
 
 
 async def test_get_current_account_without_token_returns_401(client: AsyncClient) -> None:

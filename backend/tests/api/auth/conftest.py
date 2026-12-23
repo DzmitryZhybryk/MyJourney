@@ -1,6 +1,6 @@
 """
-``task_bus_dependency`` и ``event_publisher_dependency`` обязательны в overrides: боевые читают
-``request.app.registry``, а ``api_app`` поднят без компонентов.
+``task_bus_dependency``, ``event_publisher_dependency`` и ``browser_channel_publisher_dependency`` обязательны
+в overrides: боевые читают ``request.app.registry``, а ``api_app`` поднят без компонентов.
 """
 
 from collections.abc import Callable
@@ -18,6 +18,8 @@ from app.auth.presentation.dependencies import (
 )
 from app.auth.presentation.routes import auth_router
 from app.shared.events.dependency import event_publisher_dependency
+from app.shared.infra.centrifugo.dependency import browser_channel_publisher_dependency
+from app.shared.infra.centrifugo.publisher import TaskBusBrowserChannelPublisher
 from tests.fakes import (
     FakeAuthUnitOfWork,
     FakeEventPublisher,
@@ -54,4 +56,5 @@ def dependency_overrides(
         salted_hasher_dependency: lambda: fake_salted_hasher,
         task_bus_dependency: lambda: fake_task_bus,
         event_publisher_dependency: lambda: fake_event_publisher,
+        browser_channel_publisher_dependency: lambda: TaskBusBrowserChannelPublisher(fake_task_bus),
     }

@@ -404,6 +404,7 @@ export type GetCurrentAccountResponse = {
    * Emailverified
    */
   emailVerified: boolean;
+  role: UserRoleEnum;
 };
 
 /**
@@ -1121,6 +1122,18 @@ export type VideoUploadRules = {
    * Formats
    */
   formats: Array<VideoFormatEnum>;
+};
+
+/**
+ * TokenStaleSignal
+ *
+ * Учётная запись изменилась: claims в access-токене пользователя устарели, вкладке пора перевыпустить токен.
+ */
+export type TokenStaleSignal = {
+  /**
+   * Type
+   */
+  type: 'auth.token_stale';
 };
 
 /**

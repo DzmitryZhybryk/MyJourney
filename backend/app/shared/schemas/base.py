@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.shared.exceptions.openapi import rewrite_validation_responses
+from app.shared.schemas.openapi import add_extra_schemas
 from app.shared.types import DictStrAny
 
 if TYPE_CHECKING:
@@ -16,10 +17,11 @@ if TYPE_CHECKING:
 class BFastAPI(FastAPI):
     components: Sequence[BaseComponent]
     registry: ComponentRegistry
+    extra_schemas: Sequence[type[BaseModel]] = ()
 
     def openapi(self) -> DictStrAny:
         """
-        Возвращает OpenAPI-документ, приведённый к фактическому контракту ошибок.
+        Возвращает OpenAPI-документ, приведённый к фактическому контракту ошибок и дополненный схемами вне маршрутов.
 
         Scenarios:
             - сборка OpenAPI-документа: ``/docs``, снапшот контракта и генерация клиента фронта
@@ -29,6 +31,7 @@ class BFastAPI(FastAPI):
         """
         schema = super().openapi()
         rewrite_validation_responses(schema)
+        add_extra_schemas(schema=schema, models=self.extra_schemas)
 
         return schema
 

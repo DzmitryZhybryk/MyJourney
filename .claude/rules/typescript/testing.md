@@ -17,7 +17,7 @@ mock only the I/O boundary. Commands run from `frontend/`.
 - Assert what the user sees, the returned value, or the resulting state — never call order or
   component internals (props, hooks, state).
 - The only mocked boundary is the network: `fetch` through `vi.stubGlobal` in unit tests, **MSW**
-  in component tests. Never mock `appFetch` or other internal modules. Everything below the network
+  in component tests, the WebSocket included (`installCentrifugo`). Never mock `appFetch` or other internal modules. Everything below the network
   (token store, jwt decode, error mapping, zod) runs real.
 - One exception: a component jsdom cannot run (WebGL — `GlobeCanvas`) is replaced in its parents'
   tests by a stub exposing the props it gets as `data-*` attributes; its own test mocks the

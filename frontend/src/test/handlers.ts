@@ -5,11 +5,14 @@
  * needs via `server.use(...)` (errors, conflicts) without touching the rest. The server starts and
  * stops in `src/test/setup.ts`.
  *
+ * The WebSocket of the realtime layer goes to `centrifugo`: any component with a session in the tree opens
+ * it, and an unhandled frame fails the test.
+ *
  * Unit tests do not use these: they install their own `fetch` mock via `vi.stubGlobal` and bypass
  * MSW (see `api/client.test.ts`). MSW works only at the component layer, where `fetch` is not replaced.
  */
 
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, ws } from "msw";
 import { setupServer } from "msw/node";
 
 import type {
@@ -156,6 +159,7 @@ export function makeToken(payload: Readonly<Record<string, unknown>>): string {
 type TokenClaims = {
   sub?: string;
   email_verified?: boolean;
+  role?: string;
   exp?: number;
 };
 
@@ -167,6 +171,7 @@ export function makeAccessToken(claims: TokenClaims = {}): string {
   return makeToken({
     sub: claims.sub ?? "user-test",
     email_verified: claims.email_verified ?? true,
+    role: claims.role ?? "user",
     exp: claims.exp ?? 4_102_444_800, // 2100-01-01, safely in the future
   });
 }
@@ -183,11 +188,15 @@ export const TEST_CURRENT_USER: GetCurrentUserResponse = {
   marketingEmailsConsent: false,
 };
 
-/** Current account (`/v1/auth/me/`): login data shown in the header menu and on the profile page. */
+/**
+ * Current account (`/v1/auth/me/`). Agrees with the default claims of `makeAccessToken`: under the real
+ * `AuthProvider` a difference sends the tab to `/refresh/`.
+ */
 export const TEST_CURRENT_ACCOUNT: GetCurrentAccountResponse = {
   email: "traveler@example.com",
   username: "traveler_42",
   emailVerified: true,
+  role: "user",
 };
 
 const successTokenBody = { accessToken: TEST_ACCESS_TOKEN, tokenType: "bearer" };
@@ -254,6 +263,19 @@ export const FEED_YEARS: readonly number[] = [2019, 2021];
 
 /** What the distance preview handler answers for any pair. */
 export const ESTIMATED_DISTANCE_KM = 1234;
+
+/** Centrifugo of component tests: accepts the connection and every subscription, publishes nothing. */
+export const centrifugo = ws.link(`ws://${location.host}/connection/websocket`);
+
+/**
+ * A reply to one command of the Centrifugo JSON protocol: the same `id`, an empty result under the command's
+ * own key. A connect reply without `ping` keeps the SDK from waiting for server pings.
+ */
+function replyToCentrifugoCommand(command: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { id, ...body } = command;
+  const method = Object.keys(body)[0];
+  return { id, [method]: method === "connect" ? { client: "test-client" } : {} };
+}
 
 export const handlers = [
   http.post("/v1/auth/register/", () => HttpResponse.json(successTokenBody, { status: 201 })),
@@ -359,6 +381,17 @@ export const handlers = [
   }),
   // The account list ignores the query: a test that checks what the page asks for captures the request.
   http.get("/v1/admin/backoffice/accounts/", () => HttpResponse.json(TEST_ACCOUNTS_PAGE)),
+  centrifugo.addEventListener("connection", ({ client }) => {
+    // The SDK batches commands into one frame, one JSON object per line.
+    client.addEventListener("message", (event) => {
+      for (const line of String(event.data).split("\n")) {
+        if (line !== "") {
+          const command = JSON.parse(line) as Readonly<Record<string, unknown>>;
+          client.send(JSON.stringify(replyToCentrifugoCommand(command)));
+        }
+      }
+    });
+  }),
 ];
 
 export const server = setupServer(...handlers);

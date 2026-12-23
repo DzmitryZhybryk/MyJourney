@@ -39,6 +39,7 @@ class GetCurrentAccountResult:
     email: str
     username: str
     email_verified: bool
+    role: UserRoleEnum
 
 
 @dataclass(frozen=True, slots=True)

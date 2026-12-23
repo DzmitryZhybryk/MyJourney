@@ -4,11 +4,13 @@ from importlib.metadata import version
 from typing import Any
 
 from fastapi.routing import APIRoute
+from pydantic import BaseModel
 
 from app.auth.presentation.admin.routes import auth_admin_router
 from app.auth.presentation.routes import auth_router
 from app.backoffice.presentation.admin.routes import backoffice_admin_router
 from app.composition.events import EVENT_SUBSCRIPTIONS
+from app.composition.schemas import EXTRA_SCHEMAS
 from app.composition.tasks import TASK_BLUEPRINTS
 from app.geo.presentation.routes import geo_router
 from app.health.presentation.routes import health_router
@@ -60,6 +62,7 @@ def route_operation_id(route: APIRoute) -> str:
 def create_default_app(
     *,
     components: Sequence[BaseComponent] | None = None,
+    extra_schemas: Sequence[type[BaseModel]] = (),
     **kwargs: Any,
 ) -> BFastAPI:
     """
@@ -70,6 +73,7 @@ def create_default_app(
 
     Args:
         components: Список компонентов для регистрации
+        extra_schemas: Модели для OpenAPI-документа, которых нет ни в одном маршруте
         **kwargs: Дополнительные аргументы для FastAPI
 
     Returns:
@@ -97,6 +101,7 @@ def create_default_app(
     app = BFastAPI(lifespan=lifespan, **kwargs)
     app.components = components_list
     app.registry = registry
+    app.extra_schemas = extra_schemas
 
     return app
 
@@ -130,6 +135,7 @@ def create_app() -> BFastAPI:
             TaskBusComponent(),
             EventPublisherComponent(EVENT_SUBSCRIPTIONS),
         ],
+        extra_schemas=EXTRA_SCHEMAS,
         **docs_kwargs,
     )
 

@@ -396,14 +396,45 @@ async def test_verify_email_publishes_account_changed_with_verified_state_and_ne
     ]
 
 
+async def test_verify_email_signals_token_stale_to_verified_user(
+    email_verification_service: EmailVerificationService,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_user_credentials_repository: FakeUserCredentialsRepository,
+    fake_challenge_repository: FakeChallengeRepository,
+    fake_task_bus: FakeTaskBus,
+    secret_cipher: FernetSecretCipher,
+) -> None:
+    """В сессии UoW ставится один сигнал «токен устарел» в канал пользователя, подтвердившего email."""
+    user_credentials_entity = make_user_credentials(email_verified_at=None)
+    await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
+    await fake_challenge_repository.insert_challenge(
+        make_challenge(
+            user_id=user_credentials_entity.user_id,
+            used_at=None,
+            code_ciphertext=secret_cipher.encrypt("123456"),
+        ),
+    )
+
+    await email_verification_service.verify_email(
+        user_id=user_credentials_entity.user_id,
+        command=VerifyEmailCommand(code=SecretStr("123456")),
+    )
+
+    assert fake_task_bus.bound_session is fake_auth_uow.session
+    assert [deferred.kwargs for deferred in fake_task_bus.bound.deferred] == [
+        {"channel": f"signals:#{user_credentials_entity.user_id}", "data": {"type": "auth.token_stale"}},
+    ]
+
+
 async def test_verify_email_wrong_code_publishes_nothing(
     email_verification_service: EmailVerificationService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_event_publisher: FakeEventPublisher,
+    fake_task_bus: FakeTaskBus,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """Неверный код не меняет учётную запись, поэтому событие не публикуется."""
+    """Неверный код не меняет учётную запись, поэтому нет ни события, ни сигнала вкладкам."""
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     await fake_challenge_repository.insert_challenge(
@@ -421,6 +452,7 @@ async def test_verify_email_wrong_code_publishes_nothing(
         )
 
     assert fake_event_publisher.bound.published == []
+    assert fake_task_bus.bound.deferred == []
 
 
 async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(

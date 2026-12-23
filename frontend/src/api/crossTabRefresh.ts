@@ -8,6 +8,7 @@ const REFRESH_CHANNEL_NAME = "myjourney.auth.refresh";
 const refreshOutcomeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("refreshed"), accessToken: z.string() }),
   z.object({ type: z.literal("failed") }),
+  z.object({ type: z.literal("unavailable") }),
 ]);
 
 export type RefreshOutcome = z.infer<typeof refreshOutcomeSchema>;

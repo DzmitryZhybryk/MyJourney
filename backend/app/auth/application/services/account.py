@@ -11,6 +11,7 @@ from app.auth.application.schemas.results import (
     GetCurrentAccountResult,
     UpdateAccountRoleResult,
 )
+from app.auth.application.schemas.signals import AuthSignalTypeEnum, TokenStaleSignal
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.permissions import expand_permissions
 from app.auth.domain.role_transitions import ROLE_TRANSITIONS
@@ -20,22 +21,31 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
+from app.shared.infra.centrifugo import BrowserChannelPublisherPort, PersonalSignal
 from app.shared.infra.jwt import PermissionEnum, PermissionRequiredError
 
 
 class AccountService:
     """Учётная запись: то, по чему пользователь входит в систему."""
 
-    def __init__(self, *, uow: AuthUnitOfWorkPort, event_publisher: AuthEventPublisherPort) -> None:
+    def __init__(
+        self,
+        *,
+        uow: AuthUnitOfWorkPort,
+        event_publisher: AuthEventPublisherPort,
+        browser_channel_publisher: BrowserChannelPublisherPort,
+    ) -> None:
         self._uow = uow
         self._event_publisher = event_publisher
+        self._browser_channel_publisher = browser_channel_publisher
 
     async def get_current_account(self, user_id: UUID) -> GetCurrentAccountResult:
         """
-        Возвращает email, username и статус подтверждения email текущего пользователя.
+        Возвращает email, username, статус подтверждения email и роль текущего пользователя.
 
         Scenarios:
             - username и email на странице профиля и email в меню профиля в шапке
+            - открытая вкладка сверяет с ними свой access-токен: сигнал о смене мог до неё не дойти
 
         Args:
             user_id: Идентификатор пользователя из access-токена.
@@ -57,6 +67,7 @@ class AccountService:
             email=user_credentials_entity.email,
             username=user_credentials_entity.username,
             email_verified=user_credentials_entity.is_email_verified,
+            role=user_credentials_entity.role,
         )
 
     async def get_accounts_by_ids(self, command: GetAccountsByIdsCommand) -> GetAccountsByIdsResult:
@@ -195,6 +206,9 @@ class AccountService:
             )
             await self._event_publisher.bind_to(self._uow.session).publish_account_changed(
                 target_account_credentials_entity,
+            )
+            await self._browser_channel_publisher.bind_to(self._uow.session).publish(
+                PersonalSignal(user_id=account_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
             )
             await self._uow.commit()
 

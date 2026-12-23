@@ -18,6 +18,8 @@ from app.auth.infra.uow import AuthUnitOfWork
 from app.auth.presentation.cookies import read_refresh_token_cookie
 from app.shared.events import EventPublisherPort
 from app.shared.events.dependency import event_publisher_dependency
+from app.shared.infra.centrifugo import BrowserChannelPublisherPort
+from app.shared.infra.centrifugo.dependency import browser_channel_publisher_dependency
 from app.shared.infra.crypto import (
     DeterministicHasherPort,
     SaltedHasherPort,
@@ -154,12 +156,14 @@ def email_verification_service_dependency(
     secret_cipher: Annotated[SecretCipherPort, Depends(secret_cipher_dependency)],
     task_bus: Annotated[TaskBusPort, Depends(task_bus_dependency)],
     event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
+    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> EmailVerificationService:
     return EmailVerificationService(
         uow=uow,
         secret_cipher=secret_cipher,
         task_bus=task_bus,
         event_publisher=event_publisher,
+        browser_channel_publisher=browser_channel_publisher,
     )
 
 
@@ -167,8 +171,13 @@ def account_service_dependency(
     *,
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
     event_publisher: Annotated[AuthEventPublisher, Depends(auth_event_publisher_dependency)],
+    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> AccountService:
-    return AccountService(uow=uow, event_publisher=event_publisher)
+    return AccountService(
+        uow=uow,
+        event_publisher=event_publisher,
+        browser_channel_publisher=browser_channel_publisher,
+    )
 
 
 def auth_config_service_dependency(

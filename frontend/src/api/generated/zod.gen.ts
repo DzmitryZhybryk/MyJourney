@@ -98,15 +98,6 @@ export const zGetCityNamesResponse = z.object({
 });
 
 /**
- * GetCurrentAccountResponse
- */
-export const zGetCurrentAccountResponse = z.object({
-  email: z.string(),
-  username: z.string(),
-  emailVerified: z.boolean()
-});
-
-/**
  * GetCurrentUserResponse
  *
  * Профиль текущего пользователя.
@@ -626,6 +617,16 @@ export const zAdminUpdateAccountRoleResponse = z.object({
 });
 
 /**
+ * GetCurrentAccountResponse
+ */
+export const zGetCurrentAccountResponse = z.object({
+  email: z.string(),
+  username: z.string(),
+  emailVerified: z.boolean(),
+  role: zUserRoleEnum
+});
+
+/**
  * VerifyEmailRequest
  */
 export const zVerifyEmailRequest = z.object({
@@ -722,6 +723,15 @@ export const zGetUploadRulesResponse = z.object({
   avatar: zImageUploadRules,
   journeyPhoto: zImageUploadRules,
   journeyVideo: zVideoUploadRules
+});
+
+/**
+ * TokenStaleSignal
+ *
+ * Учётная запись изменилась: claims в access-токене пользователя устарели, вкладке пора перевыпустить токен.
+ */
+export const zTokenStaleSignal = z.object({
+  type: z.literal('auth.token_stale')
 });
 
 /**

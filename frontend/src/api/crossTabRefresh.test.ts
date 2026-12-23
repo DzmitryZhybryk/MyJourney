@@ -35,7 +35,11 @@ describe("refreshAcrossTabs", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it.each<RefreshOutcome>([{ type: "refreshed", accessToken: "from-other-tab" }, { type: "failed" }])(
+  it.each<RefreshOutcome>([
+    { type: "refreshed", accessToken: "from-other-tab" },
+    { type: "failed" },
+    { type: "unavailable" },
+  ])(
     "берёт ответ другой вкладки ($type) и выходит из очереди без своего запроса",
     async (answer) => {
       const release = await holdRefreshLockAsAnotherTab();
@@ -63,7 +67,7 @@ describe("refreshAcrossTabs", () => {
     expect(await result).toEqual(valid);
   });
 
-  it.each<RefreshOutcome>([OWN_OUTCOME, { type: "failed" }])(
+  it.each<RefreshOutcome>([OWN_OUTCOME, { type: "failed" }, { type: "unavailable" }])(
     "сама сходив за токеном, рассылает результат ($type) остальным вкладкам",
     async (outcome) => {
       const broadcast = nextBroadcast();

@@ -12,7 +12,7 @@ import {
 } from "../test/crossTab";
 import { deferred } from "../test/deferred";
 import { jsonResponse, type FetchSignature } from "../test/fetchStub";
-import { appFetch, ensureRefreshed, runBetweenRefreshes } from "./client";
+import { appFetch, ensureRefreshed, refreshAccessToken, runBetweenRefreshes } from "./client";
 import { ApiError } from "./errors";
 
 const REFRESH_PATH = "/v1/auth/refresh/";
@@ -276,6 +276,29 @@ describe("ensureRefreshed", () => {
   });
 });
 
+describe("refreshAccessToken", () => {
+  it("успешный refresh отдаёт токен, уже записанный в хранилище", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { accessToken: "fresh" }));
+
+    expect(await refreshAccessToken()).toEqual({ type: "refreshed", accessToken: "fresh" });
+    expect(getAccessToken()).toBe("fresh");
+  });
+
+  it("отказ сервера — failed: сессии больше нет", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { code: "auth.invalid_refresh_token", message: "x" }));
+
+    expect(await refreshAccessToken()).toEqual({ type: "failed" });
+  });
+
+  it("два сбоя подряд — unavailable: сессия может быть жива", async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse(503, { code: "service_unavailable", message: "x" }));
+
+    expect(await refreshAccessToken()).toEqual({ type: "unavailable" });
+  });
+});
+
 describe("ensureRefreshed между вкладками", () => {
   beforeEach(() => {
     installWebLocks();
@@ -375,13 +398,13 @@ describe("ensureRefreshed между вкладками", () => {
     expect(await broadcast).toEqual({ type: "refreshed", accessToken: "from-retry" });
   });
 
-  it("если браузер отказал в блокировке, возвращает false, а не падает", async () => {
+  it("если браузер отказал в блокировке, отвечает unavailable, а не падает", async () => {
     Object.defineProperty(navigator, "locks", {
       configurable: true,
       value: { request: () => Promise.reject(new DOMException("Document is not fully active", "InvalidStateError")) },
     });
 
-    expect(await ensureRefreshed()).toBe(false);
+    expect(await refreshAccessToken()).toEqual({ type: "unavailable" });
     expect(refreshCallCount(fetchMock)).toBe(0);
   });
 
