@@ -1,4 +1,4 @@
-import type { Page, WebSocket } from "@playwright/test";
+import type { BrowserContext, Page, WebSocket } from "@playwright/test";
 
 import { expect, test } from "../fixtures";
 import { E2E_ADMIN, HAS_E2E_ADMIN } from "../helpers/admin";
@@ -20,6 +20,11 @@ async function waitForSignalsSubscription(page: Page): Promise<void> {
   await socket.waitForEvent("framereceived", ({ payload }) => String(payload).includes('"subscribe"'));
 }
 
+/** Two pages drawing the WebGL globe in software take most of a CI runner's CPU and of the test's timeout. */
+async function blockGlobe(context: BrowserContext): Promise<void> {
+  await context.route(/\/GlobeCanvas\.tsx/u, (route) => route.abort());
+}
+
 test.describe("Сигнал о смене роли", () => {
   test.skip(!HAS_E2E_ADMIN, "only the throwaway stack (make test-e2e) has the e2e admin");
   test.skip(({ browserName }) => browserName === "webkit", WEBKIT_SECURE_COOKIE_REASON);
@@ -29,6 +34,7 @@ test.describe("Сигнал о смене роли", () => {
     browser,
     freshUser,
   }) => {
+    await blockGlobe(page.context());
     const subscribed = waitForSignalsSubscription(page);
     await loginViaUi(page, { login: freshUser.username, password: freshUser.password });
     await subscribed;
@@ -37,6 +43,7 @@ test.describe("Сигнал о смене роли", () => {
     await expect(page.getByRole("menuitem", { name: "Admin" })).toBeHidden();
 
     const adminContext = await browser.newContext();
+    await blockGlobe(adminContext);
     const adminPage = await adminContext.newPage();
     await loginViaUi(adminPage, E2E_ADMIN);
     await adminPage.goto(`/admin/accounts?email=${encodeURIComponent(freshUser.email)}`);
