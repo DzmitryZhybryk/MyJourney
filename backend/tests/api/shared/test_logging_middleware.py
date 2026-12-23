@@ -10,8 +10,8 @@ from structlog.testing import capture_logs
 from structlog.typing import Processor
 
 from app.shared.exceptions import InternalError
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.logging.middleware import HTTPLoggingMiddleware
-from app.shared.schemas.base import BFastAPI
 
 type MakeAsyncClient = Callable[[BFastAPI], AsyncClient]
 

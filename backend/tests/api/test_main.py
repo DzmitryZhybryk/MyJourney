@@ -10,8 +10,8 @@ import structlog
 from httpx import AsyncClient
 from structlog.testing import capture_logs
 
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.logging.context import add_trace_context
-from app.shared.schemas.base import BFastAPI
 
 
 async def test_production_app_logs_request_with_trace_id_and_route(

@@ -4,8 +4,8 @@ from fastapi import Request
 
 from app.shared.infra.centrifugo.ports import BrowserChannelPublisherPort
 from app.shared.infra.centrifugo.publisher import TaskBusBrowserChannelPublisher
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.procrastinate.bus import ProcrastinateTaskBus
-from app.shared.schemas.base import BFastAPI
 
 __all__ = [
     "browser_channel_publisher_dependency",

@@ -13,8 +13,8 @@ import pytest
 from httpx import AsyncClient
 from structlog.testing import capture_logs
 
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.jwt import PermissionEnum
-from app.shared.schemas.base import BFastAPI
 from app.shared.types import DictStrAny
 
 type Route = tuple[str, str]

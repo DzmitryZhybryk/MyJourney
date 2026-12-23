@@ -29,9 +29,9 @@ from app.shared.infra.crypto import (
     get_sha256_deterministic_hasher,
 )
 from app.shared.infra.db.postgres.dependency import db_session_dependency
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.procrastinate import TaskBusPort
 from app.shared.infra.procrastinate.bus import ProcrastinateTaskBus
-from app.shared.schemas.base import BFastAPI
 from app.users.application.services.user import UserService
 from app.users.presentation.dependencies import user_service_dependency
 

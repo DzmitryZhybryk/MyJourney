@@ -13,8 +13,8 @@ from app.auth.infra.access_token_signer import get_access_token_signer
 from app.main import create_app, create_default_app
 from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
+from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.jwt import AccessTokenClaims
-from app.shared.schemas.base import BFastAPI
 from app.shared.types import DictStrAny
 from tests.builders import make_auth_session
 

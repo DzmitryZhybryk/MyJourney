@@ -4,7 +4,7 @@ from fastapi import Request
 
 from app.shared.events.ports import EventPublisherPort
 from app.shared.events.publisher import TaskBusEventPublisher
-from app.shared.schemas.base import BFastAPI
+from app.shared.infra.fastapi.app import BFastAPI
 
 __all__ = [
     "event_publisher_dependency",

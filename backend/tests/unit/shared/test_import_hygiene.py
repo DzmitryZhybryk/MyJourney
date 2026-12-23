@@ -1,7 +1,7 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
-а точка входа воркера — FastAPI и Starlette. ``application`` и ``domain`` не импортируют и пакет
-межмодульных событий.
+а точка входа воркера и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
+импортируют и пакет межмодульных событий.
 
 tach ни того, ни другого не видит: ``app.shared`` для него один модуль, и слою, которому разрешён
 ``shared``, разрешён весь пакет. Фреймворки приходят не из кода слоёв, а транзитивно — через
@@ -109,3 +109,8 @@ def test_application_and_domain_import_no_cross_module_events() -> None:
 def test_worker_imports_without_web_frameworks(tmp_path: Path) -> None:
     """Импорт точки входа воркера в чистом интерпретаторе не грузит FastAPI и Starlette."""
     assert _frameworks_loaded_by(["app.worker"], _WEB_FRAMEWORKS, tmp_path) == []
+
+
+def test_schemas_base_imports_without_web_frameworks(tmp_path: Path) -> None:
+    """Импорт базы HTTP-схем в чистом интерпретаторе не грузит FastAPI и Starlette."""
+    assert _frameworks_loaded_by(["app.shared.schemas.base"], _WEB_FRAMEWORKS, tmp_path) == []
