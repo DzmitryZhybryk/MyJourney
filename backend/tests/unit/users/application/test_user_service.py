@@ -126,7 +126,7 @@ async def test_update_current_user_writes_commits_and_returns_profile(
     fake_user_repository: FakeUserRepository,
     fake_user_uow: FakeUserUnitOfWork,
 ) -> None:
-    """Переданные поля меняются и записываются одним коммитом; в ответе новый профиль."""
+    """Переданные поля меняются под блокировкой строки и записываются одним коммитом; в ответе новый профиль."""
     user_entity = make_user_entity(display_name="alice", marketing_emails_consent=True)
     fake_user_repository.by_user_id[user_entity.user_id] = user_entity
 
@@ -136,7 +136,9 @@ async def test_update_current_user_writes_commits_and_returns_profile(
     )
 
     assert result == UpdateCurrentUserResult(display_name="Alice D.", marketing_emails_consent=False)
-    assert fake_user_repository.updated_user_ids == [user_entity.user_id]
+    stored = fake_user_repository.by_user_id[user_entity.user_id]
+    assert (stored.display_name, stored.marketing_emails_consent) == ("Alice D.", False)
+    assert fake_user_repository.locked_user_ids == [user_entity.user_id]
     fake_user_uow.commit_mock.assert_awaited_once()
 
 
@@ -195,7 +197,7 @@ async def test_update_current_user_unknown_id_raises_not_found(
             command=UpdateCurrentUserCommand(display_name="Alice D."),
         )
 
-    assert fake_user_repository.updated_user_ids == []
+    assert fake_user_repository.by_user_id == {}
     fake_user_uow.commit_mock.assert_not_awaited()
 
 
@@ -220,8 +222,7 @@ async def test_update_current_user_soft_deleted_raises_gone_and_changes_nothing(
             command=UpdateCurrentUserCommand(display_name="Alice D."),
         )
 
-    assert user_entity.display_name == "alice"
-    assert user_entity.updated_at == updated_at
-    assert fake_user_repository.updated_user_ids == []
+    stored = fake_user_repository.by_user_id[user_entity.user_id]
+    assert (stored.display_name, stored.updated_at) == ("alice", updated_at)
     assert fake_event_publisher.bound.published == []
     fake_user_uow.commit_mock.assert_not_awaited()

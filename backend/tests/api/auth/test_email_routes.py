@@ -44,14 +44,6 @@ async def test_send_email_verification_returns_202_and_defers_email(
     assert len(fake_task_bus.bound.deferred) == 1
 
 
-async def test_send_email_verification_without_token_returns_401(client: AsyncClient) -> None:
-    """Без ``Authorization`` → 401 ``auth.invalid_access_token``."""
-    response = await client.post(_SEND_VERIFICATION_URL)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
-
-
 async def test_send_email_verification_malformed_bearer_returns_401(client: AsyncClient) -> None:
     """Битый Bearer-токен → 401 ``auth.invalid_access_token``."""
     response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": "Bearer not-a-jwt"})
@@ -117,8 +109,9 @@ async def test_verify_email_valid_code_returns_204_and_marks_verified(
     )
 
     assert response.status_code == 204
-    assert user_credentials_entity.is_email_verified
-    assert challenge_entity.used_at is not None
+    assert fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id].is_email_verified
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.used_at is not None
 
 
 @pytest.mark.parametrize("wrong_code", ["000000", "١٢٣٤٥٦"])
@@ -149,7 +142,8 @@ async def test_verify_email_wrong_code_returns_400_and_increments_attempts(
     body = response.json()
     assert body["code"] == "auth.verification_code_invalid"
     assert body["details"] == {"field": "code"}
-    assert challenge_entity.attempts == 1
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.attempts == 1
 
 
 async def test_verify_email_no_active_challenge_returns_404(

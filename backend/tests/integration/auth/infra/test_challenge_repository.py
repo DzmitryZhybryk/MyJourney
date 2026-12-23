@@ -57,17 +57,25 @@ async def test_find_active_challenge_for_update_skips_used_challenge(
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Использованный challenge (``used_at`` задан) не считается активным — выборка вернёт ``None``."""
+    """Использованный challenge (``used_at`` задан) не активен, а чужой активный не отдаётся: ``None``."""
     user_id = uuid4()
+    other_user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="ch-used@example.com", username="ch_used")
+    await seed_user_credentials(user_id=other_user_id, email="ch-other@example.com", username="ch_other")
     used_challenge = make_challenge(
         user_id=user_id,
         challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
         expires_at=_EXPIRES_AT,
         used_at=_USED_AT,
     )
+    other_active_challenge = make_challenge(
+        user_id=other_user_id,
+        challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
+        expires_at=_EXPIRES_AT,
+    )
     async with session_factory() as writer:
         await ChallengeRepository(writer).insert_challenge(used_challenge)
+        await ChallengeRepository(writer).insert_challenge(other_active_challenge)
         await writer.commit()
 
     async with session_factory() as reader:
@@ -83,10 +91,12 @@ async def test_update_challenge_by_id_persists_attempts_and_resend(
     session_factory: async_sessionmaker[AsyncSession],
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Счётчик попыток и продление после повторной отправки записываются."""
+    """Счётчик попыток и продление после повторной отправки записываются; чужой challenge прежний."""
     user_id = uuid4()
+    neighbour_id = uuid4()
     challenge_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="ch-update@example.com", username="ch_update")
+    await seed_user_credentials(user_id=neighbour_id, email="ch-neighbour@example.com", username="ch_neighbour")
     challenge_entity = make_challenge(
         challenge_id=challenge_id,
         user_id=user_id,
@@ -94,8 +104,15 @@ async def test_update_challenge_by_id_persists_attempts_and_resend(
         expires_at=_EXPIRES_AT,
         attempts=0,
     )
+    neighbour_challenge = make_challenge(
+        user_id=neighbour_id,
+        challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
+        expires_at=_EXPIRES_AT,
+        attempts=0,
+    )
     async with session_factory() as writer:
         await ChallengeRepository(writer).insert_challenge(challenge_entity)
+        await ChallengeRepository(writer).insert_challenge(neighbour_challenge)
         await writer.commit()
 
     resent_at = _LAST_SENT_AT + dt.timedelta(minutes=5)
@@ -116,7 +133,13 @@ async def test_update_challenge_by_id_persists_attempts_and_resend(
             user_id=user_id,
             challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
         )
+        found_neighbour = await ChallengeRepository(reader).find_active_challenge_for_update(
+            user_id=neighbour_id,
+            challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
+        )
 
+    assert found_neighbour is not None
+    assert (found_neighbour.attempts, found_neighbour.expires_at) == (0, _EXPIRES_AT)
     assert found is not None
     assert found.attempts == 3
     assert found.last_sent_at == resent_at
@@ -146,9 +169,10 @@ async def test_insert_challenge_second_active_of_same_type_raises_integrity_erro
 
 async def test_find_active_challenge_for_update_locks_row(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Row-лок реальный: вторая сессия не возьмёт строку под ``NOWAIT``."""
+    """Row-лок реальный: второй такой же поиск ждёт конца первой транзакции."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="ch-lock@example.com", username="ch_lock")
     challenge_entity = make_challenge(
@@ -160,24 +184,18 @@ async def test_find_active_challenge_for_update_locks_row(
         await ChallengeRepository(writer).insert_challenge(challenge_entity)
         await writer.commit()
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await ChallengeRepository(holder).find_active_challenge_for_update(
             user_id=user_id,
             challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
         )
         assert locked is not None
 
-        nowait_query = (
-            sa.select(Challenge)
-            .where(
-                Challenge.user_id == user_id,
-                Challenge.challenge_type == ChallengeTypeEnum.EMAIL_VERIFICATION.value,
-                Challenge.used_at.is_(None),
-            )
-            .with_for_update(nowait=True)
-        )
         with pytest.raises(OperationalError):
-            await contender.execute(nowait_query)
+            await ChallengeRepository(contender_session).find_active_challenge_for_update(
+                user_id=user_id,
+                challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
+            )
 
 
 async def test_delete_challenges_expired_before_deletes_only_challenges_expired_before_moment(

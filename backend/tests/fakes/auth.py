@@ -5,9 +5,9 @@ In-memory фейки auth: репозитории, UoW, клиент к users и
 тот же контракт, что и реальный SQLAlchemy-репозиторий. ``ty`` сверяет обе
 реализации с портом, поэтому фейк не может молча разойтись с боевой сигнатурой.
 
-Сторадж — обычные ``dict``/``list``; сущности, кроме сессий входа, кладутся и достаются
-по ссылке, поэтому их доменные мутации (``mark_used()``) видны без отдельного
-``update``-вызова.
+Сторадж — обычные ``dict``/``list``. Изменяемые сущности хранятся и отдаются копиями: изменение
+попадает в стор только через ``update_*``, как в боевом репозитории. Иначе тест не увидит
+пропущенную запись.
 """
 
 import copy
@@ -54,42 +54,36 @@ class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
         self.locked_user_ids: list[UUID] = []
 
     async def insert_user_credentials(self, user_credentials_entity: UserCredentialsEntity) -> None:
-        self.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
+        self.by_user_id[user_credentials_entity.user_id] = copy.copy(user_credentials_entity)
 
     async def update_user_credentials_by_user_id(self, user_credentials_entity: UserCredentialsEntity) -> None:
-        self.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
+        self.by_user_id[user_credentials_entity.user_id] = copy.copy(user_credentials_entity)
 
     async def find_user_credentials_by_user_id_for_update(self, user_id: UUID) -> UserCredentialsEntity | None:
         self.locked_user_ids.append(user_id)
-        return self.by_user_id.get(user_id)
+        return await self.find_user_credentials_by_user_id(user_id)
 
     async def find_user_credentials_by_user_id(self, user_id: UUID) -> UserCredentialsEntity | None:
-        return self.by_user_id.get(user_id)
+        return copy.copy(self.by_user_id.get(user_id))
 
     async def find_user_credentials_by_user_ids(
         self,
         user_ids: frozenset[UUID],
     ) -> frozenset[UserCredentialsEntity]:
-        return frozenset(c for user_id, c in self.by_user_id.items() if user_id in user_ids)
+        return frozenset(copy.copy(c) for user_id, c in self.by_user_id.items() if user_id in user_ids)
 
     async def find_user_credentials_by_email(self, email: str) -> UserCredentialsEntity | None:
-        return next((c for c in self.by_user_id.values() if c.email.lower() == email.lower()), None)
+        return copy.copy(next((c for c in self.by_user_id.values() if c.email.lower() == email.lower()), None))
 
     async def find_user_credentials_by_username(self, username: str) -> UserCredentialsEntity | None:
-        return next((c for c in self.by_user_id.values() if c.username.lower() == username.lower()), None)
+        return copy.copy(next((c for c in self.by_user_id.values() if c.username.lower() == username.lower()), None))
 
     async def find_user_credentials_by_login(self, login: str) -> UserCredentialsEntity | None:
         return await self.find_user_credentials_by_email(login) or await self.find_user_credentials_by_username(login)
 
 
 class FakeAuthSessionRepository(AuthSessionRepositoryPort):
-    """
-    Фейк хранилища сессий входа поверх ``dict`` по ``session_id``; каскад на токены не моделирует.
-
-    Хранит и отдаёт копии: изменённая сессия попадает в ``by_id`` только через
-    ``update_auth_session_by_id``, как в боевом репозитории. Иначе тест не увидит пропущенную запись
-    отзыва или продления.
-    """
+    """Фейк хранилища сессий входа поверх ``dict`` по ``session_id``; каскад на токены не моделирует."""
 
     def __init__(self) -> None:
         self.by_id: dict[UUID, AuthSessionEntity] = {}
@@ -98,8 +92,7 @@ class FakeAuthSessionRepository(AuthSessionRepositoryPort):
         self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
 
     async def find_auth_session_by_id_for_update(self, session_id: UUID) -> AuthSessionEntity | None:
-        auth_session_entity = self.by_id.get(session_id)
-        return copy.copy(auth_session_entity) if auth_session_entity else None
+        return copy.copy(self.by_id.get(session_id))
 
     async def update_auth_session_by_id(self, auth_session_entity: AuthSessionEntity) -> None:
         self.by_id[auth_session_entity.session_id] = copy.copy(auth_session_entity)
@@ -123,10 +116,10 @@ class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
         self.by_hash: dict[str, RefreshTokenEntity] = {}
 
     async def insert_refresh_token(self, refresh_token_entity: RefreshTokenEntity) -> None:
-        self.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
+        self.by_hash[refresh_token_entity.token_hash] = copy.copy(refresh_token_entity)
 
     async def find_refresh_token_by_hash_for_update(self, token_hash: str) -> RefreshTokenEntity | None:
-        return self.by_hash.get(token_hash)
+        return copy.copy(self.by_hash.get(token_hash))
 
     async def find_last_used_refresh_token_by_session_id(self, session_id: UUID) -> RefreshTokenEntity | None:
         used_refresh_token_entities = [
@@ -134,15 +127,15 @@ class FakeRefreshTokenRepository(RefreshTokenRepositoryPort):
             for refresh_token_entity in self.by_hash.values()
             if refresh_token_entity.session_id == session_id and refresh_token_entity.used_at is not None
         ]
-        return max(
+        last_used_refresh_token_entity = max(
             used_refresh_token_entities,
             key=lambda refresh_token_entity: cast(dt.datetime, refresh_token_entity.used_at),
             default=None,
         )
+        return copy.copy(last_used_refresh_token_entity)
 
     async def update_refresh_token_by_id(self, refresh_token_entity: RefreshTokenEntity) -> None:
-        # Сущность мутируется на месте; стор держит ту же ссылку — переписываем для явности.
-        self.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
+        self.by_hash[refresh_token_entity.token_hash] = copy.copy(refresh_token_entity)
 
     async def delete_refresh_tokens_expired_before(self, moment: dt.datetime) -> int:
         expired_hashes = [
@@ -163,7 +156,7 @@ class FakeChallengeRepository(ChallengeRepositoryPort):
         self.challenges: list[ChallengeEntity] = []
 
     async def insert_challenge(self, challenge_entity: ChallengeEntity) -> None:
-        self.challenges.append(challenge_entity)
+        self.challenges.append(copy.copy(challenge_entity))
 
     async def find_active_challenge_for_update(
         self,
@@ -171,7 +164,7 @@ class FakeChallengeRepository(ChallengeRepositoryPort):
         user_id: UUID,
         challenge_type: ChallengeTypeEnum,
     ) -> ChallengeEntity | None:
-        return next(
+        active_challenge_entity = next(
             (
                 c
                 for c in self.challenges
@@ -179,9 +172,13 @@ class FakeChallengeRepository(ChallengeRepositoryPort):
             ),
             None,
         )
+        return copy.copy(active_challenge_entity)
 
     async def update_challenge_by_id(self, challenge_entity: ChallengeEntity) -> None:
-        """No-op: сущность мутируется на месте, список держит ту же ссылку."""
+        self.challenges = [
+            copy.copy(challenge_entity) if c.challenge_id == challenge_entity.challenge_id else c
+            for c in self.challenges
+        ]
 
     async def delete_challenges_expired_before(self, moment: dt.datetime) -> int:
         remaining = [c for c in self.challenges if c.expires_at >= moment]

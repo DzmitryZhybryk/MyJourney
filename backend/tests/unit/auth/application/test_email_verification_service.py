@@ -198,8 +198,8 @@ async def test_send_email_verification_within_cooldown_raises_resend_cooldown(
     with pytest.raises(ChallengeResendCooldownError):
         await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
-    assert len(fake_challenge_repository.challenges) == 1
-    assert existing.used_at is None
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.used_at is None
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -230,12 +230,16 @@ async def test_send_email_verification_live_code_resends_it_and_extends_expiry(
     result = await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
     assert result.resend_after_seconds == email_verification_rules.resend_cooldown_seconds
-    assert fake_challenge_repository.challenges == [previous]
-    assert previous.used_at is None
-    assert previous.expires_at == previous.last_sent_at + dt.timedelta(minutes=email_verification_rules.ttl_minutes)
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.challenge_id == previous.challenge_id
+    assert stored_challenge.used_at is None
+    assert stored_challenge.last_sent_at >= now
+    assert stored_challenge.expires_at == (
+        stored_challenge.last_sent_at + dt.timedelta(minutes=email_verification_rules.ttl_minutes)
+    )
     deferred = fake_task_bus.bound.deferred[0]
     assert secret_cipher.decrypt(deferred.kwargs["code_ciphertext"]) == "123456"
-    assert deferred.kwargs["expires_at"] == previous.expires_at.isoformat()
+    assert deferred.kwargs["expires_at"] == stored_challenge.expires_at.isoformat()
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -263,10 +267,11 @@ async def test_send_email_verification_expired_code_issues_new_code(
 
     await email_verification_service.send_email_verification(user_credentials_entity.user_id)
 
-    assert previous.used_at is not None
-    active = [c for c in fake_challenge_repository.challenges if c.used_at is None]
-    assert len(active) == 1
-    assert fake_task_bus.bound.deferred[0].kwargs["code_ciphertext"] == active[0].code_ciphertext
+    stored_previous, issued = fake_challenge_repository.challenges
+    assert stored_previous.challenge_id == previous.challenge_id
+    assert stored_previous.used_at is not None
+    assert issued.used_at is None
+    assert fake_task_bus.bound.deferred[0].kwargs["code_ciphertext"] == issued.code_ciphertext
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -300,7 +305,8 @@ async def test_send_email_verification_exhausted_live_code_raises_attempts_excee
     assert details is not None
     assert details.keys() == {"retry_after_seconds"}
     assert math.ceil((expires_at - checked_at).total_seconds()) <= details["retry_after_seconds"] <= 300
-    assert previous.expires_at == expires_at
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.expires_at == expires_at
     assert fake_task_bus.bound.deferred == []
     fake_auth_uow.commit_mock.assert_not_awaited()
 
@@ -336,7 +342,7 @@ async def test_verify_email_correct_code_marks_email_verified(
     fake_challenge_repository: FakeChallengeRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """Верный код подтверждает email и закрывает challenge, коммит."""
+    """Верный код подтверждает email и закрывает challenge; учётка прочитана под блокировкой, коммит."""
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     challenge_entity = make_challenge(
@@ -351,8 +357,10 @@ async def test_verify_email_correct_code_marks_email_verified(
         command=VerifyEmailCommand(code=SecretStr("123456")),
     )
 
-    assert user_credentials_entity.is_email_verified
-    assert challenge_entity.used_at is not None
+    assert fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id].is_email_verified
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.used_at is not None
+    assert fake_user_credentials_repository.locked_user_ids == [user_credentials_entity.user_id]
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -380,6 +388,8 @@ async def test_verify_email_publishes_account_changed_with_verified_state_and_ne
         command=VerifyEmailCommand(code=SecretStr("123456")),
     )
 
+    stored_credentials = fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id]
+    assert stored_credentials.email_verified_at is not None
     assert fake_event_publisher.bound_session is fake_auth_uow.session
     assert fake_event_publisher.bound.published == [
         AccountChangedEvent(
@@ -388,7 +398,7 @@ async def test_verify_email_publishes_account_changed_with_verified_state_and_ne
             username=user_credentials_entity.username,
             role=user_credentials_entity.role.value,
             plan=user_credentials_entity.plan.value,
-            email_verified_at=user_credentials_entity.email_verified_at,
+            email_verified_at=stored_credentials.email_verified_at,
             registered_at=user_credentials_entity.created_at,
             deleted_at=None,
             version=3,
@@ -481,8 +491,9 @@ async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(
             command=VerifyEmailCommand(code=SecretStr("000000")),
         )
 
-    assert challenge_entity.attempts == max_attempts
-    assert not user_credentials_entity.is_email_verified
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.attempts == max_attempts
+    assert not fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id].is_email_verified
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -563,7 +574,7 @@ async def test_verify_email_attempts_limit_of_latest_config_raises_attempts_exce
             command=VerifyEmailCommand(code=SecretStr("123456")),
         )
 
-    assert not user_credentials_entity.is_email_verified
+    assert not fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id].is_email_verified
 
 
 async def test_verify_email_no_config_raises_config_missing(
@@ -592,7 +603,7 @@ async def test_verify_email_no_config_raises_config_missing(
             command=VerifyEmailCommand(code=SecretStr("123456")),
         )
 
-    assert not user_credentials_entity.is_email_verified
+    assert not fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id].is_email_verified
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
@@ -653,7 +664,8 @@ async def test_verify_email_non_ascii_digits_count_as_wrong_code(
             command=VerifyEmailCommand(code=SecretStr("١٢٣٤٥٦")),
         )
 
-    assert challenge_entity.attempts == 1
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.attempts == 1
 
 
 async def test_verify_email_expired_challenge_raises_challenge_expired(

@@ -2,7 +2,12 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.journeys.application.ports.journey_repository import JourneyFilters, MovementConnection, VisitedCity
+from app.journeys.application.ports.journey_repository import (
+    JourneyFilters,
+    JourneyOrderScope,
+    MovementConnection,
+    VisitedCity,
+)
 from app.journeys.application.schemas.commands import (
     CreateJourneyCommand,
     GetJourneyDistanceCommand,
@@ -270,12 +275,37 @@ async def test_create_journey_goes_to_end_of_its_year(
     assert "m" < created.sort_key < "y"
 
 
+async def test_create_journey_year_extended_while_waiting_for_lock_goes_after_new_last(
+    journey_service: JourneyService,
+    fake_journey_repository: FakeJourneyRepository,
+) -> None:
+    """Пока ждали блокировку года, в его конец встала другая поездка — новая встаёт после неё."""
+    user_id = uuid4()
+    last_entity = make_journey(user_id=user_id, traveled_year=2020, sort_key="c")
+    fake_journey_repository.journeys = [last_entity]
+    fake_journey_repository.journeys_after_lock = [
+        last_entity,
+        make_journey(user_id=user_id, traveled_year=2020, sort_key="t"),
+    ]
+    command = CreateJourneyCommand(
+        origin_city_id=MOSCOW_CITY_ID,
+        destination_city_id=LONDON_CITY_ID,
+        transport_type=TransportTypeEnum.AIR,
+        traveled_year=2020,
+    )
+
+    await journey_service.create_journey(user_id=user_id, command=command)
+
+    assert fake_journey_repository.journeys[-1].sort_key > "t"
+    assert fake_journey_repository.locked_scopes == [JourneyOrderScope(user_id=user_id, traveled_year=2020)]
+
+
 async def test_update_journey_same_year_replaces_fields_and_keeps_position(
     journey_service: JourneyService,
     fake_journey_uow: FakeJourneyUnitOfWork,
     fake_journey_repository: FakeJourneyRepository,
 ) -> None:
-    """Тот же год: города, транспорт и пересчитанное расстояние новые, ключ прежний."""
+    """Тот же год: города, транспорт и расстояние новые, ключ прежний; строка прочитана под блокировкой."""
     user_id = uuid4()
     journey_entity = make_journey(
         user_id=user_id,
@@ -306,6 +336,7 @@ async def test_update_journey_same_year_replaces_fields_and_keeps_position(
     assert updated.distance_km == pytest.approx(2500, abs=60)
     assert updated.traveled_year == 2020
     assert updated.sort_key == "m"
+    assert fake_journey_repository.locked_journey_ids == [journey_entity.journey_id]
     fake_journey_uow.commit_mock.assert_awaited_once()
 
 
@@ -335,6 +366,36 @@ async def test_update_journey_new_year_goes_to_end_of_that_year(
     updated = fake_journey_repository.journeys[0]
     assert updated.traveled_year == 2018
     assert updated.sort_key > "t"
+
+
+async def test_update_journey_new_year_extended_while_waiting_for_lock_goes_after_new_last(
+    journey_service: JourneyService,
+    fake_journey_repository: FakeJourneyRepository,
+) -> None:
+    """Пока ждали блокировку нового года, в его конец встала другая поездка — перенесённая встаёт после неё."""
+    user_id = uuid4()
+    journey_entity = make_journey(user_id=user_id, traveled_year=2020, sort_key="m")
+    last_entity = make_journey(user_id=user_id, traveled_year=2018, sort_key="c")
+    fake_journey_repository.journeys = [journey_entity, last_entity]
+    fake_journey_repository.journeys_after_lock = [
+        journey_entity,
+        last_entity,
+        make_journey(user_id=user_id, traveled_year=2018, sort_key="t"),
+    ]
+
+    await journey_service.update_journey(
+        user_id=user_id,
+        journey_id=journey_entity.journey_id,
+        command=UpdateJourneyCommand(
+            origin_city_id=MOSCOW_CITY_ID,
+            destination_city_id=LONDON_CITY_ID,
+            transport_type=TransportTypeEnum.AIR,
+            traveled_year=2018,
+        ),
+    )
+
+    assert fake_journey_repository.journeys[0].sort_key > "t"
+    assert fake_journey_repository.locked_scopes == [JourneyOrderScope(user_id=user_id, traveled_year=2018)]
 
 
 @pytest.mark.parametrize("case", ["missing", "foreign", "deleted"])
@@ -401,7 +462,7 @@ async def test_delete_journey_soft_deletes_and_commits(
     fake_journey_uow: FakeJourneyUnitOfWork,
     fake_journey_repository: FakeJourneyRepository,
 ) -> None:
-    """Поездка помечена удалённой и закоммичена."""
+    """Поездка прочитана под блокировкой, помечена удалённой и закоммичена."""
     user_id = uuid4()
     journey_entity = make_journey(user_id=user_id)
     fake_journey_repository.journeys = [journey_entity]
@@ -409,6 +470,7 @@ async def test_delete_journey_soft_deletes_and_commits(
     await journey_service.delete_journey(user_id=user_id, journey_id=journey_entity.journey_id)
 
     assert fake_journey_repository.journeys[0].is_deleted
+    assert fake_journey_repository.locked_journey_ids == [journey_entity.journey_id]
     fake_journey_uow.commit_mock.assert_awaited_once()
 
 
@@ -465,8 +527,9 @@ async def test_move_journey_places_key_between_neighbor_and_next_in_year(
     )
 
     assert result == MoveJourneyResult(2020)
-    assert lower is None or moved_entity.sort_key > lower
-    assert upper is None or moved_entity.sort_key < upper
+    stored_sort_key = fake_journey_repository.journeys[-1].sort_key
+    assert lower is None or stored_sort_key > lower
+    assert upper is None or stored_sort_key < upper
     fake_journey_uow.commit_mock.assert_awaited_once()
 
 
@@ -474,7 +537,7 @@ async def test_move_journey_into_another_year_takes_neighbor_year(
     journey_service: JourneyService,
     fake_journey_repository: FakeJourneyRepository,
 ) -> None:
-    """Сосед из другого года: поездка получает его год, ключ — после соседа."""
+    """Сосед из другого года: поездка получает его год, ключ — после соседа; блокируются его год и сама поездка."""
     user_id = uuid4()
     neighbor_entity = make_journey(user_id=user_id, traveled_year=2018, sort_key="m")
     moved_entity = make_journey(user_id=user_id, traveled_year=2020, sort_key="m")
@@ -487,8 +550,11 @@ async def test_move_journey_into_another_year_takes_neighbor_year(
     )
 
     assert result == MoveJourneyResult(2018)
-    assert moved_entity.traveled_year == 2018
-    assert moved_entity.sort_key > "m"
+    stored_entity = fake_journey_repository.journeys[-1]
+    assert stored_entity.traveled_year == 2018
+    assert stored_entity.sort_key > "m"
+    assert fake_journey_repository.locked_scopes == [JourneyOrderScope(user_id=user_id, traveled_year=2018)]
+    assert fake_journey_repository.locked_journey_ids == [moved_entity.journey_id]
 
 
 @pytest.mark.parametrize("case", ["missing", "foreign", "deleted", "self"])
@@ -515,7 +581,7 @@ async def test_move_journey_invalid_neighbor_raises_invalid_move_target(
             command=MoveJourneyCommand(neighbor_journey_id=neighbor_journey_id, placement=MovePlacementEnum.AFTER),
         )
 
-    assert moved_entity.sort_key == "m"
+    assert fake_journey_repository.journeys[0].sort_key == "m"
     fake_journey_uow.commit_mock.assert_not_awaited()
 
 
@@ -541,8 +607,9 @@ async def test_move_journey_neighbor_repositioned_while_waiting_for_lock_uses_it
         command=MoveJourneyCommand(neighbor_journey_id=neighbor_entity.journey_id, placement=MovePlacementEnum.AFTER),
     )
 
-    assert moved_entity.traveled_year == 2020
-    assert moved_entity.sort_key > "t"
+    stored_entity = fake_journey_repository.journeys[-1]
+    assert stored_entity.traveled_year == 2020
+    assert stored_entity.sort_key > "t"
 
 
 @pytest.mark.parametrize("case", ["another_year", "deleted"])
@@ -577,7 +644,8 @@ async def test_move_journey_neighbor_gone_while_waiting_for_lock_raises_invalid_
             ),
         )
 
-    assert (moved_entity.traveled_year, moved_entity.sort_key) == (2019, "m")
+    stored_entity = fake_journey_repository.journeys[-1]
+    assert (stored_entity.traveled_year, stored_entity.sort_key) == (2019, "m")
     fake_journey_uow.commit_mock.assert_not_awaited()
 
 

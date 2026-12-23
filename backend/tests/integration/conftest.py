@@ -59,6 +59,7 @@ from tests.builders import make_auth_session, make_job_context, make_user_creden
 
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 _OPS_DIR: Final[Path] = _BACKEND_DIR.parent / "ops"
+_CONTENDER_LOCK_TIMEOUT: Final[str] = "200ms"
 _DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
@@ -191,6 +192,19 @@ def job_context(db_engine: AsyncEngine) -> JobContext:
 async def db_session(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
     """Одна async-сессия для одно-сессионных тестов (insert→find, update, констрейнты)."""
     async with session_factory() as session:
+        yield session
+
+
+@pytest.fixture
+async def contender_session(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+    """
+    Второй участник теста блокировки: занятую строку ждёт недолго и падает с ``OperationalError``.
+
+    Блокировку он берёт тем же методом репозитория, что и первый. Свой ``FOR UPDATE NOWAIT`` в тесте
+    конфликтует с любой чужой блокировкой, поэтому ослабленную до ``FOR KEY SHARE`` не заметил бы.
+    """
+    async with session_factory() as session:
+        await session.execute(sa.text(f"SET LOCAL lock_timeout = '{_CONTENDER_LOCK_TIMEOUT}'"))
         yield session
 
 

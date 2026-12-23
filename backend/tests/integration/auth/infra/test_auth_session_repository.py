@@ -43,8 +43,16 @@ async def test_insert_then_find_auth_session_by_id_for_update_roundtrip(
     assert found.revoked_at is None
 
 
-async def test_find_auth_session_by_id_for_update_unknown_id_returns_none(db_session: AsyncSession) -> None:
-    """Поиск по несуществующему id возвращает ``None``, а не падает."""
+async def test_find_auth_session_by_id_for_update_unknown_id_returns_none(
+    db_session: AsyncSession,
+    seed_user_credentials: Callable[..., Awaitable[None]],
+    seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
+) -> None:
+    """Поиск по несуществующему id возвращает ``None``, а не соседнюю сессию."""
+    user_id = uuid4()
+    await seed_user_credentials(user_id=user_id)
+    await seed_auth_session(user_id=user_id)
+
     found = await AuthSessionRepository(db_session).find_auth_session_by_id_for_update(uuid4())
 
     assert found is None
@@ -55,10 +63,11 @@ async def test_update_auth_session_by_id_persists_expiry_and_revocation(
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Изменённые ``expires_at`` и ``revoked_at`` видны из новой сессии; владелец и время создания прежние."""
+    """Изменённые ``expires_at`` и ``revoked_at`` записаны, владелец и время создания прежние; соседняя не тронута."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="as-update@example.com", username="as_update")
     auth_session_entity = await seed_auth_session(user_id=user_id, expires_at=_EXPIRES_AT)
+    neighbour = await seed_auth_session(user_id=user_id, expires_at=_EXPIRES_AT)
     changed_session = make_auth_session(
         session_id=auth_session_entity.session_id,
         user_id=user_id,
@@ -72,7 +81,10 @@ async def test_update_auth_session_by_id_persists_expiry_and_revocation(
 
     async with session_factory() as reader:
         found = await AuthSessionRepository(reader).find_auth_session_by_id_for_update(auth_session_entity.session_id)
+        found_neighbour = await AuthSessionRepository(reader).find_auth_session_by_id_for_update(neighbour.session_id)
 
+    assert found_neighbour is not None
+    assert (found_neighbour.expires_at, found_neighbour.revoked_at) == (_EXPIRES_AT, None)
     assert found is not None
     assert found.user_id == user_id
     assert found.created_at == auth_session_entity.created_at
@@ -82,29 +94,28 @@ async def test_update_auth_session_by_id_persists_expiry_and_revocation(
 
 async def test_find_auth_session_by_id_for_update_locks_row(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Второе обновление той же сессии ждёт первое: его ``FOR NO KEY UPDATE NOWAIT`` падает."""
+    """Второе обновление той же сессии ждёт конца первой транзакции."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="as-lock@example.com", username="as_lock")
     auth_session_entity = await seed_auth_session(user_id=user_id)
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await AuthSessionRepository(holder).find_auth_session_by_id_for_update(auth_session_entity.session_id)
         assert locked is not None
 
-        nowait_query = (
-            sa.select(AuthSession)
-            .where(AuthSession.id == auth_session_entity.session_id)
-            .with_for_update(nowait=True, key_share=True)
-        )
         with pytest.raises(OperationalError):
-            await contender.execute(nowait_query)
+            await AuthSessionRepository(contender_session).find_auth_session_by_id_for_update(
+                auth_session_entity.session_id
+            )
 
 
 async def test_find_auth_session_by_id_for_update_lets_token_insert_into_locked_session(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
@@ -113,15 +124,14 @@ async def test_find_auth_session_by_id_for_update_lets_token_insert_into_locked_
     await seed_user_credentials(user_id=user_id, email="as-fk@example.com", username="as_fk")
     auth_session_entity = await seed_auth_session(user_id=user_id)
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await AuthSessionRepository(holder).find_auth_session_by_id_for_update(auth_session_entity.session_id)
         assert locked is not None
 
-        await contender.execute(sa.text("SET LOCAL lock_timeout = '1s'"))
-        await RefreshTokenRepository(contender).insert_refresh_token(
+        await RefreshTokenRepository(contender_session).insert_refresh_token(
             make_refresh_token(session_id=auth_session_entity.session_id, token_hash="fk-under-lock"),
         )
-        await contender.flush()
+        await contender_session.flush()
 
 
 async def test_delete_auth_sessions_expired_before_deletes_only_sessions_expired_before_moment(

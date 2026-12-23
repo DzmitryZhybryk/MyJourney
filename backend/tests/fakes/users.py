@@ -4,9 +4,11 @@ In-memory фейки домена users: репозиторий и UoW.
 Реализуют порты из ``app.users.application.ports.*`` — тот же контракт, что и боевой
 SQLAlchemy-репозиторий/UoW. ``ty`` сверяет обе реализации с портом, поэтому фейк не
 может молча разойтись с реальной сигнатурой. Сторадж — ``dict`` по ``user_id``;
-сущность кладётся по ссылке (моделирует identity map SA-сессии).
+сущность хранится и отдаётся копией: изменение попадает в стор только через ``update_user_by_id``,
+иначе тест не увидит пропущенную запись.
 """
 
+import copy
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import cast
@@ -22,26 +24,28 @@ from tests.fakes.session import FakeSession
 
 
 class FakeUserRepository(UserRepositoryPort):
-    """Фейк хранилища пользователей поверх ``dict`` по ``user_id``."""
+    """
+    Фейк хранилища пользователей поверх ``dict`` по ``user_id``.
+
+    ``locked_user_ids`` — id, чьи строки use case прочитал под блокировкой: сам фейк блокировок не берёт.
+    """
 
     def __init__(self) -> None:
         self.by_user_id: dict[UUID, UserEntity] = {}
-        # Entities are stored by reference, so a change is visible in the dict even when nothing
-        # was written; this list is what shows the write itself.
-        self.updated_user_ids: list[UUID] = []
+        self.locked_user_ids: list[UUID] = []
 
     async def insert_user(self, user_entity: UserEntity) -> None:
-        self.by_user_id[user_entity.user_id] = user_entity
+        self.by_user_id[user_entity.user_id] = copy.copy(user_entity)
 
     async def find_user_by_id(self, user_id: UUID) -> UserEntity | None:
-        return self.by_user_id.get(user_id)
+        return copy.copy(self.by_user_id.get(user_id))
 
     async def find_user_by_id_for_update(self, user_id: UUID) -> UserEntity | None:
-        return self.by_user_id.get(user_id)
+        self.locked_user_ids.append(user_id)
+        return await self.find_user_by_id(user_id)
 
     async def update_user_by_id(self, user_entity: UserEntity) -> None:
-        self.by_user_id[user_entity.user_id] = user_entity
-        self.updated_user_ids.append(user_entity.user_id)
+        self.by_user_id[user_entity.user_id] = copy.copy(user_entity)
 
 
 class FakeUserUnitOfWork(UserUnitOfWorkPort):

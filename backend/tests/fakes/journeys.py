@@ -10,8 +10,12 @@ api-уровне через ``app.dependency_overrides``.
 Выборки городов фейк не вычисляет из поездок, а отдаёт то, что задал тест: их правила (годы,
 фильтры, порядок) живут в SQL и проверяются integration-тестами репозитория — пересчёт в
 Python продублировал бы их.
+
+Поездка хранится и отдаётся копией: изменение попадает в стор только через ``update_journey_by_id``,
+иначе тест не увидит пропущенную запись.
 """
 
+import copy
 from collections.abc import AsyncGenerator, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -43,10 +47,16 @@ class MovementConnectionQuery:
 
 
 class FakeJourneyRepository(JourneyRepositoryPort):
-    """Фейк хранилища поездок: собирает вставки, выборки городов отдаёт заданными тестом."""
+    """
+    Фейк хранилища поездок: собирает вставки, выборки городов отдаёт заданными тестом.
+
+    ``locked_journey_ids`` и ``locked_scopes`` — что use case заблокировал: сам фейк блокировок не берёт.
+    """
 
     def __init__(self) -> None:
         self.journeys: list[JourneyEntity] = []
+        self.locked_journey_ids: list[UUID] = []
+        self.locked_scopes: list[JourneyOrderScope] = []
         self.visited_cities_by_user_id: dict[UUID, list[VisitedCity]] = {}
         self.movement_connections_by_user_id: dict[UUID, list[MovementConnection]] = {}
         # С каким фильтром спрашивали маршруты: сам фильтр фейк не применяет (его правило — в SQL).
@@ -56,12 +66,12 @@ class FakeJourneyRepository(JourneyRepositoryPort):
         self.journeys_after_lock: list[JourneyEntity] | None = None
 
     async def insert_journey(self, journey_entity: JourneyEntity) -> None:
-        self.journeys.append(journey_entity)
+        self.journeys.append(copy.copy(journey_entity))
 
     async def update_journey_by_id(self, journey_entity: JourneyEntity) -> None:
         """Заменяет поездку с тем же id её текущим состоянием."""
         self.journeys = [
-            journey_entity if stored_entity.journey_id == journey_entity.journey_id else stored_entity
+            copy.copy(journey_entity) if stored_entity.journey_id == journey_entity.journey_id else stored_entity
             for stored_entity in self.journeys
         ]
 
@@ -71,12 +81,13 @@ class FakeJourneyRepository(JourneyRepositoryPort):
         journey_id: UUID,
         user_id: UUID,
     ) -> JourneyEntity | None:
-        """Поездка пользователя по id; блокировать в фейке нечего."""
+        """Поездка пользователя по id; блокировка только записывается в ``locked_journey_ids``."""
+        self.locked_journey_ids.append(journey_id)
         return await self.find_journey_by_id_and_user_id(journey_id=journey_id, user_id=user_id)
 
     async def find_journey_by_id_and_user_id(self, *, journey_id: UUID, user_id: UUID) -> JourneyEntity | None:
         """Поездка пользователя по id, удалённая тоже — как в SQL."""
-        return next(
+        found_entity = next(
             (
                 journey_entity
                 for journey_entity in self.journeys
@@ -84,9 +95,11 @@ class FakeJourneyRepository(JourneyRepositoryPort):
             ),
             None,
         )
+        return copy.copy(found_entity)
 
     async def lock_sort_keys(self, scope: JourneyOrderScope) -> None:
-        """Блокировать нечего; заданные ``journeys_after_lock`` подменяют хранилище, как параллельная транзакция."""
+        """Записывает область; заданные ``journeys_after_lock`` подменяют хранилище, как параллельная транзакция."""
+        self.locked_scopes.append(scope)
         if self.journeys_after_lock is not None:
             self.journeys = self.journeys_after_lock
             self.journeys_after_lock = None
@@ -123,7 +136,7 @@ class FakeJourneyRepository(JourneyRepositoryPort):
     ) -> CursorPage[JourneyEntity]:
         """Страница ленты поверх ``self.journeys``: те же фильтр, порядок и курсор, что в SQL."""
         journey_entities = [
-            journey_entity
+            copy.copy(journey_entity)
             for journey_entity in self.journeys
             if journey_entity.user_id == user_id
             and journey_entity.deleted_at is None

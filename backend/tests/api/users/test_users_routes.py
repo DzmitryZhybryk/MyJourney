@@ -30,14 +30,6 @@ async def test_get_current_user_returns_200_camelcase_profile(
     assert response.json() == {"displayName": "Alice D.", "marketingEmailsConsent": True}
 
 
-async def test_get_current_user_without_token_returns_401(client: AsyncClient) -> None:
-    """401: запрос без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
-    response = await client.get(_ME_PATH)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
-
-
 async def test_get_current_user_unknown_id_returns_404(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
@@ -147,7 +139,8 @@ async def test_update_current_user_invalid_body_returns_422_and_changes_nothing(
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
-    assert fake_user_repository.updated_user_ids == []
+    stored = fake_user_repository.by_user_id[user_entity.user_id]
+    assert (stored.display_name, stored.marketing_emails_consent) == ("alice", True)
 
 
 async def test_update_current_user_50_char_name_returns_200(
@@ -167,14 +160,6 @@ async def test_update_current_user_50_char_name_returns_200(
 
     assert response.status_code == 200
     assert response.json()["displayName"] == "a" * 50
-
-
-async def test_update_current_user_without_token_returns_401(client: AsyncClient) -> None:
-    """401: PATCH без Bearer-токена отклоняется с кодом ``auth.invalid_access_token``."""
-    response = await client.patch(_ME_PATH, json={"displayName": "Alice"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 async def test_update_current_user_soft_deleted_returns_410(

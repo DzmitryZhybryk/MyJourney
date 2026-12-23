@@ -4,13 +4,11 @@ from typing import Final
 from uuid import uuid4
 
 import pytest
-import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
 from app.auth.exceptions import EmailAlreadyExistError, UsernameAlreadyExistError
-from app.auth.infra.models import UserCredentials
 from app.auth.infra.repositories import ChallengeRepository, UserCredentialsRepository
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
 from tests.builders import make_challenge, make_user_credentials
@@ -137,8 +135,10 @@ async def test_find_user_credentials_by_login_prefers_email_owner_over_matching_
 
 async def test_find_user_credentials_by_email_username_or_login_no_match_returns_none(
     db_session: AsyncSession,
+    seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Поиск без совпадений возвращает ``None``, а не падает."""
+    """Поиск без совпадений возвращает ``None``, а не чужую учётку."""
+    await seed_user_credentials()
     repository = UserCredentialsRepository(db_session)
 
     assert await repository.find_user_credentials_by_email("nobody@example.com") is None
@@ -195,9 +195,12 @@ async def test_insert_user_credentials_duplicate_user_id_raises_integrity_error(
 
 async def test_update_user_credentials_by_user_id_persists_email_verified_at(
     session_factory: async_sessionmaker[AsyncSession],
+    seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Изменённый ``email_verified_at`` виден из новой сессии."""
+    """Изменённый ``email_verified_at`` виден из новой сессии; соседняя учётка прежняя."""
     user_id = uuid4()
+    neighbour_id = uuid4()
+    await seed_user_credentials(user_id=neighbour_id, email="uc-neighbour@example.com", username="uc_neighbour")
     user_credentials_entity = make_user_credentials(
         user_id=user_id, email="uc-update@example.com", username="uc_update"
     )
@@ -218,7 +221,10 @@ async def test_update_user_credentials_by_user_id_persists_email_verified_at(
 
     async with session_factory() as reader:
         found = await UserCredentialsRepository(reader).find_user_credentials_by_user_id(user_id)
+        found_neighbour = await UserCredentialsRepository(reader).find_user_credentials_by_user_id(neighbour_id)
 
+    assert found_neighbour is not None
+    assert found_neighbour.email_verified_at is None
     assert found is not None
     assert found.email_verified_at == _VERIFIED_AT
 
@@ -256,10 +262,9 @@ async def test_update_user_credentials_by_user_id_version_not_next_to_stored_rai
 
 
 async def test_find_user_credentials_by_user_ids_returns_matching_rows_incl_deleted(
-    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Строки по набору id, удалённые тоже; неизвестный id пропущен."""
-    repository = UserCredentialsRepository(db_session)
     active_entity = make_user_credentials(email="uc-ids-active@example.com", username="uc_ids_active")
     deleted_entity = make_user_credentials(
         email="uc-ids-deleted@example.com",
@@ -267,12 +272,16 @@ async def test_find_user_credentials_by_user_ids_returns_matching_rows_incl_dele
         deleted_at=_VERIFIED_AT,
     )
     other_entity = make_user_credentials(email="uc-ids-other@example.com", username="uc_ids_other")
-    for user_credentials_entity in (active_entity, deleted_entity, other_entity):
-        await repository.insert_user_credentials(user_credentials_entity)
+    async with session_factory() as writer:
+        for user_credentials_entity in (active_entity, deleted_entity, other_entity):
+            await UserCredentialsRepository(writer).insert_user_credentials(user_credentials_entity)
 
-    found = await repository.find_user_credentials_by_user_ids(
-        frozenset({active_entity.user_id, deleted_entity.user_id, uuid4()}),
-    )
+        await writer.commit()
+
+    async with session_factory() as reader:
+        found = await UserCredentialsRepository(reader).find_user_credentials_by_user_ids(
+            frozenset({active_entity.user_id, deleted_entity.user_id, uuid4()}),
+        )
 
     assert {(entity.user_id, entity.is_deleted) for entity in found} == {
         (active_entity.user_id, False),
@@ -282,41 +291,36 @@ async def test_find_user_credentials_by_user_ids_returns_matching_rows_incl_dele
 
 async def test_find_user_credentials_by_user_id_for_update_locks_row(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
-    """Row-лок реальный: второй такой же под ``NOWAIT`` падает."""
+    """Row-лок реальный: второй такой же поиск ждёт конца первой транзакции."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="uc-lock@example.com", username="uc_lock")
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await UserCredentialsRepository(holder).find_user_credentials_by_user_id_for_update(user_id)
         assert locked is not None
 
-        nowait_query = (
-            sa.select(UserCredentials)
-            .where(UserCredentials.user_id == user_id)
-            .with_for_update(key_share=True, nowait=True)
-        )
         with pytest.raises(OperationalError):
-            await contender.execute(nowait_query)
+            await UserCredentialsRepository(contender_session).find_user_credentials_by_user_id_for_update(user_id)
 
 
 async def test_find_user_credentials_by_user_id_for_update_lets_referencing_row_insert(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
 ) -> None:
     """Row-лок учётки не блокирует вставку строки, ссылающейся на неё по FK (проверка FK берёт ``FOR KEY SHARE``)."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="uc-fk@example.com", username="uc_fk")
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await UserCredentialsRepository(holder).find_user_credentials_by_user_id_for_update(user_id)
         assert locked is not None
 
-        await contender.execute(sa.text("SET LOCAL lock_timeout = '2s'"))
-        await ChallengeRepository(contender).insert_challenge(make_challenge(user_id=user_id))
-        await contender.flush()
-        await contender.commit()
+        await ChallengeRepository(contender_session).insert_challenge(make_challenge(user_id=user_id))
+        await contender_session.commit()
 
     async with session_factory() as reader:
         found = await ChallengeRepository(reader).find_active_challenge_for_update(

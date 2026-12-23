@@ -104,6 +104,28 @@ async def test_load_datasets_skips_already_loaded_version_without_download(
     assert await _loads(db_engine) == [(spec.name, spec.version)]
 
 
+async def test_load_datasets_same_version_with_other_content_reloads(
+    db_engine: AsyncEngine,
+    postgres_settings: PostgresSettings,
+    tmp_path: Path,
+) -> None:
+    """Файл той же версии перевыпущен с другим содержимым → он загружается заново."""
+    first = gzip.compress("\n".join([CITY_CSV_HEADER, _MOSCOW]).encode())
+    second = gzip.compress("\n".join([CITY_CSV_HEADER, _MOSCOW, _MOSTAR]).encode())
+
+    for content in (first, second):
+        transport = httpx.MockTransport(lambda request, content=content: httpx.Response(200, content=content))
+        with httpx.Client(transport=transport) as http_client:
+            load_datasets(
+                datasets=(make_dataset_spec(content=content),),
+                cache_dir=tmp_path,
+                dsn=postgres_settings.postgres_libpq_dsn,
+                http_client=http_client,
+            )
+
+    assert set(await _cities(db_engine)) == {"GeoNames:524901", "GeoNames:3194828"}
+
+
 async def test_load_datasets_new_version_upserts_cities(
     db_engine: AsyncEngine,
     postgres_settings: PostgresSettings,

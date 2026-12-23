@@ -161,7 +161,10 @@ async def test_delete_expired_challenges_deletes_challenges_expired_before_reten
 
     await cleanup_service.delete_expired_challenges()
 
-    assert fake_challenge_repository.challenges == [expired_within_retention, live]
+    assert [challenge_entity.challenge_id for challenge_entity in fake_challenge_repository.challenges] == [
+        expired_within_retention.challenge_id,
+        live.challenge_id,
+    ]
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -195,5 +198,6 @@ async def test_delete_expired_challenges_no_config_raises_config_missing(
     with pytest.raises(ConfigMissingError):
         await cleanup_service.delete_expired_challenges()
 
-    assert fake_challenge_repository.challenges == [long_expired]
+    [stored_challenge] = fake_challenge_repository.challenges
+    assert stored_challenge.challenge_id == long_expired.challenge_id
     fake_auth_uow.commit_mock.assert_not_awaited()

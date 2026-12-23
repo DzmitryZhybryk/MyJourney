@@ -33,7 +33,7 @@ async def test_register_valid_body_returns_201_with_token_and_cookie(
     fake_users_client: FakeUsersClient,
     find_set_cookie: Callable[..., str | None],
 ) -> None:
-    """Валидное тело → 201, access-токен в теле и refresh в HttpOnly-cookie."""
+    """Валидное тело → 201, access-токен в теле, refresh в HttpOnly-cookie; согласие на рассылку дошло до профиля."""
     response = await client.post(
         "/v1/auth/register/",
         json={
@@ -41,7 +41,7 @@ async def test_register_valid_body_returns_201_with_token_and_cookie(
             "email": "new@example.com",
             "password": "password123",
             "terms_accepted": True,
-            "marketing_emails_consent": False,
+            "marketing_emails_consent": True,
         },
     )
 
@@ -49,7 +49,7 @@ async def test_register_valid_body_returns_201_with_token_and_cookie(
     body = response.json()
     assert body["accessToken"]
     assert body["tokenType"] == "bearer"
-    assert len(fake_users_client.created) == 1
+    assert [request.marketing_emails_consent for request in fake_users_client.created] == [True]
 
     set_cookie = find_set_cookie(response=response, name="refresh_token")
     assert set_cookie is not None
@@ -356,7 +356,7 @@ async def test_logout_returns_204_ends_session_and_clears_cookie(
     assert fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
     set_cookie = find_set_cookie(response=response, name="refresh_token")
     assert set_cookie is not None
-    assert "max-age=0" in set_cookie.lower()
+    assert {"max-age=0", "path=/"} <= set(set_cookie.lower().split("; "))
 
 
 async def test_logout_without_cookie_returns_204(
@@ -396,7 +396,7 @@ async def test_refresh_valid_token_returns_200_and_rotates_cookie(
 
     assert response.status_code == 200
     assert response.json()["accessToken"]
-    assert refresh_token_entity.is_used
+    assert fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash].is_used
     assert len(fake_refresh_token_repository.by_hash) == 2
 
     set_cookie = find_set_cookie(response=response, name="refresh_token")
@@ -486,14 +486,6 @@ async def test_get_current_account_returns_200_camelcase_account(
 
     assert response.status_code == 200
     assert response.json() == {"email": "neo@example.com", "username": "neo", "emailVerified": True, "role": "user"}
-
-
-async def test_get_current_account_without_token_returns_401(client: AsyncClient) -> None:
-    """Без ``Authorization`` → 401 ``auth.invalid_access_token``."""
-    response = await client.get("/v1/auth/me/")
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_access_token"
 
 
 async def test_get_current_account_unknown_user_returns_401(

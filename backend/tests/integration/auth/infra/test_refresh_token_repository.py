@@ -56,8 +56,20 @@ async def test_insert_then_find_refresh_token_by_hash_for_update_roundtrip(
     assert found.user_agent == "UA"
 
 
-async def test_find_refresh_token_by_hash_for_update_unknown_hash_returns_none(db_session: AsyncSession) -> None:
-    """Поиск по несуществующему hash'у возвращает ``None``, а не падает."""
+async def test_find_refresh_token_by_hash_for_update_unknown_hash_returns_none(
+    db_session: AsyncSession,
+    seed_user_credentials: Callable[..., Awaitable[None]],
+    seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
+) -> None:
+    """Поиск по несуществующему hash'у возвращает ``None``, а не соседний токен."""
+    user_id = uuid4()
+    await seed_user_credentials(user_id=user_id)
+    auth_session_entity = await seed_auth_session(user_id=user_id)
+    await RefreshTokenRepository(db_session).insert_refresh_token(
+        make_refresh_token(session_id=auth_session_entity.session_id, token_hash="other-hash"),
+    )
+    await db_session.commit()
+
     found = await RefreshTokenRepository(db_session).find_refresh_token_by_hash_for_update(
         "missing-hash",
     )
@@ -70,7 +82,7 @@ async def test_update_refresh_token_by_id_persists_used_at_and_used_user_agent(
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Изменённые ``used_at`` и ``used_user_agent`` видны из новой сессии."""
+    """Изменённые ``used_at`` и ``used_user_agent`` видны из новой сессии; соседний токен прежний."""
     user_id = uuid4()
     token_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="rt-update@example.com", username="rt_update")
@@ -81,6 +93,13 @@ async def test_update_refresh_token_by_id_persists_used_at_and_used_user_agent(
                 token_id=token_id,
                 session_id=auth_session_entity.session_id,
                 token_hash="update-hash",
+                expires_at=_EXPIRES_AT,
+            ),
+        )
+        await RefreshTokenRepository(writer).insert_refresh_token(
+            make_refresh_token(
+                session_id=auth_session_entity.session_id,
+                token_hash="neighbour-hash",
                 expires_at=_EXPIRES_AT,
             ),
         )
@@ -102,7 +121,12 @@ async def test_update_refresh_token_by_id_persists_used_at_and_used_user_agent(
         found = await RefreshTokenRepository(reader).find_refresh_token_by_hash_for_update(
             "update-hash",
         )
+        found_neighbour = await RefreshTokenRepository(reader).find_refresh_token_by_hash_for_update(
+            "neighbour-hash",
+        )
 
+    assert found_neighbour is not None
+    assert found_neighbour.used_at is None
     assert found is not None
     assert found.used_at == _USED_AT
     assert found.used_user_agent == "Used-UA"
@@ -169,10 +193,11 @@ async def test_find_last_used_refresh_token_by_session_id_no_used_token_returns_
 
 async def test_find_refresh_token_by_hash_for_update_locks_row(
     session_factory: async_sessionmaker[AsyncSession],
+    contender_session: AsyncSession,
     seed_user_credentials: Callable[..., Awaitable[None]],
     seed_auth_session: Callable[..., Awaitable[AuthSessionEntity]],
 ) -> None:
-    """Row-лок реальный: вторая сессия не возьмёт строку под ``NOWAIT``."""
+    """Row-лок реальный: второй такой же поиск ждёт конца первой транзакции."""
     user_id = uuid4()
     await seed_user_credentials(user_id=user_id, email="rt-lock@example.com", username="rt_lock")
     auth_session_entity = await seed_auth_session(user_id=user_id)
@@ -184,17 +209,14 @@ async def test_find_refresh_token_by_hash_for_update_locks_row(
         )
         await writer.commit()
 
-    async with session_factory() as holder, session_factory() as contender:
+    async with session_factory() as holder:
         locked = await RefreshTokenRepository(holder).find_refresh_token_by_hash_for_update(
             "lock-hash",
         )
         assert locked is not None
 
-        nowait_query = (
-            sa.select(RefreshToken).where(RefreshToken.token_hash == "lock-hash").with_for_update(nowait=True)
-        )
         with pytest.raises(OperationalError):
-            await contender.execute(nowait_query)
+            await RefreshTokenRepository(contender_session).find_refresh_token_by_hash_for_update("lock-hash")
 
 
 async def test_delete_refresh_tokens_expired_before_deletes_only_tokens_expired_before_moment(
