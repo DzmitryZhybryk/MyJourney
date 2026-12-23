@@ -14,12 +14,16 @@ one tool per job. Do not add a second tool beside it (Black or isort beside ruff
 
 ## Docstrings
 
-Google style, written in Russian (comments too), with `Args:` and `Returns:` sections:
+Google style, written in Russian (comments too), with `Args:` and `Returns:` sections;
+`Scenarios:` comes before them where `docstring-scenarios.md` applies:
 
 ```python
 def get_log_level_for_exception(exc: Exception) -> int:
     """
     Определяет уровень логирования на основе типа исключения.
+
+    Scenarios:
+        - запись в лог обработанной ошибки запроса
 
     Args:
         exc: Исключение

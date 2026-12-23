@@ -29,8 +29,10 @@ Not grounds, whatever the size of the block:
 The body keeps the transaction and everything inside it — `uow.transaction()`, `commit()`, reads,
 locks, writes and deferred tasks — so a reader sees everything the use case reads and changes
 without leaving it. **A private method of a service never touches `self._uow`**: nothing in its
-signature would say it runs inside the caller's block. One that calls code with a block of its own
-is called outside the block (`layers.md`); work that needs its own transaction is a use case. A
+signature would say it runs inside the caller's block. The ban is total, not only for reads that
+depend on a lock, and handing the session or unit of work to a helper is no way around it. One that
+calls code with a block of its own is called outside the block (`layers.md`); work that needs its
+own transaction is a use case. A
 check with an error of its own
 (`ensure_not_verified` → `EmailAlreadyVerifiedError`) is a step of the use case and stays in the
 body.

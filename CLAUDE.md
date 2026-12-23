@@ -3,12 +3,11 @@
 Guidance для Claude Code (claude.ai/code) при работе с этим репозиторием. Здесь — только то, что
 нужно в каждой сессии. Конвенции по областям лежат в `.claude/rules/` и подгружаются сами, когда
 Claude читает или правит подходящие файлы (frontmatter `paths:`); процедуры — в `.claude/skills/`.
-Карта — в конце файла.
 
 ## Project Overview
 
 MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. Менеджер пакетов — **uv**.
-БД — PostgreSQL через SQLAlchemy 2.0 async (типизированный ORM: `DeclarativeBase` + `Mapped`/`mapped_column`).
+БД — PostgreSQL через SQLAlchemy async (типизированный ORM: `DeclarativeBase` + `Mapped`/`mapped_column`).
 Работает в Docker со стеком логов Loki/Alloy/Grafana. Фронтенд — Vite/React SPA.
 
 ### Архитектурная политика (осознанные решения владельца)
@@ -20,7 +19,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 Монорепо из самодостаточных частей:
 
-- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Backend-команды (`uv`, `make`, `pytest`) запускаются **из `backend/`**, venv — `backend/.venv`. Домены — каталоги в `backend/app/` (каждый: `domain/` `application/` `infra/` `presentation/`), общая инфраструктура — `backend/app/shared/`.
+- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Backend-команды (`uv`, `make`, `pytest`) запускаются **из `backend/`**, venv — `backend/.venv`. Домены — каталоги в `backend/app/` (слои `domain/` `application/` `infra/` `presentation/`, у домена — только нужные ему), сборка — `app/composition/`, общая инфраструктура — `backend/app/shared/`.
 - **`frontend/`** — Vite/React SPA.
 - **`ops/`** — оркестрация и инфра-конфиги: compose-файлы (общий `base` плюс override dev, prod, e2e), `Caddyfile`, конфиги логирования и Centrifugo. Compose запускается через `make`-таргеты (`--project-directory .`), поэтому пути внутри относятся к **корню** репо, а не к `ops/`.
 - **Корень** — `.env` / `.env.example`, `Makefile`-оркестратор, `CHANGELOG.md`, `docs/`.
@@ -36,7 +35,7 @@ make fe-dev                               # Vite на хосте; стек = run
 make migrate-upgrade | migrate-create msg="…" | geo-load   # дев-база; подробности — skill dev-database
 make be-<target>                          # любой backend-таргет (make be-lint, be-format)
 make fe-<target>                          # любой frontend-таргет (make fe-lint, fe-check)
-make check                                # полный гейт обеих сторон (lint + typecheck + тесты + бюджет и дрейф правил Claude)
+make check                                # полный гейт (lint + typecheck + тесты + arch/audit + бюджет и дрейф правил Claude); ПРАВИТ backend-файлы (ruff --fix --unsafe-fixes)
 make test                                 # быстрые тесты обеих сторон, без Docker
 make test-infra                           # тяжёлые: backend integration + frontend e2e (нужен Docker-демон)
 make test-e2e                             # frontend e2e на одноразовом стеке; дев-база не трогается
@@ -47,7 +46,7 @@ Backend — из `backend/`:
 
 ```bash
 uv sync                          # зависимости и сам проект (editable) в backend/.venv
-uv run python -m app             # запуск приложения локально
+uv run --env-file ../.env python -m app   # запуск приложения локально
 make format | lint | typecheck   # ruff fix+format, ruff lint, ty
 make test                        # unit + api, без Docker
 make coverage                    # то же + покрытие
@@ -64,63 +63,8 @@ Frontend — из `frontend/`: `make lint | typecheck | test | coverage | check 
 Проектирование нового экрана или компонента и любая переделка внешнего вида фронта — сначала skill
 **`frontend-design:frontend-design`**, сразу, до разметки и без напоминания.
 
-## Карта: что где лежит
-
-Раздел не дублирует правила; при конфликте побеждает более специфичный источник — само правило.
-
-### Всегда в контексте
-
-| Файл | О чём |
-|---|---|
-| `.claude/rules/common/coding-style.md` | KISS/DRY, иммутабельность, размеры файлов и функций, нейминг |
-| `.claude/rules/common/security.md` | чек-лист безопасности перед коммитом, секреты |
-| `.claude/rules/common/decisions.md` | оглавление принятых решений (`.claude/decisions/`) |
-
-### Rules по путям
-
-| Файл | О чём |
-|---|---|
-| `python/coding-style.md` | один инструмент на задачу, докстринги, named arguments, `Self`, повторяющиеся формы |
-| `python/security.md` | pydantic-settings, `SecretStr`, bandit через ruff |
-| `python/authorization.md` | инварианты владения: личность только из токена, owner-scoped lookup, чужая строка это 404, cross-domain id перепроверяется |
-| `python/layers.md` | слои, раскладка `schemas/` и `ports/`, конфиг домена, порты (DIP), UoW, read models, кто собирает VO |
-| `python/naming.md` | имена модулей, портов и реализаций, методов репозитория и entity, суффиксы слоя у переменных |
-| `python/soft-delete.md` | чтение soft-deleted строк: точечный поиск без предиката, списки с фильтром в SQL |
-| `python/use-case-helpers.md` | когда кусок use case выносится из тела, куда (domain, приватный метод, модуль, `shared/utils`) и как назвать |
-| `python/docstring-scenarios.md` | секция `Scenarios:` в докстринге: в каких сценариях нужна функция |
-| `python/dto.md` | `*Command`/`*Result`/`*Request`/`*Response`, роли параметров use case (actor/target/payload/metadata), объекты портов (`*Scope`/`*Filters`), pydantic vs dataclass, типы коллекций |
-| `python/admin-routes.md` | админские роуты |
-| `python/tach.md` | правка `tach.toml`: связи только по образцу |
-| `python/orm-models.md` | раскладка моделей домена в `infra/models/`; имена индексов; докстринг: зачем каждый индекс и constraint |
-| `python/validation.md` | где проверяется ввод |
-| `python/shared-infrastructure.md` | вертикали `shared/`, исключения, паттерны composition root, `TaskBusPort`, события |
-| `python/imports.md` | откуда импортировать из shared-пакета; `TYPE_CHECKING` в портах |
-| `python/component-lifecycle.md` | component+registry против `@cache`-фабрики |
-| `python/testing.md` | философия, fakes, детерминизм, reuse-before-create |
-| `python/testing-layout.md` | пирамида, раскладка, маркеры, где живут фикстуры, покрытие, таргеты |
-| `typescript/coding-style.md` | типы, React, zod, нейминг, комментарии (только English) |
-| `typescript/error-display.md` | как показывать ошибки в формах; токен, а не готовый текст |
-| `typescript/testing.md` | классицизм, мок только сети, детерминизм, конвенции |
-| `typescript/testing-layout.md` | пирамида, jsdom-квирки, ловушки, раскладка, CI, e2e |
-| `web/ui-design.md` | дизайн и переделка вида UI |
-| `web/performance.md` | Web Vitals, бюджет бандла, загрузка, картинки, шрифты, ручные UI-проверки |
-| `common/codegen-contract.md` | дрейф-гейты, пин генератора, границы стран |
-
-### Skills
-
-| Skill | Когда |
-|---|---|
-| `git-workflow` | commit, push, PR, ветка, версия, CHANGELOG, гейт покрытия |
-| `dev-database` | миграции, `geo-load`, пересоздание дев-базы, psql/EXPLAIN по деву |
-| `backend-tests` | написать или расширить backend-тесты |
-| `style-audit` | проверка фронта на токен-политику дизайна |
-| `seo-meta-tags` | `<head>` HTML-файлов |
-| `dead-code-audit` | поиск и удаление мёртвого кода |
-| глобальные | `/feature-plan`, `backlog`, `postgres`, `debugging`, `merge-review`, `graphify`, `decision-records`, `prompt-audit` |
-
-### Агенты и ревью
+## Агенты и бэклог
 
 - `architecture-reviewer` (глобальный, read-only) судит проект по политике из раздела «Архитектурная политика».
-- Ревью кода — встроенные `/code-review` (баги в диффе) и `/security-review`. Механику ловят `make lint` / `make typecheck`.
 - Планы, задачи, идеи, заметки и технологии на будущее — `.plan/` в корне (сам себя исключает из git),
   файл на пункт; раскладка и формат — skill `backlog`.

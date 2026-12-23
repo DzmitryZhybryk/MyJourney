@@ -9,15 +9,6 @@ paths:
 
 # Web performance (`frontend/`: React + Vite + Mantine)
 
-## Core Web Vitals targets
-
-| Metric | Target |
-|---|---|
-| LCP | < 2.5 s |
-| INP | < 200 ms |
-| CLS | < 0.1 |
-| FCP | < 1.5 s |
-
 ## Bundle budget (gzipped)
 
 | Page | JS | CSS |
@@ -55,32 +46,27 @@ the table.
 
 ## Loading
 
-- Preload only the hero image and the primary font.
-- Heavy libraries (`react-globe.gl`, `three.js`): dynamic `import()` only on the globe page.
-- Defer non-critical CSS and JS.
+- Heavy libraries (`react-globe.gl`, `three.js`) reach the app only through the lazy
+  `PersistentGlobeHost`: a static import of either elsewhere puts it on every page that imports the
+  module.
+- Defer non-critical CSS and JS; preload only the primary font.
 
 ## Images
 
 - Always explicit `width` and `height`.
-- Hero: `loading="eager"` + `fetchpriority="high"`; below the fold: `loading="lazy"`.
+- Below the fold: `loading="lazy"`.
 - AVIF/WebP with fallbacks; never serve an original larger than the rendered size.
 
 ## Fonts
 
 At most 2 families, `font-display: swap`, preload only the critical weight.
 
-## Animation
-
-- Animate only compositor-friendly properties (`transform`, `opacity`).
-- `will-change` sparingly, removed afterwards.
-- JS animation through `requestAnimationFrame` or a library; no heavy scroll handlers (use `IntersectionObserver`).
-
 ## UI quality (manual checks)
 
 Automated tests cannot see how it **looks**. Before merging a UI change:
 
 - **A11y:** axe-core / Lighthouse a11y, keyboard navigation, `prefers-reduced-motion`, WCAG AA contrast (4.5:1 / 3:1).
-- **Performance:** Lighthouse on key pages (login, signup, home, globe); INP during globe interaction.
+- **Performance:** Lighthouse on key pages (login, signup, home, journeys); INP during globe interaction.
 - **Cross-browser:** Chrome / Firefox / Safari (desktop).
 - **Responsive:** desktop is the priority; on narrow screens the layout only has to not break and
   decoration is hidden (mobile will be a separate Flutter app). Tap targets ≥ 44×44 px.

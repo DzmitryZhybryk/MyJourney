@@ -2,6 +2,11 @@
 paths:
   - "frontend/**/*.ts"
   - "frontend/**/*.tsx"
+  - "frontend/**/*.css"
+  - "frontend/index.html"
+  - "frontend/nginx.conf"
+  - "frontend/Dockerfile*"
+  - "frontend/Makefile"
 ---
 
 # TypeScript coding style (`frontend/`)
@@ -18,8 +23,8 @@ Extends `common/coding-style.md`. User-facing error display — `error-display.m
   `ReadonlySet<T>` / `ReadonlyMap<K, V>`. A mutable type is for a local accumulator, for state
   that really is mutated in place (a listener `Set`, a `useRef` map), and for values handed to a
   library typed as mutable (TanStack `InfiniteData.pages`; react-globe.gl data props get a cast).
-- `any` is forbidden in application code. External or untrusted input is `unknown` plus safe
-  narrowing; a dependence on the caller's type is a generic.
+- External or untrusted input is `unknown` plus safe narrowing; a dependence on the caller's type
+  is a generic.
 
 ## React
 
@@ -34,13 +39,6 @@ Extends `common/coding-style.md`. User-facing error display — `error-display.m
 - Import it as `import * as z from "zod/mini"`, never from `"zod"`. The generated SDK validators are
   `zod/mini` too (`compatibilityVersion: "mini"` in `openapi-ts.config.ts`); one classic import puts
   full zod (~18 kb gz) back on every page.
-
-## Naming
-
-Variables and functions `camelCase`; types, interfaces, components `PascalCase`; constants
-`UPPER_SNAKE_CASE`; hooks `useXxx`; booleans `is`/`has`/`should`/`can`.
-
-## No `console.log` in production code
 
 ## Comments
 

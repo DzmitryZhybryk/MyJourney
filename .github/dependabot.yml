@@ -52,8 +52,8 @@ updates:
           - "patch"
     ignore:
       # Намеренно запинен на пре-релизе — стабильная линия падает на TypeScript 7
-      # (ts.SyntaxKind отсутствует в нативном компиляторе), см. CLAUDE.md → Codegen
-      # drift gate. Снять игнор вместе со снятием пина, когда TS 7 поедет в стабильном
+      # (ts.SyntaxKind отсутствует в нативном компиляторе), см. .claude/rules/common/codegen-contract.md.
+      # Снять игнор вместе со снятием пина, когда TS 7 поедет в стабильном
       # релизе openapi-ts (проверено эмпирически на 0.97.3/0.99.0 — падают).
       - dependency-name: "@hey-api/openapi-ts"
       # В 5.108.9 useInfiniteQuery не выводит тип страницы из опций, сгенерированных hey-api, и tsc падает.

@@ -1,15 +1,10 @@
 # Coding Style
 
-## Core Principles
-
-- **KISS** — the simplest solution that works. Optimize for clarity, not cleverness.
-- **DRY** — extract repeated logic.
-
 ## Immutability
 
-Create new objects instead of mutating existing ones: it removes hidden side effects and simplifies
-debugging. A local accumulator built inside one function is the exception; the language rules say
-how it is converted before it leaves.
+Values that cross a boundary — transport objects, props, state — are not mutated: build a new one.
+An entity changes in place, through its own methods. A local accumulator built inside one function
+is mutable too; the language rules say how it is converted before it leaves.
 
 Language specifics:
 - Python — `@dataclass(frozen=True, slots=True)` for transport objects (see `python/dto.md`).
@@ -44,15 +39,5 @@ Validate at system boundaries (HTTP body, external API responses, file content).
 
 - **Deep nesting** (>4 levels) → early returns
 - **Magic numbers** → named constants
-- **Long functions** (>50 lines) → split by responsibility
-
-## Quality Checklist
-
-Before wrapping up:
-- [ ] Names are readable and descriptive
-- [ ] Functions are short (<50 lines)
-- [ ] Files are focused (<800 lines)
-- [ ] No deep nesting (>4)
-- [ ] Errors handled explicitly
-- [ ] No hardcoded values (use constants/config)
-- [ ] Immutable patterns
+- **Long functions** (>50 lines) → split by responsibility; a use case's body stays inline where a
+  rule says so

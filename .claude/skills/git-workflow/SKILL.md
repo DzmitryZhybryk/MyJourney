@@ -39,7 +39,7 @@ Frontend and backend are versioned **separately**; never bump one artifact for a
 
 | Artifact | Version lives in | Tag | Meaning |
 |---|---|---|---|
-| Backend | `backend/pyproject.toml` (+ `backend/uv.lock` when dependencies changed) | `backend-vX.Y.Z` | real SemVer over the HTTP API contract and error `code`s |
+| Backend | `backend/pyproject.toml` (+ `backend/uv.lock`) | `backend-vX.Y.Z` | real SemVer over the HTTP API contract and error `code`s |
 | Frontend | `frontend/package.json` | `frontend-vX.Y.Z` | SPA release marker, SemVer is formal |
 | Gazetteer datasets | `backend/app/geo/infra/datasets/manifest.toml` | release asset `geo-data-vN` | data, not code: new dataset = new tag + manifest edit |
 
@@ -67,4 +67,4 @@ Frontend and backend are versioned **separately**; never bump one artifact for a
 Code under 90% coverage must not merge, on either side. The threshold lives in the coverage targets
 (backend `make coverage` with `--cov-fail-under=90`; frontend `make coverage` with vitest
 `thresholds` in `vite.config.ts`). It is enforced by the local pre-commit hook `.githooks/pre-commit`,
-not by CI. One-time activation: `make hooks`. A commit that needs `--no-verify` is not ready.
+not by CI. One-time activation: `make hooks`.

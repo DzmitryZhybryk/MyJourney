@@ -11,23 +11,6 @@
   `admin` domain calling every other domain (it would couple all domains through itself).
 - Source: #51 (media config admin), 2026-11-21
 
-## Admin and public routes never share a schema
-- An admin route has its own `*Request`/`*Response` and its own use case `*Result`, even when today's
-  fields overlap with a public one (`AdminGetMediaConfigResponse` vs `GetUploadRulesResponse`).
-- Why: an admin response carries what the operator needs (version, author, timestamps, raw values); a
-  shared schema leaks that to anonymous clients the day a field is added for the admin.
-- Source: #51, 2026-11-21
-
-## Only an admin route's own `*Request`/`*Response` carry the `Admin` prefix
-- Why: OpenAPI has no module, so an admin and a public schema of one name collide; FastAPI then renames
-  both to module paths (`app__…__schemas__X`), which land in the SDK. The prefix names the route's audience.
-- Rejected: no marker, telling them apart by module — invisible in the SDK.
-- Rejected: an `Admin` suffix — the suffix already names the role (`*Request`/`*Response`).
-- Rejected: the prefix on nested schemas, commands and results — they describe data another operator role
-  (an analyst, a moderator) may read too.
-- A collision of any two schema names fails `test_openapi_component_names_are_not_module_paths`.
-- Source: #69, 2026-11-28
-
 ## Admin routes behind `PermissionChecker` may read other users' rows
 - The owner-scoping invariants of `rules/python/authorization.md` bind user-facing routes; an admin
   route's guard is its permission (`find_user_credentials_by_user_ids` behind `auth.accounts.read`).
@@ -39,8 +22,7 @@
 - Source: #64 / PR #239, 2026-11-23
 
 ## The SPA admin is one section with its own menu; the UI checks the role
-- The avatar menu has one "Admin" entry; `/admin` is a layout with a section menu on the left
-  (`frontend/src/admin/adminSections.ts`), a new screen is one entry there plus a route.
+- The avatar menu has one "Admin" entry; `/admin` is a layout with a section menu on the left.
 - The entry and the `/admin` guard check `role === "admin"` from the access token, not permissions: all
   admins have the same rights. The backend still checks a permission on every admin request
   (`PermissionChecker`), so the UI check is visibility only.

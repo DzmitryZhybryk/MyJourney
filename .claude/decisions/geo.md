@@ -34,7 +34,7 @@
 - `name_en` is required, other languages are nullable; a new language is a new column
   (`LocalizedNames`).
 - Why: alternative names ("Питер") and the source of a translation are not needed.
-- Rejected: a separate names table (until 2026-09-30) — built, measured 4–9× slower on short
+- Rejected: a separate names table (until 2026-09-30) — built, several times slower on short
   prefixes, rolled back.
 - Source: 2026-09-30
 

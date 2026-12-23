@@ -37,7 +37,7 @@ make migrate-upgrade                 # run backend/bootstrap.sh: migrations, pro
 make migrate-downgrade               # roll back one (rev=<revision> for a specific one)
 make migrate-history
 make migrate-current
-(cd backend && uv run alembic upgrade <base>:<head> --sql)    # SQL only, without applying - to inspect locks
+(cd backend && uv run --env-file ../.env alembic upgrade <base>:<head> --sql)  # SQL only, not applied - to inspect locks
 ```
 
 The init migration is edited in place while there is no production.
