@@ -12,9 +12,9 @@ import { loginViaUi } from "../helpers/users";
 test.describe("Админка: правила загрузки", () => {
   test.skip(!HAS_E2E_ADMIN, "only the throwaway stack (make test-e2e) has the e2e admin");
 
-  test("админ меняет лимит аватара и видит новую версию после перезагрузки", async ({ page, browserName }) => {
-    test.skip(browserName !== "chromium", "one shared config: the flow runs in one browser only");
+  test.skip(({ browserName }) => browserName !== "chromium", "one shared config: the flow runs in one browser only");
 
+  test("админ меняет лимит аватара и видит новую версию после перезагрузки", async ({ page }) => {
     await loginViaUi(page, E2E_ADMIN);
     await page.getByRole("button", { name: "Open profile menu" }).click();
     await page.getByRole("menuitem", { name: "Admin" }).click();

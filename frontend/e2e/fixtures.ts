@@ -7,7 +7,7 @@ import { blockGlobe } from "./helpers/globe";
 import { loginViaUi, registerUser, type RegisteredUser } from "./helpers/users";
 
 interface Fixtures {
-  /** Whether pages load the WebGL globe; a spec about the globe turns it on with `test.use`. */
+  /** Whether pages load the WebGL globe; a test of the canvas itself turns it on with `test.use`. */
   hasGlobe: boolean;
   /** A freshly registered (via API) user; NOT yet logged in through the UI. */
   freshUser: RegisteredUser;
