@@ -25,8 +25,8 @@
 
 ## The dev Vite server runs on the host, not in Docker
 - `make run` starts the backend and infrastructure; `make fe-dev` starts Vite on the host, proxying
-  `/v1` to the published `app` port. The e2e stack still runs Vite in a container (a fresh stack
-  creates no files mid-run).
+  `/v1` to the published `app` port. The e2e stack has no dev server: it serves the production build
+  with `vite preview`, so e2e does not see what only development React does (StrictMode's double effects).
 - Why: Docker Desktop's VirtioFS on macOS does not deliver file creation from the host to the
   container (directory mtime stays cached, no inotify create event), so Vite served a new file's
   first version until restart. Edits to existing files did arrive.

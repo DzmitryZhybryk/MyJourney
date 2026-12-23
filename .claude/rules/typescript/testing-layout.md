@@ -69,7 +69,7 @@ codes (A/B/D/K/L…) in the docstrings of the specs; there is no separate plan f
   Wait for content first, then check the URL. A skip goes on `describe`: inside the test body it runs after
   the fixtures have registered and logged in a user.
 - e2e stack healthchecks hit `127.0.0.1`, never `localhost`: alpine resolves `localhost` to `::1`
-  first, and the dev servers listen on IPv4 only.
+  first, and the servers listen on IPv4 only.
 
 ## Layout
 
@@ -89,8 +89,8 @@ files already at 100%: for exact per-file numbers use `--coverage.reporter=json-
 - CI (`.github/workflows/ci.yml`) runs the **Frontend gate** on every PR: the SDK and world-border
   drift gates, `make check` and `make budget`. e2e runs only in `prod.yml`: on a PR into `main` and
   on a push to `main`.
-- `make test-e2e` starts a throwaway stack (`ops/docker-compose.e2e.yaml`), runs Playwright and
-  tears it down with `-v`. `make test-e2e-dev` runs against the already-running dev stack
+- `make test-e2e` starts a throwaway stack (`ops/docker-compose.e2e.yaml`) with the production build of the
+  frontend, runs Playwright and tears it down with `-v`. `make test-e2e-dev` runs against the already-running dev stack
   (`make run` plus `make fe-dev`): faster, but it **writes users into the dev database**. Narrow a run with
   `E2E_ARGS="--project=chromium"`.
 - Playwright browsers live on the **host**, not in a container. After a package update run

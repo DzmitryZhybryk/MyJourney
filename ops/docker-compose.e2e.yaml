@@ -18,6 +18,12 @@ x-e2e-backend: &e2e-backend
   build:
     target: dev
 
+# Пока сервис стартует, он проверяется каждые 500 мс, а не раз в interval: цепочка depends_on
+# последовательная, и ожидание следующей проверки складывалось бы на каждом звене.
+x-e2e-fast-start: &fast-start
+  start_period: 30s
+  start_interval: 500ms
+
 x-e2e-storage-endpoint: &e2e-storage-endpoint
   MEDIA_S3_ENDPOINT_URL: "http://s3.localhost:9051"
 
@@ -26,10 +32,13 @@ services:
   myjourney_pg:
     tmpfs:
       - /var/lib/postgresql
+    # -h 127.0.0.1: при первом старте образ поднимает временный сервер только на unix-сокете, и частая
+    # проверка через сокет приняла бы его за готовую базу.
     healthcheck:
+      <<: *fast-start
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 3s
       retries: 15
-      start_period: 5s
 
   myjourney_migrate:
     <<: *e2e-backend
@@ -53,6 +62,7 @@ services:
     tmpfs:
       - /data:uid=10001,gid=10001
     healthcheck:
+      <<: *fast-start
       test: ["CMD", "curl", "-f", "http://127.0.0.1:9051/health"]
       interval: 3s
       timeout: 5s
@@ -91,18 +101,21 @@ services:
   app:
     <<: *e2e-backend
     environment: *e2e-storage-endpoint
-    depends_on:
+    # Без myjourney_geo_load из base: загрузка идёт параллельно со стартом app, её ждёт frontend.
+    depends_on: !override
+      myjourney_migrate:
+        condition: service_completed_successfully
       myjourney_s3_bootstrap:
         condition: service_completed_successfully
     command: sh -c "uvicorn app.main:create_app --factory --no-use-colors --host 0.0.0.0 --port 8000 --log-level error"
     # 127.0.0.1, а не localhost: uvicorn слушает IPv4 (--host 0.0.0.0), а localhost в alpine/musl
     # резолвится в IPv6 ::1 первым → connection refused (та же ловушка, что у frontend ниже).
     healthcheck:
+      <<: *fast-start
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=2)"]
       interval: 3s
       timeout: 5s
       retries: 20
-      start_period: 3s
 
   # Админ для e2e админки; шаги и учётные данные — в backend/devtools/e2e_admin.sh.
   myjourney_e2e_admin:
@@ -121,48 +134,36 @@ services:
   centrifugo:
     environment:
       CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "http://localhost:5273"
+    healthcheck: *fast-start
 
-  # Единственный проброшенный наружу порт (5273 ≠ дев-5173). Playwright бьёт сюда (E2E_BASE_URL),
-  # /v1 проксируется на app внутри сети проекта. dev-CMD сам делает npm install (named-volume
-  # node_modules на первом старте пуст — см. frontend/Dockerfile).
+  # Единственный проброшенный наружу порт (5273 ≠ дев-5173). Playwright бьёт сюда (E2E_BASE_URL).
+  # Стадия build, а не final: бандл тот же, что в проде, но /v1 и /connection проксирует
+  # `vite preview` — в проде это делает Caddy, которого в этом стеке нет.
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      # target: dev — Vite dev-сервер (:5173). Без target собралась бы последняя стадия
-      # `final` (nginx :80): фронт вставал nginx'ом, healthcheck на :5173 не проходил → unhealthy.
-      target: dev
+      target: build
+    command: ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
     environment:
       API_PROXY_TARGET: "http://app:8000"
       CENTRIFUGO_PROXY_TARGET: "http://centrifugo:8000"
     ports:
       - "5273:5173"
-    volumes:
-      - ./frontend:/app
-      - frontend_e2e_node_modules:/app/node_modules
     # 127.0.0.1, а не localhost: vite слушает IPv4 (--host 0.0.0.0), а busybox-wget резолвит
-    # localhost в IPv6 ::1 → "Connection refused", хотя dev-сервер готов (проверено на живом контейнере).
-    #
-    # start_period большой намеренно: `make test-e2e` делает `down -v`, стирая named-volume
-    # node_modules → на каждом прогоне dev-CMD ставит всё дерево заново (`npm install`). Холодная
-    # установка полного дерева (three.js/react-globe.gl/Mantine, ~700 МБ) на volume Docker Desktop
-    # (медленная запись многих мелких файлов через VM-FS) — минуты, а сам Vite стартует за ~200 мс.
-    # start_period НЕ добавляет задержки, когда фронт готов быстро: контейнер становится healthy на
-    # первой успешной проверке. Окно лишь покрывает холодную установку, чтобы `up --wait frontend`
-    # не объявил unhealthy до того, как поднимется dev-сервер.
+    # localhost в IPv6 ::1 → "Connection refused", хотя сервер готов (проверено на живом контейнере).
     healthcheck:
+      <<: *fast-start
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173"]
       interval: 3s
       timeout: 5s
-      retries: 40
-      start_period: 360s
+      retries: 20
     depends_on:
       app:
         condition: service_healthy
       myjourney_e2e_admin:
         condition: service_completed_successfully
+      myjourney_geo_load:
+        condition: service_completed_successfully
       centrifugo:
         condition: service_healthy
-
-volumes:
-  frontend_e2e_node_modules:

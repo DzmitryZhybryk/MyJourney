@@ -30,6 +30,9 @@ mock only the I/O boundary. Commands run from `frontend/`.
 
 - **Time:** build inputs with explicit values (a JWT `exp` baked into the test token). Use
   `vi.useFakeTimers()` only for code that reads "now" (cooldowns, debounce), locally, never globally.
+  jsdom schedules its frames with the same `setTimeout`: a frame left on the fake clock kills
+  `requestAnimationFrame` for every later file of the worker. Before `useRealTimers()`, unmount
+  (`cleanup()`) and advance the fake clock by one frame.
 - **Opaque values** (tokens, ids): assert the invariant (`Authorization` equals
   `Bearer ${theTokenWeStored}`), never a predicted value.
 - **Module-level state is the main hazard.** `client.ts` (`pendingRefresh`), `tokenStore` and `events`

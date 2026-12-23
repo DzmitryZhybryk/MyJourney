@@ -27,6 +27,9 @@ endif
 # Sources to check
 RUFF_SOURCES := app migrations tests devtools
 
+# Уровни задаём папками, а не `-m`: по маркеру pytest сначала импортирует и отброшенные тесты.
+FAST_TESTS := tests/unit tests/api
+
 # Docker-окружение для testcontainers (integration-уровень). Применяется к таргету
 # test-integration — единственному, который запускает integration-тесты.
 #   DOCKER_HOST — куда стучится Python-клиент docker (на нём testcontainers). Берём из
@@ -76,24 +79,24 @@ check-ci: format-check lint typecheck arch dead-code audit test ## CI-гейт: 
 
 test: ## Run fast tests — unit + api (no Docker; integration → make test-integration)
 	@echo "${GREEN}INFO :  ${AZURE}Run '${PURPLE}pytest${AZURE}' unit + api tests${RESET}"
-	@uv run pytest -m "unit or api"
+	@uv run pytest $(FAST_TESTS)
 
 coverage: ## Run unit + api tests with coverage report (мерж-гейт: >= 90%)
 	@echo "${GREEN}INFO :  ${AZURE}Run '${PURPLE}pytest${AZURE}' coverage (unit + api)${RESET}"
-	@uv run pytest -m "unit or api" --cov=app --cov-report=term-missing --cov-fail-under=90
+	@uv run pytest $(FAST_TESTS) --cov=app --cov-report=term-missing --cov-fail-under=90
 
-# Запуск тестов по осям маркеров (авто-маркировка по пути — см. tests/conftest.py).
+test-unit: ## Run unit-level tests
+	@uv run pytest tests/unit
+
+test-integration: ## Run integration-level tests (нужен Docker для testcontainers)
+	@$(DOCKER_TC_ENV) uv run pytest tests/integration
+
+test-api: ## Run api-level tests
+	@uv run pytest tests/api
+
+# Домен — по маркеру (авто-маркировка по пути — см. tests/conftest.py): его тесты лежат на всех уровнях.
 # `|| [ $$? -eq 5 ]` — не считать "тесты не найдены" (exit 5) ошибкой: пустые группы
-# (ещё ненаполненные уровни/домены) не должны валить таргет.
-test-unit: ## Run unit-level tests (-m unit)
-	@uv run pytest -m unit || [ $$? -eq 5 ]
-
-test-integration: ## Run integration-level tests (-m integration; нужен Docker для testcontainers)
-	@$(DOCKER_TC_ENV) uv run pytest -m integration || [ $$? -eq 5 ]
-
-test-api: ## Run api-level tests (-m api)
-	@uv run pytest -m api || [ $$? -eq 5 ]
-
+# (ещё ненаполненные домены) не должны валить таргет.
 test-auth: ## Run auth-domain tests, any level (-m auth)
 	@uv run pytest -m auth || [ $$? -eq 5 ]
 

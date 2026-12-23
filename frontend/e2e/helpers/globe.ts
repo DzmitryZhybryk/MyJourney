@@ -1,7 +1,7 @@
 import type { BrowserContext } from "@playwright/test";
 
-/** The request that loads the WebGL globe. */
-export const GLOBE_CHUNK = /\/GlobeCanvas\.tsx/u;
+/** The request that loads the WebGL globe: `GlobeCanvas-<hash>.js` in a build, `GlobeCanvas.tsx` on the dev server. */
+export const GLOBE_CHUNK = /\/GlobeCanvas[-.]/u;
 
 /** Headless Firefox on Linux refuses WebGL without a GPU, `webgl.force-enabled` included. */
 export const FIREFOX_LINUX_WEBGL_REASON = "Firefox на Linux без видеокарты не даёт WebGL — глобусу не на чем рисоваться";

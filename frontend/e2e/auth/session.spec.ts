@@ -99,7 +99,7 @@ test.describe("Восстановление сессии из refresh-cookie", (
     await expect(authedPage).toHaveURL(/\/home$/u);
 
     const newTab = await context.newPage();
-    // StrictMode runs the bootstrap effect twice; single-flight must turn that into ONE /refresh/.
+    // On the dev stack StrictMode runs the bootstrap effect twice; single-flight must turn that into ONE /refresh/.
     const refreshRequests = trackRefreshRequests(newTab);
     // Open exactly the root, as a user does. After the bootstrap PublicOnlyRoute sees the restored
     // session and moves them from the public landing to the dashboard.
