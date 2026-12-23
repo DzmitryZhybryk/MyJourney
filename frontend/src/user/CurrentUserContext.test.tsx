@@ -31,15 +31,21 @@ function tree(authValue: AuthContextValue, queryClient = createTestQueryClient()
 
 describe("CurrentUserProvider", () => {
   it("во время auth-bootstrap держит loading и не шлёт запрос", () => {
-    render(tree(makeAuthValue({ isAuthenticated: false, isBootstrapping: true })));
+    const queryClient = createTestQueryClient();
+
+    render(tree(makeAuthValue({ isAuthenticated: false, isBootstrapping: true }), queryClient));
 
     expect(screen.getByText("loading")).toBeInTheDocument();
+    expect(queryClient.isFetching()).toBe(0);
   });
 
-  it("без сессии переходит в anonymous", async () => {
-    render(tree(makeAuthValue({ isAuthenticated: false })));
+  it("без сессии сразу anonymous и не шлёт запрос", () => {
+    const queryClient = createTestQueryClient();
 
-    expect(await screen.findByText("anonymous")).toBeInTheDocument();
+    render(tree(makeAuthValue({ isAuthenticated: false }), queryClient));
+
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(queryClient.isFetching()).toBe(0);
   });
 
   it("после логина грузит /me и отдаёт ready с профилем", async () => {

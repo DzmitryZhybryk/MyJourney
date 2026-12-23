@@ -11,47 +11,14 @@ import { GEO_CITIES, makeClaims, server } from "../../test/handlers";
 import { preferReducedMotion } from "../../test/motion";
 import { act, createTestQueryClient, makeAuthValue, renderWithProviders, screen, waitFor } from "../../test/render";
 import type { AuthContextValue } from "../../auth/useAuth";
-import type { GlobePov } from "./GlobeCanvas";
 import { useGlobeSceneActions, type GlobeSlot } from "./globeScene";
 import { PersistentGlobeHost } from "./PersistentGlobeHost";
 import { routeCameraPov, type GlobeRoute } from "./route";
 import { ROUTE_CITIES } from "./routes";
 
-/*
- * The canvas is mocked: it pulls in three/WebGL, which jsdom lacks. The mock reflects the passed
- * props into data attributes so the test checks WHAT the host feeds the globe (arc/city counts,
- * pause) without touching WebGL itself. The canvas is lazy in the host, hence the wait via `findByTestId`.
- */
-type MockGlobeProps = {
-  arcs?: readonly unknown[];
-  labelCities?: readonly { name?: string }[];
-  paused?: boolean;
-  interactive?: boolean;
-  autoRotate?: boolean;
-  route?: GlobeRoute | null;
-  routeFading?: boolean;
-  pov?: GlobePov;
-  reveal?: boolean;
-};
-
-vi.mock("./GlobeCanvas", () => ({
-  GlobeCanvas: ({ arcs, labelCities, paused, interactive, autoRotate, route, routeFading, pov, reveal }: MockGlobeProps) => (
-    <div
-      data-testid="globe-canvas"
-      data-arcs={arcs?.length ?? 0}
-      data-cities={labelCities?.length ?? 0}
-      data-city-names={labelCities?.map((city) => city.name ?? "∅").join("|") ?? ""}
-      data-paused={String(paused ?? false)}
-      data-interactive={String(interactive ?? false)}
-      data-auto-rotate={String(autoRotate ?? true)}
-      data-route={route ? route.originLabel : "none"}
-      data-route-fading={String(routeFading ?? false)}
-      data-pov-lat={pov?.lat}
-      data-pov-altitude={pov?.altitude}
-      data-reveal={String(reveal ?? false)}
-    />
-  ),
-}));
+// The tests check what the host feeds the globe by the stub's data attributes. The canvas is lazy in
+// the host, hence the wait via `findByTestId`.
+vi.mock("./GlobeCanvas", () => import("../../test/globeCanvasStub"));
 
 /*
  * The scene publisher is what the add-journey page does in production: it puts the form route and

@@ -8,8 +8,9 @@ import {
   uninstallWebLocks,
 } from "../test/crossTab";
 import { server } from "../test/handlers";
-import { findMenuItem, makeAuthValue, makeVerifiedAuthValue, renderRoutes, screen, waitFor } from "../test/render";
+import { findMenuItem, makeAuthValue, makeVerifiedAuthValue, renderRoutes, screen } from "../test/render";
 import type { AuthContextValue } from "../auth/useAuth";
+import { useCurrentUser } from "../user/useCurrentUser";
 import { HomePage } from "./HomePage";
 
 const BANNER_MESSAGE =
@@ -22,6 +23,10 @@ function renderHome(authValue: AuthContextValue) {
     landings: [{ path: "/login", label: "login-landing" }],
     authValue,
   });
+}
+
+function ProfileStatus() {
+  return <span>{`profile: ${useCurrentUser().status}`}</span>;
 }
 
 afterEach(() => {
@@ -104,12 +109,20 @@ describe("HomePage", () => {
       ),
     );
 
-    renderHome(makeVerifiedAuthValue());
-
-    // Wait for the request to finish (the provider moves to error), then check the DOM.
-    await waitFor(() => {
-      expect(screen.getByText(/^[A-Za-z]+ · [A-Za-z]+ \d{4}$/u)).toBeInTheDocument();
+    // The page looks the same while loading and after the failure: the probe shows when the failure arrived.
+    renderRoutes({
+      element: (
+        <>
+          <HomePage />
+          <ProfileStatus />
+        </>
+      ),
+      path: "/",
+      authValue: makeVerifiedAuthValue(),
     });
+
+    expect(await screen.findByText("profile: error")).toBeInTheDocument();
+    expect(screen.getByText(/^[A-Za-z]+ · [A-Za-z]+ \d{4}$/u)).toBeInTheDocument();
     expect(screen.queryByText(/Hello,/u)).not.toBeInTheDocument();
   });
 

@@ -72,7 +72,7 @@ export default defineConfig({
         // SDK generated from OpenAPI: no hand-written code there, nothing to cover.
         "src/api/generated/**",
         // Declarative composition without logic: the route table and layout shells with <Outlet/>.
-        // No branching; covered by e2e navigation, not unit/component. PublicLayout is trivial since
+        // No branching; `App.test.tsx` checks who each address admits, e2e the navigation. PublicLayout is trivial since
         // the globe moved to the root (header + <Outlet/> through a cross-fade).
         "src/App.tsx",
         "src/pages/journeys/JourneysLayout.tsx",

@@ -26,4 +26,20 @@ describe("AdminRoute", () => {
     expect(await screen.findByText("home-landing")).toBeInTheDocument();
     expect(screen.queryByText("admin-content")).toBeNull();
   });
+
+  it("пока сессия восстанавливается, никуда не уводит: роль ещё неизвестна", () => {
+    renderRoutes({
+      element: <AdminRoute>admin-content</AdminRoute>,
+      path: "/admin",
+      landings: [
+        { path: "/home", label: "home-landing" },
+        { path: "/login", label: "login-landing" },
+      ],
+      authValue: makeAuthValue({ isBootstrapping: true }),
+    });
+
+    expect(screen.queryByText("home-landing")).toBeNull();
+    expect(screen.queryByText("login-landing")).toBeNull();
+    expect(screen.queryByText("admin-content")).toBeNull();
+  });
 });

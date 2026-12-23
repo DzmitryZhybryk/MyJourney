@@ -1,11 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { getJourneysGlobeQueryKey, getJourneysMapQueryKey } from "../../api/sdk";
+import { getJourneysMapQueryKey, getJourneyYearsQueryKey } from "../../api/sdk";
 import { pickCity, pickOption, renderAddJourney, submitMoscowToLondon } from "../../test/addJourney";
 import { GEO_CITIES, server } from "../../test/handlers";
+import { seedJourneyMaps } from "../../test/journeyCache";
 import { createTestQueryClient, screen } from "../../test/render";
-import { movementsQueryOptions } from "./movements/movementsQuery";
+import { feedQueryOptions, NO_FEED_FILTERS } from "./all/feedQuery";
 
 // Form scenarios are split across files (*.errors / *.validation / *.fields / *.scene): every
 // city pick waits for the autocomplete debounce, and in one file they would run strictly in sequence.
@@ -34,26 +35,22 @@ describe("AddJourneyPage — отправка", () => {
     });
   });
 
-  it("успешное создание помечает устаревшими карту, глобус и карту перемещений при любых фильтрах", async () => {
-    server.use(http.post("/v1/journeys/", () => new HttpResponse(null, { status: 201 })));
+  it("успешное создание помечает устаревшими карты, глобус, годы и ленту при любых фильтрах", async () => {
     const queryClient = createTestQueryClient();
-    // Everything is already in the cache, as after visiting the tabs before adding a journey. The
-    // movements map comes in two variants: unfiltered and with one transport type.
-    const filteredMovementsKey = movementsQueryOptions(["air"]).queryKey;
-    const noMovements = { firstYear: null, lastYear: null, connections: [] };
-    queryClient.setQueryData(getJourneysMapQueryKey(), { countries: [] });
-    queryClient.setQueryData(getJourneysGlobeQueryKey(), { cities: [] });
-    queryClient.setQueryData(movementsQueryOptions().queryKey, noMovements);
-    queryClient.setQueryData(filteredMovementsKey, noMovements);
+    const yearsKey = getJourneyYearsQueryKey();
+    const feedKey = feedQueryOptions(NO_FEED_FILTERS).queryKey;
+    const filteredFeedKey = feedQueryOptions({ ...NO_FEED_FILTERS, transportTypes: ["air"] }).queryKey;
+    const emptyFeed = { pages: [{ items: [], nextCursor: null }], pageParams: [{}] };
+    queryClient.setQueryData(yearsKey, { years: [] });
+    queryClient.setQueryData(feedKey, emptyFeed);
+    queryClient.setQueryData(filteredFeedKey, emptyFeed);
+    const cachedKeys = [...seedJourneyMaps(queryClient), yearsKey, feedKey, filteredFeedKey];
     const { user } = renderAddJourney(queryClient);
 
     await submitMoscowToLondon(user);
 
     expect(await screen.findByText("journeys-landing")).toBeInTheDocument();
-    expect(queryClient.getQueryState(getJourneysMapQueryKey())?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(getJourneysGlobeQueryKey())?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(movementsQueryOptions().queryKey)?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(filteredMovementsKey)?.isInvalidated).toBe(true);
+    expect(cachedKeys.filter((key) => !queryClient.getQueryState(key)?.isInvalidated)).toEqual([]);
   });
 
   it("провал создания карту не трогает — инвалидировать нечего", async () => {

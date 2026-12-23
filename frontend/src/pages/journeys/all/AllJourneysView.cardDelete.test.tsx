@@ -2,6 +2,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../../../test/deferred";
 import { FEED_JOURNEYS, server } from "../../../test/handlers";
 import { openMoscowToLondonCard, renderAllJourneys, serveFeedByYears } from "../../../test/journeysMap";
 import { findMenuItem, screen, waitFor, within } from "../../../test/render";
@@ -78,6 +79,26 @@ describe("AllJourneysView — удаление из карточки поезд�
 
     expect(await within(dialog).findByText("Network error. Please try again.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Moscow to London" })).toBeInTheDocument();
+  });
+
+  it("пока удаление идёт, диалог не закрыть ни Esc, ни «Cancel»", async () => {
+    const { promise: responded, resolve: respond } = deferred<void>();
+    server.use(
+      http.delete("/v1/journeys/:journeyId/", async () => {
+        await responded;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = await openMoscowToLondonCard();
+    const dialog = await openDeleteDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled());
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog", { name: "Delete this journey?" })).toBeInTheDocument();
+    respond();
+    expect(await screen.findByRole("region", { name: "2021" })).toBeInTheDocument();
   });
 
   it("удалена последняя поездка выбранного года — его нет на шкале, выбор снят и лента показывает все годы", async () => {
