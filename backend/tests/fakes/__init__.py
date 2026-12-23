@@ -1,7 +1,7 @@
 """
 Переиспользуемые in-memory фейки, модуль на владельца порта: домен (``auth``, ``backoffice``, ``geo``,
 ``journeys``, ``media``, ``users``) или shared-вертикаль (``centrifugo``, ``crypto``, ``di``, ``email``, ``events``,
-``procrastinate``).
+``procrastinate``). ``session`` — деталь самих фейков: сессия с откатом, общая для UoW, шины и издателя.
 """
 
 from tests.fakes.auth import (

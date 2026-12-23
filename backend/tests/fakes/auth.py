@@ -38,6 +38,7 @@ from app.auth.domain.entities import (
 )
 from app.auth.domain.enums import ChallengeTypeEnum
 from app.shared.versioned_config import ConfigVersionConflictError
+from tests.fakes.session import FakeSession
 
 
 class FakeUserCredentialsRepository(UserCredentialsRepositoryPort):
@@ -215,9 +216,9 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     Репозитории передаются снаружи (фикстуры держат те же инстансы, чтобы тест
     мог проверять их состояние), ``commit``/``flush`` — ``AsyncMock``
     (``commit_mock``/``flush_mock``) для проверки факта фиксации/сброса,
-    ``transaction`` — no-op область (rollback реальной сессии проверяется в
-    integration), ``session`` — sentinel: фейк-bus её не использует, но тест
-    сверяет, что atomic-defer сделан именно в этой сессии. Порядок INSERT'ов на
+    ``session`` — ``FakeSession``: на выходе из ``transaction`` задачи и события, поставленные
+    в ней после последнего ``commit``, пропадают, как в бою. Записи репозиториев не откатываются:
+    rollback реальной сессии проверяется в integration. Порядок INSERT'ов на
     ``flush`` (FK-зависимости) виден только на реальном стеке: e2e входа и регистрации.
     """
 
@@ -237,21 +238,25 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         self.auth_config_repository = auth_config_repository
         self.commit_mock = AsyncMock()
         self.flush_mock = AsyncMock()
-        self._session = cast(AsyncSession, object())
+        self._session = FakeSession()
 
     @property
     def session(self) -> AsyncSession:
-        return self._session
+        return cast(AsyncSession, self._session)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[None]:
-        yield
+        try:
+            yield
+        finally:
+            self._session.rollback()
 
     async def flush(self) -> None:
         await self.flush_mock()
 
     async def commit(self) -> None:
         await self.commit_mock()
+        self._session.commit()
 
 
 class FakeUsersClient(UsersClientPort):

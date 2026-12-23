@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.ports.user_repository import UserRepositoryPort
 from app.users.domain.entities import UserEntity
+from tests.fakes.session import FakeSession
 
 
 class FakeUserRepository(UserRepositoryPort):
@@ -49,22 +50,26 @@ class FakeUserUnitOfWork(UserUnitOfWorkPort):
 
     Репозиторий передаётся снаружи (фикстура держит тот же инстанс, чтобы тест мог
     проверять его состояние), ``commit`` — ``AsyncMock`` (``commit_mock``) для проверки
-    факта фиксации, ``session`` — sentinel: фейк-издатель её не использует, но тест
-    сверяет, что событие опубликовано именно в этой сессии.
+    факта фиксации, ``session`` — ``FakeSession``: на выходе из ``transaction`` события,
+    опубликованные в ней после последнего ``commit``, пропадают, как в бою.
     """
 
     def __init__(self, user_repository: UserRepositoryPort) -> None:
         self.user_repository = user_repository
         self.commit_mock = AsyncMock()
-        self._session = cast(AsyncSession, object())
+        self._session = FakeSession()
 
     @property
     def session(self) -> AsyncSession:
-        return self._session
+        return cast(AsyncSession, self._session)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[None]:
-        yield
+        try:
+            yield
+        finally:
+            self._session.rollback()
 
     async def commit(self) -> None:
         await self.commit_mock()
+        self._session.commit()
