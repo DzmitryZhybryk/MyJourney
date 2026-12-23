@@ -1,0 +1,246 @@
+/* ---- Movements map filters: a card in the bottom corner ----------- */
+/* By default the bottom-left corner above the GeoNames credit. The user can drag the card anywhere
+   by its handle (useDraggableCard sets left/top inline). */
+.movements-controls {
+  position: absolute;
+  bottom: 32px;
+  left: 32px;
+  z-index: 3;
+  /* Same width as the navigation panel: the card sits in the same column. */
+  width: var(--journeys-column-width);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 14px 12px;
+}
+
+.movements-controls__single-year {
+  font: 500 var(--fs-11) / 1 var(--font-mono);
+  color: var(--text-muted);
+}
+
+.movements-controls__transport {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A selected chip shows by outline and fill; a tick would only bloat the row. The selected
+   padding equals the normal one, otherwise the chip would change width on click. */
+.movements-controls__chip .mantine-Chip-iconWrapper {
+  display: none;
+}
+
+/* Transport types are icons only: three chips share the row evenly, the icon centered. */
+.movements-controls__chip .mantine-Chip-label {
+  --chip-padding: 0;
+  --chip-checked-padding: 0;
+  width: 100%;
+  justify-content: center;
+  /* Mantine trims the line to cap height (text-box-trim) to center text, but there is no text here
+     and the trim pushed the icon up. */
+  text-box-trim: none;
+}
+
+.movements-controls__icon {
+  display: block;
+}
+
+/* The car in Noto emoji "stands on the ground": the drawing's center is 17% below the square's
+   center (measured via getBBox: 85.8 of 128; plane and ship are nearly centered). Lift it by that much. */
+.movements-controls__icon--land {
+  transform: translateY(-17%);
+}
+
+/*
+ * Year window slider: a thin track, the selected segment in the route colour, compact thumbs.
+ * A background-coloured ring separates the thumb from the track; the glow responds to hover and grab.
+ * A released thumb glides to its year smoothly; while dragged, no delay.
+ */
+.movements-controls__slider {
+  padding-top: 6px;
+}
+
+.movements-controls__slider .mantine-RangeSlider-root {
+  --slider-track-bg: rgb(var(--ink-on-dark-rgb) / 0.12);
+}
+
+.movements-controls__slider .mantine-RangeSlider-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--surface);
+  background-color: var(--movement-line);
+  box-shadow: 0 0 0 1px rgb(var(--glow-rgb) / 0.35);
+  transition:
+    left 180ms ease,
+    box-shadow var(--dur-fast) ease,
+    transform var(--dur-fast) ease;
+}
+
+.movements-controls__slider .mantine-RangeSlider-thumb:hover,
+.movements-controls__slider .mantine-RangeSlider-thumb:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 6px rgb(var(--glow-rgb) / 0.18);
+}
+
+.movements-controls__slider .mantine-RangeSlider-thumb[data-dragging] {
+  transform: translate(-50%, -50%) scale(1.15);
+  box-shadow: 0 0 0 8px rgb(var(--glow-rgb) / 0.2);
+}
+
+.movements-controls__slider .mantine-RangeSlider-bar {
+  transition:
+    inset-inline-start 180ms ease,
+    width 180ms ease;
+}
+
+/* While a thumb is dragged the glide animation would get in the way: the thumb would lag behind the pointer. */
+.movements-controls__slider:has([data-dragging]) .mantine-RangeSlider-thumb,
+.movements-controls__slider:has([data-dragging]) .mantine-RangeSlider-bar {
+  transition: none;
+}
+
+/* Years are thin ticks on the track, not circles. */
+.movements-controls__slider .mantine-RangeSlider-mark {
+  border: 0;
+  background-color: rgb(var(--ink-rgb) / 0.6);
+  transform: scale(0.5);
+}
+
+/* Years under the thumbs: a layer as wide as the slider, each label centered under its thumb. */
+.movements-controls__years {
+  position: relative;
+  height: 22px;
+  margin-top: 4px;
+}
+
+.movements-controls__year-group {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  /* Larger than the stamp size: small digits got lost next to the transport icons. */
+  font: 600 var(--fs-13) / 1 var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+  /* A released thumb glides to its year; the label travels with it instead of jumping. */
+  transition: left 180ms ease;
+}
+
+.movements-controls__slider:has([data-dragging]) .movements-controls__year-group {
+  transition: none;
+}
+
+/* A year can be typed by hand: on hover it is brighter and underlined, showing that it is clickable. */
+.movements-controls__year {
+  padding: 2px 3px;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+
+.movements-controls__year:hover,
+.movements-controls__year:focus-visible {
+  color: var(--text);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.movements-controls__year-input {
+  width: calc(4ch + 8px);
+  border: 1px solid rgb(var(--glow-rgb) / 0.5);
+  background: rgb(var(--ink-rgb) / 0.6);
+  color: var(--text);
+  text-align: center;
+  outline: none;
+}
+
+.movements-controls__year-input:focus {
+  box-shadow: 0 0 0 3px rgb(var(--glow-rgb) / 0.18);
+}
+
+/*
+ * The tab is a strip of dots in the card's top-right corner, in its top padding (so that is larger
+ * than the bottom one). The card is dragged by it.
+ */
+.movements-controls__handle {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 16px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: grab;
+  /* A gesture on the tab drags the card, not scrolls the page. */
+  touch-action: none;
+}
+
+.movements-controls__handle:hover,
+.movements-controls__handle:focus-visible {
+  color: var(--text);
+}
+
+.movements-controls__handle:active {
+  cursor: grabbing;
+}
+
+/* Touch targets >= 44px are for fingers only: with a mouse, small controls are more precise and compact. */
+@media (pointer: coarse) {
+  .movements-controls__chip .mantine-Chip-label {
+    min-height: 44px;
+  }
+
+  /* The tab stays small visually, with an invisible 44px zone around it for a finger. */
+  .movements-controls__handle::before {
+    content: "";
+    position: absolute;
+    inset: -14px -6px;
+  }
+
+  .movements-controls__slider .mantine-RangeSlider-thumb {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* The same breakpoint as the Journeys stage, which turns into a column below it. */
+@media (max-width: 61.99em) {
+  /* Movements filters go under the map at full width, not over it; nothing to drag here. */
+  .movements-controls {
+    position: static;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    /* No tab, so the top padding reserved for it is not needed. */
+    padding-top: 12px;
+  }
+
+  .movements-controls__handle {
+    display: none;
+  }
+
+  /* Tap targets >= 44px: transport chips are taller, and a year gets an invisible tap zone extending
+     downward so it does not cover the slider thumbs above it. */
+  .movements-controls__chip .mantine-Chip-label {
+    height: 44px;
+  }
+
+  .movements-controls__year {
+    position: relative;
+  }
+
+  .movements-controls__year::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px -27px;
+  }
+}

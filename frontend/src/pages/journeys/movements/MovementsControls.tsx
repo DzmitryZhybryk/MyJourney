@@ -6,6 +6,7 @@ import { zTransportTypeEnum, type TransportTypeEnum } from "../../../api/sdk";
 import { TRANSPORT_ICONS } from "../../../components/transportIcons";
 import { useDraggableCard } from "./useDraggableCard";
 import { YearRangeSlider } from "./YearRangeSlider";
+import "./movements-controls.css";
 
 /** Year window `[from, to]`, both bounds inclusive. */
 export type YearWindow = readonly [number, number];
