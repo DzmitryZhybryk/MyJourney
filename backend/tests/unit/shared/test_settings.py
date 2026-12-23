@@ -17,8 +17,8 @@ def test_postgres_settings_password_hidden_in_repr_but_present_in_dsn() -> None:
     )
 
     assert "s3cret-pw" not in repr(postgres_settings)
-    assert postgres_settings.postgres_dsn == "postgresql+psycopg://user:s3cret-pw@localhost:5432/db"
-    assert postgres_settings.postgres_libpq_dsn == "postgresql://user:s3cret-pw@localhost:5432/db"
+    assert postgres_settings.postgres_dsn == "postgresql+psycopg://user:s3cret-pw@myjourney_pg:5432/db"
+    assert postgres_settings.postgres_libpq_dsn == "postgresql://user:s3cret-pw@myjourney_pg:5432/db"
 
 
 def test_jwt_signer_settings_accepts_key_pair_and_hides_private_key_in_repr(jwt_key_pair: tuple[str, str]) -> None:
