@@ -16,19 +16,17 @@ from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.settings import CentrifugoSettings
 from tests.builders import make_pem_key_pair
 
-# tests/integration/shared/infra/centrifugo/<этот файл> → корень репозитория
-_OPS_DIR: Final[Path] = Path(__file__).resolve().parents[6] / "ops"
 _CENTRIFUGO_PORT: Final[int] = 8000
 _HTTP_API_KEY: Final[str] = "integration-api-key"
 
 
 @pytest.fixture(scope="session")
-def centrifugo_container(stack_image: Callable[[str], str]) -> Iterator[DockerContainer]:
+def centrifugo_container(stack_image: Callable[[str], str], ops_dir: Path) -> Iterator[DockerContainer]:
     _, public_key_pem = make_pem_key_pair(ec.generate_private_key(ec.SECP256R1()))
     container = (
         DockerContainer(image=stack_image("centrifugo/centrifugo"))
         .with_volume_mapping(
-            host=str(_OPS_DIR / "centrifugo" / "config.json"),
+            host=str(ops_dir / "centrifugo" / "config.json"),
             container="/centrifugo/config.json",
             mode="ro",
         )

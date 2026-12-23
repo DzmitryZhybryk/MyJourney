@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures";
 
+import { getStoredAccessToken } from "../helpers/session";
 import { makeUserData } from "../helpers/users";
 
 /**
@@ -31,7 +32,6 @@ test.describe("Регистрация", () => {
     await expect(page).toHaveURL(/\/home$/u);
 
     // The access token is stored in sessionStorage (refresh is in the HttpOnly cookie, checked by block K).
-    const accessToken = await page.evaluate(() => window.sessionStorage.getItem("access_token"));
-    expect(accessToken).not.toBeNull();
+    expect(await getStoredAccessToken(page)).not.toBeNull();
   });
 });

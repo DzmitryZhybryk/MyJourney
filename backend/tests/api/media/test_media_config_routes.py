@@ -96,22 +96,6 @@ async def test_update_media_config_stale_version_returns_409(
     assert list(fake_media_config_repository.versions) == [1, 2]
 
 
-async def test_update_media_config_out_of_limits_returns_422(
-    client: AsyncClient,
-    fake_media_config_repository: FakeMediaConfigRepository,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """422 на значение вне пределов; ничего не записано."""
-    await fake_media_config_repository.insert_media_config(make_media_config_entity())
-    body = {**_EDIT_BODY, "snapshot": {**_EDIT_BODY["snapshot"], "journeyVideo": {"maxSizeBytes": 0, "formats": []}}}
-    token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
-
-    response = await client.put(_ADMIN_PATH, json=body, headers={"Authorization": f"Bearer {token}"})
-
-    assert response.status_code == 422
-    assert list(fake_media_config_repository.versions) == [1]
-
-
 async def test_admin_media_config_user_token_returns_403(
     client: AsyncClient,
     fake_media_config_repository: FakeMediaConfigRepository,

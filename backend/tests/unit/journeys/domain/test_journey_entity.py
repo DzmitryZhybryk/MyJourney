@@ -1,5 +1,4 @@
 import datetime as dt
-from typing import Final
 from uuid import uuid4
 
 import pytest
@@ -7,9 +6,7 @@ import pytest
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.enums import TransportTypeEnum
 from app.journeys.exceptions import JourneyNotFoundError
-from tests.builders import LONDON_POINT, MOSCOW_POINT, make_geo_point, make_journey
-
-_DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+from tests.builders import DELETED_AT, LONDON_POINT, MOSCOW_POINT, make_geo_point, make_journey
 
 
 def test_create_assigns_fields_and_mints_id() -> None:
@@ -114,7 +111,7 @@ def test_ensure_not_deleted_live_journey_passes() -> None:
 
 def test_ensure_not_deleted_deleted_journey_raises_not_found() -> None:
     """Удалённая поездка → ``JourneyNotFoundError``."""
-    journey_entity = make_journey(deleted_at=_DELETED_AT)
+    journey_entity = make_journey(deleted_at=DELETED_AT)
 
     with pytest.raises(JourneyNotFoundError):
         journey_entity.ensure_not_deleted()

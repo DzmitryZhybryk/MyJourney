@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.geo.infra.models import GeoCity
 from app.geo.infra.uow import GeoUnitOfWork
+from tests.builders import make_city_model
 
 
 async def test_city_repository_read_works_inside_uow_transaction(
@@ -14,18 +14,7 @@ async def test_city_repository_read_works_inside_uow_transaction(
     """Чтение через ``uow.city_repository`` внутри ``transaction()`` видит город, зафиксированный другой сессией."""
     city_id = uuid4()
     async with session_factory() as writer:
-        writer.add(
-            GeoCity(
-                id=city_id,
-                external_id="GeoNames:524901",
-                name_en="Moscow",
-                name_ru="Москва",
-                country_code="RU",
-                latitude=55.75,
-                longitude=37.62,
-                population=10_000_000,
-            )
-        )
+        writer.add(make_city_model(city_id=city_id))
         await writer.commit()
 
     async with session_factory() as session:

@@ -36,6 +36,7 @@ _MOVEMENTS_PATH: Final[str] = "/v1/journeys/movements/"
 _FEED_PATH: Final[str] = "/v1/journeys/"
 _YEARS_PATH: Final[str] = "/v1/journeys/years/"
 _DISTANCE_PATH: Final[str] = "/v1/journeys/distance/"
+_JOURNEY_PATH: Final[str] = "/v1/journeys/00000000-0000-0000-0000-000000000003/"
 _ROUTE: Final[dict[str, str]] = {"originCityId": str(MOSCOW_CITY_ID), "destinationCityId": str(LONDON_CITY_ID)}
 _VALID_BODY: Final[dict[str, Any]] = {
     **_ROUTE,
@@ -404,9 +405,9 @@ async def test_get_movements_map_unknown_transport_returns_422(
         ("GET", _FEED_PATH),
         ("GET", _YEARS_PATH),
         ("GET", _DISTANCE_PATH),
-        ("PUT", f"/v1/journeys/{uuid4()}/"),
-        ("DELETE", f"/v1/journeys/{uuid4()}/"),
-        ("POST", f"/v1/journeys/{uuid4()}/move/"),
+        ("PUT", _JOURNEY_PATH),
+        ("DELETE", _JOURNEY_PATH),
+        ("POST", f"{_JOURNEY_PATH}move/"),
     ],
 )
 async def test_journey_routes_without_token_return_401(client: AsyncClient, method: str, path: str) -> None:

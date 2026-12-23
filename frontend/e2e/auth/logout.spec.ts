@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures";
-import { getRefreshCookie, WEBKIT_SECURE_COOKIE_REASON } from "../helpers/session";
+import { getRefreshCookie, getStoredAccessToken, WEBKIT_SECURE_COOKIE_REASON } from "../helpers/session";
 
 /**
  * E2E: logout (flow C).
@@ -19,8 +19,7 @@ test.describe("Выход", () => {
 
     await expect(authedPage).toHaveURL(/\/login$/u);
 
-    const accessToken = await authedPage.evaluate(() => window.sessionStorage.getItem("access_token"));
-    expect(accessToken).toBeNull();
+    expect(await getStoredAccessToken(authedPage)).toBeNull();
     expect(await getRefreshCookie(context)).toBeUndefined();
   });
 });

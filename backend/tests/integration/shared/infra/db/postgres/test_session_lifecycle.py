@@ -44,6 +44,5 @@ async def test_db_session_dependency_yields_working_session(db_engine: AsyncEngi
         result = await session.execute(sa.text("SELECT 1"))
         assert result.scalar_one() == 1
     finally:
-        # исчерпание генератора закрывает сессию (выход из ``async with sessionmaker()``)
         with pytest.raises(StopAsyncIteration):
             await anext(generator)

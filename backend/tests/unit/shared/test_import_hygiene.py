@@ -63,7 +63,7 @@ def _imported_names(path: Path) -> frozenset[str]:
 def _frameworks_loaded_by(module_names: list[str], frameworks: tuple[str, ...], cwd: Path) -> list[str]:
     """Импортирует модули в чистом интерпретаторе и возвращает загруженные из ``frameworks``."""
     completed = subprocess.run(  # noqa: S603 — интерпретатор этого же процесса, аргументы — пути из репозитория
-        [sys.executable, "-I", "-B", "-c", _CHILD_CODE, str(_BACKEND_DIR), json.dumps(frameworks), *module_names],
+        [sys.executable, "-I", "-c", _CHILD_CODE, str(_BACKEND_DIR), json.dumps(frameworks), *module_names],
         cwd=cwd,
         env=dict(os.environ),
         capture_output=True,
@@ -103,8 +103,9 @@ def test_application_and_domain_import_no_cross_module_events() -> None:
     assert violations == []
 
 
-# Чистый интерпретатор грузит воркер целиком, SQLAlchemy и aiobotocore включительно: ~0,9 с против лимита unit в 1 с.
-@pytest.mark.timeout(2)
+# Чистый интерпретатор грузит воркер целиком, SQLAlchemy и aiobotocore включительно: ~0,8 с, а в первом прогоне
+# на свежем venv, пока у библиотек нет .pyc, — до 3,7 с.
+@pytest.mark.timeout(5)
 def test_worker_imports_without_web_frameworks(tmp_path: Path) -> None:
     """Импорт точки входа воркера в чистом интерпретаторе не грузит FastAPI и Starlette."""
     assert _frameworks_loaded_by(["app.worker"], _WEB_FRAMEWORKS, tmp_path) == []

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { getCurrentUserQueryKey } from "../../api/sdk";
 import { AuthContext } from "../../auth/useAuth";
+import { deferred } from "../../test/deferred";
 import { server, TEST_CURRENT_ACCOUNT, TEST_CURRENT_USER } from "../../test/handlers";
 import { renderProfile } from "../../test/profile";
 import {
@@ -83,10 +84,7 @@ describe("ProfilePage — данные и имя", () => {
   });
 
   it("Escape во время сохранения не закрывает поле, и ошибка сохранения видна", async () => {
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: released, resolve: release } = deferred<void>();
     let patchCount = 0;
     server.use(
       http.patch("/v1/users/me/", async () => {
@@ -111,10 +109,7 @@ describe("ProfilePage — данные и имя", () => {
   });
 
   it("имя и согласие сохраняются по очереди, и в кэше остаётся профиль с обеими правками", async () => {
-    let releaseName!: () => void;
-    const nameReleased = new Promise<void>((resolve) => {
-      releaseName = resolve;
-    });
+    const { promise: nameReleased, resolve: releaseName } = deferred<void>();
     let serverProfile = { ...TEST_CURRENT_USER };
     const sentBodies: unknown[] = [];
     server.use(

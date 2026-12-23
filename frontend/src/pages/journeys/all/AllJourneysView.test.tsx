@@ -2,12 +2,14 @@ import { fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { deferred } from "../../../test/deferred";
 import { FEED_JOURNEYS, server } from "../../../test/handlers";
 import { intersectAllObserved, reportIntersection } from "../../../test/intersection";
 import { stubScreenLayout } from "../../../test/layout";
 import { matchMediaQueries } from "../../../test/motion";
 import { recordFeedRequests, renderAllJourneys } from "../../../test/journeysMap";
 import { act, screen, waitFor, within } from "../../../test/render";
+import { WORLD_MAP_RECTS } from "../../../test/worldMap";
 
 const DESKTOP_QUERY = "(min-width: 62em)";
 
@@ -89,9 +91,7 @@ describe("AllJourneysView", () => {
   it("кадр карты переезжает к наведённой поездке и остаётся на ней, когда курсор ушёл с ленты", async () => {
     matchMediaQueries(DESKTOP_QUERY, "prefers-reduced-motion");
     stubScreenLayout({
-      "world-map": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-canvas": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-wrap": { left: 0, top: 0, width: 1000, height: 487 },
+      ...WORLD_MAP_RECTS,
       "all-journeys__column": { left: 0, top: 0, width: 400, height: 487 },
     });
     const { container } = renderAllJourneys();
@@ -148,10 +148,7 @@ describe("AllJourneysView", () => {
 
   it("лента загружена целиком — новый фильтр виден сразу, до ответа сервера, и не приглушён", async () => {
     // Hold the filtered response: everything on screen before it is built on the client.
-    let releaseFiltered = () => {};
-    const filteredGate = new Promise<void>((resolve) => {
-      releaseFiltered = resolve;
-    });
+    const { promise: filteredGate, resolve: releaseFiltered } = deferred<void>();
     recordFeedRequests((params) =>
       params.has("yearFrom")
         ? filteredGate.then(() => HttpResponse.json({ items: [FEED_JOURNEYS[2]], nextCursor: null }))
@@ -170,10 +167,7 @@ describe("AllJourneysView", () => {
   });
 
   it("лента загружена не вся — выборка с клиента приглушена, пока сервер не ответил", async () => {
-    let releaseFiltered = () => {};
-    const filteredGate = new Promise<void>((resolve) => {
-      releaseFiltered = resolve;
-    });
+    const { promise: filteredGate, resolve: releaseFiltered } = deferred<void>();
     recordFeedRequests((params) =>
       params.has("yearFrom")
         ? filteredGate.then(() => HttpResponse.json({ items: [FEED_JOURNEYS[2]], nextCursor: null }))

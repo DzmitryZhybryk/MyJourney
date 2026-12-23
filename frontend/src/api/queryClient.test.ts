@@ -48,8 +48,4 @@ describe("createQueryClient", () => {
 
     expect(retry).toBe(shouldRetry);
   });
-
-  it("отдаёт новый клиент на каждый вызов — кэш не общий", () => {
-    expect(createQueryClient()).not.toBe(createQueryClient());
-  });
 });

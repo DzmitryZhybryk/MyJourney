@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { server, TEST_CURRENT_ACCOUNT, TEST_CURRENT_USER } from "../test/handlers";
+import { makeClaims, server, TEST_CURRENT_ACCOUNT, TEST_CURRENT_USER } from "../test/handlers";
 import { findMenuItem, makeVerifiedAuthValue, renderRoutes, renderWithProviders, screen } from "../test/render";
 import { AppHeader } from "./AppHeader";
 
@@ -90,9 +90,7 @@ describe("AppHeader", () => {
       element: <AppHeader />,
       path: "/home",
       landings: [{ path: "/admin", label: "admin-landing" }],
-      authValue: makeVerifiedAuthValue({
-        claims: { sub: "admin-1", email_verified: true, exp: 4_102_444_800, role: "admin" },
-      }),
+      authValue: makeVerifiedAuthValue({ claims: makeClaims({ role: "admin" }) }),
     });
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));
@@ -103,9 +101,7 @@ describe("AppHeader", () => {
 
   it("обычному пользователю пункта «Admin» в меню нет", async () => {
     const { user } = renderWithProviders(<AppHeader />, {
-      authValue: makeVerifiedAuthValue({
-        claims: { sub: "user-1", email_verified: true, exp: 4_102_444_800, role: "user" },
-      }),
+      authValue: makeVerifiedAuthValue({ claims: makeClaims({ role: "user" }) }),
     });
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));

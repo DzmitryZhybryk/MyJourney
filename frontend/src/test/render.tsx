@@ -6,8 +6,8 @@
  *  - `authValue`: a stub `AuthContext.Provider` with a controlled value (for components that need
  *    a fixed `{emailVerified, isAuthenticated...}` without the real bootstrap: HomePage,
  *    ProtectedRoute);
- *  - `withAuthProvider`: the real `<AuthProvider>` (for pages where the `setAccessToken` ->
- *    navigation flow itself is checked: LoginPage, SignUpPage).
+ *  - `withAuthProvider`: the real `<AuthProvider>` (for tests of the session itself: bootstrap,
+ *    refresh, claims following the stored token).
  *
  * Navigation is observed "as a user": `renderRoutes` mounts the component at its path and adds
  * landing markers for target paths, so after `navigate("/")` the landing text appears in the DOM.

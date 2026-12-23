@@ -1,8 +1,10 @@
 import datetime as dt
 import hashlib
+from collections.abc import Callable
 from typing import Final
 from uuid import UUID, uuid4
 
+import httpx
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from procrastinate import App, JobContext
@@ -23,6 +25,7 @@ from app.backoffice.application.ports.account_repository import AccountAuthPart,
 from app.geo.domain.entities import CityEntity
 from app.geo.domain.value_objects import LocalizedNames
 from app.geo.infra.datasets.manifest import DatasetFormatEnum, DatasetSpec
+from app.geo.infra.models import GeoCity
 from app.journeys.application.ports.cities_client import CityLocation
 from app.journeys.domain.entities import JourneyEntity
 from app.journeys.domain.enums import TransportTypeEnum
@@ -54,8 +57,12 @@ LONDON_POINT: Final[GeoPoint] = GeoPoint(
 CITY_CSV_HEADER: Final[str] = "external_id,name_en,name_ru,country_code,latitude,longitude,population"
 PLACE_CSV_HEADER: Final[str] = "external_id,kind,name_en,name_ru,country_codes,latitude,longitude,notability"
 THRESHOLD_MARGIN: Final[dt.timedelta] = dt.timedelta(hours=1)
+DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
+REUSE_WINDOW_SECONDS: Final[int] = 30
 ACCESS_TOKEN_ISSUER: Final[str] = "test-issuer"
 ACCESS_TOKEN_AUDIENCE: Final[str] = "test-audience"
+
+type InstallTransport = Callable[[Callable[[httpx.Request], httpx.Response]], None]
 
 
 def make_password(hash: str = "argon2-hash") -> Password:
@@ -249,6 +256,28 @@ def make_city(
         country_code=country_code,
         latitude=latitude,
         longitude=longitude,
+        population=population,
+    )
+
+
+def make_city_model(
+    *,
+    city_id: UUID | None = None,
+    en: str = "Moscow",
+    ru: str | None = None,
+    country_code: str = "RU",
+    population: int | None = 10_000_000,
+) -> GeoCity:
+    """Строка справочника городов: пишет его загрузчик датасетов, репозиторий только читает."""
+    city_id = city_id or uuid4()
+    return GeoCity(
+        id=city_id,
+        external_id=f"Test:{city_id}",
+        name_en=en,
+        name_ru=ru,
+        country_code=country_code,
+        latitude=_MOSCOW_LAT,
+        longitude=_MOSCOW_LNG,
         population=population,
     )
 

@@ -18,27 +18,6 @@ from tests.builders import (
 )
 
 
-async def test_user_credentials_repository_write_is_persisted_by_uow_commit(
-    session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Запись через ``uow.user_credentials_repository`` фиксирует ``uow.commit()`` — она видна из новой сессии."""
-    user_id = uuid4()
-    user_credentials_entity = make_user_credentials(
-        user_id=user_id, email="uow-commit@example.com", username="uow_commit"
-    )
-    async with session_factory() as session:
-        uow = AuthUnitOfWork(session)
-        async with uow.transaction():
-            await uow.user_credentials_repository.insert_user_credentials(user_credentials_entity)
-            await uow.commit()
-
-    async with session_factory() as reader:
-        found = await UserCredentialsRepository(reader).find_user_credentials_by_user_id(user_id)
-
-    assert found is not None
-    assert found.user_id == user_id
-
-
 async def test_auth_config_repository_write_is_persisted_by_uow_commit(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

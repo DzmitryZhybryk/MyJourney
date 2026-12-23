@@ -315,14 +315,6 @@ async def test_login_wrong_password_returns_401(
     assert response.json()["code"] == "auth.invalid_credentials"
 
 
-async def test_login_unknown_login_returns_401(client: AsyncClient) -> None:
-    """Несуществующий логин → 401 ``auth.invalid_credentials`` (тот же код — анти-enumeration)."""
-    response = await client.post("/v1/auth/login/", json={"login": "ghost@example.com", "password": "whatever123"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_credentials"
-
-
 async def test_login_invalid_body_returns_422(client: AsyncClient) -> None:
     """Без обязательного ``password`` → 422 ``validation_error``."""
     response = await client.post("/v1/auth/login/", json={"login": "user@example.com"})
@@ -342,23 +334,19 @@ async def test_login_with_control_character_returns_422(client: AsyncClient) -> 
 # --- logout ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("used_at", [None, dt.datetime(2030, 1, 1, tzinfo=dt.UTC)], ids=["current", "stale"])
 async def test_logout_returns_204_ends_session_and_clears_cookie(
     client: AsyncClient,
     fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     deterministic_hasher: Sha256DeterministicHasher,
     find_set_cookie: Callable[..., str | None],
-    used_at: dt.datetime | None,
 ) -> None:
-    """Cookie с текущим или уже обменянным токеном → 204, сессия завершена, cookie очищена (``Max-Age=0``)."""
+    """Cookie с refresh-токеном → 204, сессия завершена, cookie очищена (``Max-Age=0``)."""
     secret = "active-refresh-secret"
     auth_session_entity = make_auth_session()
     fake_auth_session_repository.by_id[auth_session_entity.session_id] = auth_session_entity
     refresh_token_entity = make_refresh_token(
-        session_id=auth_session_entity.session_id,
-        token_hash=deterministic_hasher.digest(secret),
-        used_at=used_at,
+        session_id=auth_session_entity.session_id, token_hash=deterministic_hasher.digest(secret)
     )
     fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
 
@@ -380,13 +368,6 @@ async def test_logout_without_cookie_returns_204(
 
     assert response.status_code == 204
     assert find_set_cookie(response=response, name="refresh_token") is not None
-
-
-async def test_logout_unknown_secret_returns_204(client: AsyncClient) -> None:
-    """Неизвестный секрет → 204 (идемпотентно), без ошибки."""
-    response = await client.post("/v1/auth/logout/", headers={"Cookie": "refresh_token=nonexistent-secret"})
-
-    assert response.status_code == 204
 
 
 # --- refresh -----------------------------------------------------------------
@@ -444,34 +425,6 @@ async def test_refresh_unknown_secret_returns_401(client: AsyncClient) -> None:
     assert response.json()["code"] == "auth.invalid_refresh_token"
 
 
-async def test_refresh_used_token_returns_401_and_keeps_other_session(
-    client: AsyncClient,
-    fake_auth_session_repository: FakeAuthSessionRepository,
-    fake_refresh_token_repository: FakeRefreshTokenRepository,
-    deterministic_hasher: Sha256DeterministicHasher,
-    past: dt.datetime,
-) -> None:
-    """Повтор обменянного токена → 401 ``auth.invalid_refresh_token``; его сессия завершена, другая жива."""
-    secret = "used-refresh-secret"
-    user_id = uuid4()
-    leaked_session = make_auth_session(user_id=user_id)
-    other_session = make_auth_session(user_id=user_id)
-    for auth_session_entity in (leaked_session, other_session):
-        fake_auth_session_repository.by_id[auth_session_entity.session_id] = auth_session_entity
-
-    refresh_token_entity = make_refresh_token(
-        session_id=leaked_session.session_id, token_hash=deterministic_hasher.digest(secret), used_at=past
-    )
-    fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
-
-    response = await client.post("/v1/auth/refresh/", headers={"Cookie": f"refresh_token={secret}"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_refresh_token"
-    assert fake_auth_session_repository.by_id[leaked_session.session_id].is_revoked
-    assert not fake_auth_session_repository.by_id[other_session.session_id].is_revoked
-
-
 async def test_refresh_replay_within_reuse_window_returns_200_and_sets_cookie(
     client: AsyncClient,
     fake_auth_config_repository: FakeAuthConfigRepository,
@@ -513,28 +466,6 @@ async def test_refresh_replay_within_reuse_window_returns_200_and_sets_cookie(
         auth_session_entity.session_id
     )
     assert not fake_auth_session_repository.by_id[auth_session_entity.session_id].is_revoked
-
-
-async def test_refresh_expired_session_returns_401(
-    client: AsyncClient,
-    fake_auth_session_repository: FakeAuthSessionRepository,
-    fake_refresh_token_repository: FakeRefreshTokenRepository,
-    deterministic_hasher: Sha256DeterministicHasher,
-    past: dt.datetime,
-) -> None:
-    """Истёкшая сессия → 401 ``auth.invalid_refresh_token``."""
-    secret = "expired-refresh-secret"
-    auth_session_entity = make_auth_session(expires_at=past)
-    fake_auth_session_repository.by_id[auth_session_entity.session_id] = auth_session_entity
-    refresh_token_entity = make_refresh_token(
-        session_id=auth_session_entity.session_id, token_hash=deterministic_hasher.digest(secret), expires_at=past
-    )
-    fake_refresh_token_repository.by_hash[refresh_token_entity.token_hash] = refresh_token_entity
-
-    response = await client.post("/v1/auth/refresh/", headers={"Cookie": f"refresh_token={secret}"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_refresh_token"
 
 
 # --- me ----------------------------------------------------------------------

@@ -16,7 +16,7 @@ How a test is written — `testing.md`. All commands run from `frontend/`.
 
 | Type | Environment | Covers |
 |---|---|---|
-| **unit** | none (pure logic) | `api/` helpers, `auth/` token / jwt / events logic, zod schemas, pure utils |
+| **unit** | jsdom, nothing rendered | `api/` helpers, `auth/` token / jwt / events logic, zod schemas, pure utils |
 | **component** | jsdom | a React component: render → interact → assert what the user sees |
 | **e2e** | real browser + stack | full flows in Chromium / Firefox / WebKit on a throwaway stack |
 

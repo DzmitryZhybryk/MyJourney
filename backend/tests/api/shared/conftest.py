@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from structlog.testing import capture_logs
 from structlog.typing import Processor
 
-from app.shared.exceptions import InternalError, InvalidInputError, NotFoundError, TemporaryError
+from app.shared.exceptions import InternalError, NotFoundError, TemporaryError
 from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.jwt import AccessTokenClaims, PermissionEnum
 from app.shared.infra.jwt.dependency import current_user_id_dependency
@@ -87,12 +87,7 @@ async def error_contract_client(
     middleware_app: BFastAPI,
     make_async_client: Callable[[BFastAPI], AsyncClient],
 ) -> AsyncIterator[AsyncClient]:
-    """Клиент ``middleware_app`` с маршрутом ``/field-error`` — ошибкой, привязанной к полю формы."""
-
-    @middleware_app.get("/field-error")
-    async def _field_error() -> JSONResponse:
-        raise InvalidInputError(details={"field": "password"})
-
+    """Клиент ``middleware_app``; строки лога запросов перехвачены."""
     # Без перехвата строка запроса уходит в консольный рендерер: он печатает трейсбек необработанной ошибки
     # со всеми локальными переменными и один съедает больше лимита времени на тест.
     with capture_logs():

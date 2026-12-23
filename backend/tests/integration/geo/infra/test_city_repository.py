@@ -4,44 +4,17 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.geo.domain.enums import LanguageEnum
-from app.geo.infra.models import GeoCity
 from app.geo.infra.repositories import CityRepository
+from tests.builders import make_city_model
 
 
 async def test_search_cities_by_name_matches_en_prefix_ordered_by_population(db_session: AsyncSession) -> None:
     """Префикс по ``name_en`` находит несколько городов, выдача — по убыванию населения."""
     db_session.add_all(
         [
-            GeoCity(
-                id=uuid4(),
-                external_id="GeoNames:1",
-                name_en="Moscow",
-                name_ru="Москва",
-                country_code="RU",
-                latitude=55.75,
-                longitude=37.62,
-                population=10_000_000,
-            ),
-            GeoCity(
-                id=uuid4(),
-                external_id="GeoNames:2",
-                name_en="Mostar",
-                name_ru=None,
-                country_code="BA",
-                latitude=43.3,
-                longitude=17.8,
-                population=100_000,
-            ),
-            GeoCity(
-                id=uuid4(),
-                external_id="GeoNames:3",
-                name_en="Berlin",
-                name_ru="Берлин",
-                country_code="DE",
-                latitude=52.5,
-                longitude=13.4,
-                population=3_500_000,
-            ),
+            make_city_model(en="Mostar", population=100_000),
+            make_city_model(en="Moscow", population=10_000_000),
+            make_city_model(en="Berlin", population=3_500_000),
         ],
     )
     await db_session.commit()
@@ -56,26 +29,8 @@ async def test_search_cities_by_name_matches_ru_prefix(db_session: AsyncSession)
     moscow_id = uuid4()
     db_session.add_all(
         [
-            GeoCity(
-                id=moscow_id,
-                external_id="GeoNames:1",
-                name_en="Moscow",
-                name_ru="Москва",
-                country_code="RU",
-                latitude=55.75,
-                longitude=37.62,
-                population=10_000_000,
-            ),
-            GeoCity(
-                id=uuid4(),
-                external_id="GeoNames:2",
-                name_en="Saint Petersburg",
-                name_ru="Санкт-Петербург",
-                country_code="RU",
-                latitude=59.9,
-                longitude=30.3,
-                population=5_000_000,
-            ),
+            make_city_model(city_id=moscow_id, en="Moscow", ru="Москва"),
+            make_city_model(en="Saint Petersburg", ru="Санкт-Петербург"),
         ],
     )
     await db_session.commit()
@@ -87,18 +42,7 @@ async def test_search_cities_by_name_matches_ru_prefix(db_session: AsyncSession)
 
 async def test_search_cities_by_name_prefix_does_not_match_substring(db_session: AsyncSession) -> None:
     """Совпадение ищется по началу имени: 'York' не находит 'New York'."""
-    db_session.add(
-        GeoCity(
-            id=uuid4(),
-            external_id="GeoNames:1",
-            name_en="New York",
-            name_ru=None,
-            country_code="US",
-            latitude=40.7,
-            longitude=-74.0,
-            population=8_000_000,
-        ),
-    )
+    db_session.add(make_city_model(en="New York"))
     await db_session.commit()
 
     cities = await CityRepository(db_session).search_cities_by_name(search_text="York", limit=10)
@@ -123,30 +67,7 @@ async def test_search_cities_by_name_metacharacters_match_literally(
 ) -> None:
     """``%``, ``_`` и ``/`` во вводе ищутся как обычные символы, а не как шаблон."""
     literal_id = uuid4()
-    db_session.add_all(
-        [
-            GeoCity(
-                id=literal_id,
-                external_id="GeoNames:1",
-                name_en=literal_name,
-                name_ru=None,
-                country_code="RU",
-                latitude=0.0,
-                longitude=0.0,
-                population=100,
-            ),
-            GeoCity(
-                id=uuid4(),
-                external_id="GeoNames:2",
-                name_en=decoy_name,
-                name_ru=None,
-                country_code="RU",
-                latitude=0.0,
-                longitude=0.0,
-                population=200,
-            ),
-        ],
-    )
+    db_session.add_all([make_city_model(city_id=literal_id, en=literal_name), make_city_model(en=decoy_name)])
     await db_session.commit()
 
     cities = await CityRepository(db_session).search_cities_by_name(search_text=search_text, limit=10)
@@ -173,18 +94,7 @@ async def test_search_cities_by_name_ignores_diacritics_and_yo(
 ) -> None:
     """Диакритика и «ё» не мешают совпадению ни в имени, ни во вводе."""
     city_id = uuid4()
-    db_session.add(
-        GeoCity(
-            id=city_id,
-            external_id="GeoNames:1",
-            name_en=name_en,
-            name_ru=name_ru,
-            country_code="RU",
-            latitude=0.0,
-            longitude=0.0,
-            population=100,
-        ),
-    )
+    db_session.add(make_city_model(city_id=city_id, en=name_en, ru=name_ru))
     await db_session.commit()
 
     cities = await CityRepository(db_session).search_cities_by_name(search_text=search_text, limit=10)
@@ -194,19 +104,7 @@ async def test_search_cities_by_name_ignores_diacritics_and_yo(
 
 async def test_search_cities_by_name_respects_limit(db_session: AsyncSession) -> None:
     """Лимит обрезает выдачу, оставляя самые населённые совпадения."""
-    db_session.add_all(
-        GeoCity(
-            id=uuid4(),
-            external_id=f"GeoNames:{index}",
-            name_en=f"Mos{index}",
-            name_ru=None,
-            country_code="RU",
-            latitude=0.0,
-            longitude=0.0,
-            population=population,
-        )
-        for index, population in enumerate([300, 200, 100])
-    )
+    db_session.add_all(make_city_model(en=f"Mos{population}", population=population) for population in (300, 200, 100))
     await db_session.commit()
 
     cities = await CityRepository(db_session).search_cities_by_name(search_text="Mos", limit=2)
@@ -219,26 +117,8 @@ async def test_search_cities_by_name_puts_cities_without_population_last(db_sess
     unknown_id, town_id = uuid4(), uuid4()
     db_session.add_all(
         [
-            GeoCity(
-                id=unknown_id,
-                external_id="Test:unknown",
-                name_en="Mounknown",
-                name_ru=None,
-                country_code="RU",
-                latitude=0.0,
-                longitude=0.0,
-                population=None,
-            ),
-            GeoCity(
-                id=town_id,
-                external_id="Test:town",
-                name_en="Mostown",
-                name_ru=None,
-                country_code="RU",
-                latitude=0.0,
-                longitude=0.0,
-                population=100,
-            ),
+            make_city_model(city_id=unknown_id, en="Mounknown", population=None),
+            make_city_model(city_id=town_id, en="Mostown", population=100),
         ]
     )
     await db_session.commit()
@@ -250,29 +130,11 @@ async def test_search_cities_by_name_puts_cities_without_population_last(db_sess
 
 async def test_find_cities_by_ids_returns_only_existing(db_session: AsyncSession) -> None:
     """Города по id с именами; неизвестные id молча пропущены."""
-    moscow_id, berlin_id = uuid4(), uuid4()
+    moscow_id = uuid4()
     db_session.add_all(
         [
-            GeoCity(
-                id=moscow_id,
-                external_id="GeoNames:1",
-                name_en="Moscow",
-                name_ru="Москва",
-                country_code="RU",
-                latitude=55.75,
-                longitude=37.62,
-                population=10_000_000,
-            ),
-            GeoCity(
-                id=berlin_id,
-                external_id="GeoNames:2",
-                name_en="Berlin",
-                name_ru="Берлин",
-                country_code="DE",
-                latitude=52.52,
-                longitude=13.4,
-                population=3_000_000,
-            ),
+            make_city_model(city_id=moscow_id, en="Moscow", ru="Москва"),
+            make_city_model(en="Berlin", ru="Берлин", country_code="DE"),
         ]
     )
     await db_session.commit()

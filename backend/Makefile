@@ -1,4 +1,4 @@
-.PHONY: help format format-check lint typecheck dead-code audit arch check check-ci test coverage test-unit test-integration test-api test-auth test-users test-shared test-journeys test-geo test-health test-media test-backoffice openapi-dump
+.PHONY: help format format-check lint typecheck dead-code audit arch check check-ci test coverage test-unit test-integration test-api test-auth test-users test-shared test-journeys test-geo test-health test-media test-backoffice test-composition openapi-dump
 
 # Colors for output
 ifeq ($(OS),Windows_NT)
@@ -117,6 +117,9 @@ test-media: ## Run media-domain tests, any level (-m media)
 
 test-backoffice: ## Run backoffice-domain tests, any level (-m backoffice)
 	@uv run pytest -m backoffice || [ $$? -eq 5 ]
+
+test-composition: ## Run app composition tests, any level (-m composition)
+	@uv run pytest -m composition || [ $$? -eq 5 ]
 
 openapi-dump: ## Rewrite backend/openapi.json from the app (drift gate is the snapshot test in make test)
 	@echo "${GREEN}INFO :  ${AZURE}Update '${PURPLE}openapi.json${AZURE}' snapshot${RESET}"

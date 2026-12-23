@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { i18n } from "../i18n";
+import { deferred } from "../test/deferred";
 import { GEO_CITIES, server } from "../test/handlers";
 import { act, createTestQueryClient, waitFor } from "../test/render";
 import { cityLabel, useCityNames } from "./cityNames";
@@ -103,10 +104,7 @@ describe("useCityNames", () => {
     await waitFor(() => expect(result.current(MOSCOW.cityId)).toBe("Moscow"));
 
     // Hold the response for the second set to catch the intermediate state.
-    let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = deferred<void>();
     server.use(
       http.post("/v1/geo/cities/resolve/", async () => {
         await gate;

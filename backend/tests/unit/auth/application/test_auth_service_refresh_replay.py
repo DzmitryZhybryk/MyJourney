@@ -1,5 +1,4 @@
 import datetime as dt
-from typing import Final
 
 import pytest
 from structlog.testing import capture_logs
@@ -11,6 +10,7 @@ from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from tests.builders import (
     ADMIN_ID,
     CLIENT_METADATA,
+    REUSE_WINDOW_SECONDS,
     make_auth_config_entity,
     make_auth_config_snapshot,
     make_auth_session,
@@ -24,8 +24,6 @@ from tests.fakes import (
     FakeRefreshTokenRepository,
     FakeUserCredentialsRepository,
 )
-
-_REUSE_WINDOW_SECONDS: Final[int] = 30
 
 
 async def test_refresh_used_token_revokes_only_its_session_and_raises_invalid_refresh_token(
@@ -175,7 +173,7 @@ async def test_refresh_replay_within_reuse_window_issues_token_in_same_session(
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
-            snapshot=make_auth_config_snapshot(reuse_window_seconds=_REUSE_WINDOW_SECONDS),
+            snapshot=make_auth_config_snapshot(reuse_window_seconds=REUSE_WINDOW_SECONDS),
             created_by=ADMIN_ID,
         )
     )
@@ -225,7 +223,7 @@ async def test_refresh_replay_within_reuse_window_logs_reuse_forgiven(
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
-            snapshot=make_auth_config_snapshot(reuse_window_seconds=_REUSE_WINDOW_SECONDS),
+            snapshot=make_auth_config_snapshot(reuse_window_seconds=REUSE_WINDOW_SECONDS),
             created_by=ADMIN_ID,
         )
     )
@@ -261,7 +259,7 @@ async def test_refresh_replay_within_reuse_window_logs_reuse_forgiven(
 @pytest.mark.parametrize(
     ("seconds_since_used", "used_user_agent", "issued_user_agent"),
     [
-        (_REUSE_WINDOW_SECONDS + 5, CLIENT_METADATA.user_agent, CLIENT_METADATA.user_agent),
+        (REUSE_WINDOW_SECONDS + 5, CLIENT_METADATA.user_agent, CLIENT_METADATA.user_agent),
         (5, "Other/1.0", "Other/1.0"),
         (5, "Thief/1.0", CLIENT_METADATA.user_agent),
     ],
@@ -282,7 +280,7 @@ async def test_refresh_replay_outside_reuse_window_revokes_session_and_raises_in
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
-            snapshot=make_auth_config_snapshot(reuse_window_seconds=_REUSE_WINDOW_SECONDS),
+            snapshot=make_auth_config_snapshot(reuse_window_seconds=REUSE_WINDOW_SECONDS),
             created_by=ADMIN_ID,
         )
     )
@@ -320,7 +318,7 @@ async def test_refresh_replay_of_older_token_within_reuse_window_revokes_session
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
-            snapshot=make_auth_config_snapshot(reuse_window_seconds=_REUSE_WINDOW_SECONDS),
+            snapshot=make_auth_config_snapshot(reuse_window_seconds=REUSE_WINDOW_SECONDS),
             created_by=ADMIN_ID,
         )
     )
@@ -374,7 +372,7 @@ async def test_refresh_replay_within_reuse_window_in_dead_session_logs_reuse_war
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
             version=2,
-            snapshot=make_auth_config_snapshot(reuse_window_seconds=_REUSE_WINDOW_SECONDS),
+            snapshot=make_auth_config_snapshot(reuse_window_seconds=REUSE_WINDOW_SECONDS),
             created_by=ADMIN_ID,
         )
     )
