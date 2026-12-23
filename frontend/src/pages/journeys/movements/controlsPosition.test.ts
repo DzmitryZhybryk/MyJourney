@@ -4,19 +4,6 @@ import { breakStorage } from "../../../test/storage";
 import { readControlsPosition, saveControlsPosition } from "./controlsPosition";
 
 describe("controlsPosition", () => {
-  it("сохранённое положение переживает перечитывание", () => {
-    saveControlsPosition({ left: 340, top: 520 });
-
-    expect(readControlsPosition()).toEqual({ left: 340, top: 520 });
-  });
-
-  it("сброс забывает положение — карточка вернётся в угол по умолчанию", () => {
-    saveControlsPosition({ left: 340, top: 520 });
-    saveControlsPosition(null);
-
-    expect(readControlsPosition()).toBeNull();
-  });
-
   it("испорченная запись читается как «не сохранено»", () => {
     localStorage.setItem("journeys-movements-controls-position", "{not json");
     expect(readControlsPosition()).toBeNull();

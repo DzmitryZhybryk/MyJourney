@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { shouldRetry } from "../api/queryClient";
 import { AuthContext, type AuthContextValue } from "../auth/useAuth";
+import { deferred } from "../test/deferred";
 import { server, TEST_CURRENT_USER } from "../test/handlers";
 import { createTestQueryClient, makeAuthValue } from "../test/render";
 import { CurrentUserProvider } from "./CurrentUserContext";
@@ -130,10 +131,7 @@ describe("CurrentUserProvider", () => {
 
   it("поздний ответ устаревшего запроса не затирает состояние после логаута", async () => {
     // The /me response is held manually: logout happens while the request is "in flight".
-    let releaseProfile!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      releaseProfile = resolve;
-    });
+    const { promise: gate, resolve: releaseProfile } = deferred<void>();
     server.use(
       http.get("/v1/users/me/", async () => {
         await gate;

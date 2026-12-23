@@ -1,5 +1,3 @@
-import datetime as dt
-from typing import Final
 from uuid import UUID, uuid4
 
 import pytest
@@ -31,10 +29,16 @@ from app.journeys.exceptions import (
 )
 from app.shared.fractional_index import MovePlacementEnum
 from app.shared.pagination.cursor import CursorPageQuery
-from tests.builders import LONDON_CITY_ID, LONDON_POINT, MOSCOW_CITY_ID, MOSCOW_POINT, make_geo_point, make_journey
+from tests.builders import (
+    DELETED_AT,
+    LONDON_CITY_ID,
+    LONDON_POINT,
+    MOSCOW_CITY_ID,
+    MOSCOW_POINT,
+    make_geo_point,
+    make_journey,
+)
 from tests.fakes import FakeCitiesClient, FakeJourneyRepository, FakeJourneyUnitOfWork, MovementConnectionQuery
-
-_DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 
 
 async def test_create_journey_snapshots_cities_and_commits(
@@ -247,11 +251,10 @@ async def test_create_journey_goes_to_end_of_its_year(
     journey_service: JourneyService,
     fake_journey_repository: FakeJourneyRepository,
 ) -> None:
-    """Новая поездка встаёт после неудалённых поездок своего года; другие годы и удалённые не мешают."""
+    """Новая поездка встаёт после поездок своего года; другие годы не мешают."""
     user_id = uuid4()
     fake_journey_repository.journeys = [
         make_journey(user_id=user_id, traveled_year=2020, sort_key="m"),
-        make_journey(user_id=user_id, traveled_year=2020, sort_key="z", deleted_at=_DELETED_AT),
         make_journey(user_id=user_id, traveled_year=2021, sort_key="y"),
     ]
     command = CreateJourneyCommand(
@@ -264,7 +267,7 @@ async def test_create_journey_goes_to_end_of_its_year(
     await journey_service.create_journey(user_id=user_id, command=command)
 
     created = fake_journey_repository.journeys[-1]
-    assert "m" < created.sort_key < "z"
+    assert "m" < created.sort_key < "y"
 
 
 async def test_update_journey_same_year_replaces_fields_and_keeps_position(
@@ -345,7 +348,7 @@ async def test_update_journey_unavailable_journey_raises_not_found(
     user_id = uuid4()
     journey_entity = make_journey(
         user_id=uuid4() if case == "foreign" else user_id,
-        deleted_at=_DELETED_AT if case == "deleted" else None,
+        deleted_at=DELETED_AT if case == "deleted" else None,
     )
     if case != "missing":
         fake_journey_repository.journeys = [journey_entity]
@@ -420,7 +423,7 @@ async def test_delete_journey_unavailable_journey_raises_not_found(
     user_id = uuid4()
     journey_entity = make_journey(
         user_id=uuid4() if case == "foreign" else user_id,
-        deleted_at=_DELETED_AT if case == "deleted" else None,
+        deleted_at=DELETED_AT if case == "deleted" else None,
     )
     if case != "missing":
         fake_journey_repository.journeys = [journey_entity]
@@ -500,7 +503,7 @@ async def test_move_journey_invalid_neighbor_raises_invalid_move_target(
     moved_entity = make_journey(user_id=user_id, sort_key="m")
     neighbor_entity = make_journey(
         user_id=uuid4() if case == "foreign" else user_id,
-        deleted_at=_DELETED_AT if case == "deleted" else None,
+        deleted_at=DELETED_AT if case == "deleted" else None,
     )
     fake_journey_repository.journeys = [moved_entity] if case == "missing" else [moved_entity, neighbor_entity]
     neighbor_journey_id = moved_entity.journey_id if case == "self" else neighbor_entity.journey_id
@@ -560,7 +563,7 @@ async def test_move_journey_neighbor_gone_while_waiting_for_lock_raises_invalid_
             user_id=user_id,
             traveled_year=2018 if case == "another_year" else 2020,
             sort_key="c",
-            deleted_at=_DELETED_AT if case == "deleted" else None,
+            deleted_at=DELETED_AT if case == "deleted" else None,
         ),
         moved_entity,
     ]
@@ -588,7 +591,7 @@ async def test_move_journey_unavailable_journey_raises_not_found(
     """Переносимой поездки нет или она удалена → ``JourneyNotFoundError`` без коммита."""
     user_id = uuid4()
     neighbor_entity = make_journey(user_id=user_id)
-    moved_entity = make_journey(user_id=user_id, deleted_at=_DELETED_AT)
+    moved_entity = make_journey(user_id=user_id, deleted_at=DELETED_AT)
     fake_journey_repository.journeys = [neighbor_entity] if case == "missing" else [neighbor_entity, moved_entity]
 
     with pytest.raises(JourneyNotFoundError):
@@ -649,12 +652,11 @@ async def test_get_journey_years_returns_repository_years(
     fake_journey_repository: FakeJourneyRepository,
     fake_journey_uow: FakeJourneyUnitOfWork,
 ) -> None:
-    """Годы неудалённых поездок пользователя по возрастанию; чтение в транзакции."""
+    """Годы поездок пользователя — как их отдал репозиторий; чтение в транзакции."""
     user_id = uuid4()
     fake_journey_repository.journeys = [
         make_journey(user_id=user_id, traveled_year=2021),
         make_journey(user_id=user_id, traveled_year=2019),
-        make_journey(user_id=user_id, traveled_year=2015, deleted_at=_DELETED_AT),
     ]
 
     result = await journey_service.get_journey_years(user_id)

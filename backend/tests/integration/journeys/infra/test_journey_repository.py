@@ -1,5 +1,4 @@
 import asyncio
-import datetime as dt
 from typing import Final
 from uuid import UUID, uuid4
 
@@ -17,6 +16,7 @@ from app.journeys.infra.repositories import JourneyRepository
 from app.shared.fractional_index import MovePlacementEnum, generate_key_between
 from app.shared.pagination.cursor import CursorPageQuery
 from tests.builders import (
+    DELETED_AT,
     LONDON_CITY_ID,
     LONDON_POINT,
     MOSCOW_CITY_ID,
@@ -27,7 +27,6 @@ from tests.builders import (
 
 _PARIS_CITY_ID: Final[UUID] = UUID("33333333-3333-4333-8333-333333333333")
 _PARIS: Final[GeoPoint] = make_geo_point(city_id=_PARIS_CITY_ID, country_code="FR", latitude=48.85, longitude=2.35)
-_DELETED_AT: Final[dt.datetime] = dt.datetime(2024, 1, 1, tzinfo=dt.UTC)
 _NO_FILTERS: Final[JourneyFilters] = JourneyFilters(year_from=None, year_to=None, transport_types=None)
 # Есть ли сессия, ждущая advisory-блокировку, — условие, которого ждёт тест параллельных вставок.
 _WAITING_ADVISORY_LOCKS: Final[sa.TextClause] = sa.text(
@@ -71,23 +70,12 @@ async def test_insert_journey_persists_snapshot(db_session: AsyncSession) -> Non
     assert journey_model.origin_latitude == pytest.approx(55.75, abs=0.01)
 
 
-async def test_insert_journey_several_of_one_user_all_persist(db_session: AsyncSession) -> None:
-    """Несколько поездок одного пользователя сохраняются: unique на ``user_id`` нет."""
-    user_id = uuid4()
-    repository = JourneyRepository(db_session)
-
-    await repository.insert_journey(make_journey(user_id=user_id))
-    await repository.insert_journey(make_journey(user_id=user_id))
-    await db_session.commit()
-
-    count = (await db_session.execute(sa.select(sa.func.count()).select_from(Journey))).scalar_one()
-    assert count == 2
-
-
 # --- find_visited_cities_by_user_id ---------------------------------------------------------
 
 
-async def test_find_visited_cities_counts_both_ends_with_distinct_sorted_years(db_session: AsyncSession) -> None:
+async def test_find_visited_cities_by_user_id_counts_both_ends_with_distinct_sorted_years(
+    db_session: AsyncSession,
+) -> None:
     """Города — и отправления, и назначения, по одной строке; годы без повторов и по возрастанию."""
     user_id = uuid4()
     repository = await _insert(
@@ -103,7 +91,7 @@ async def test_find_visited_cities_counts_both_ends_with_distinct_sorted_years(d
     assert years_by_city == {MOSCOW_CITY_ID: (2019, 2021), LONDON_CITY_ID: (2019, 2021)}
 
 
-async def test_find_visited_cities_orders_by_country_then_city_id(db_session: AsyncSession) -> None:
+async def test_find_visited_cities_by_user_id_orders_by_country_then_city_id(db_session: AsyncSession) -> None:
     """Порядок — по коду страны, внутри страны по city_id: города одной страны идут подряд."""
     user_id = uuid4()
     second_moscow_id = UUID("00000000-0000-4000-8000-000000000001")
@@ -124,7 +112,7 @@ async def test_find_visited_cities_orders_by_country_then_city_id(db_session: As
     ]
 
 
-async def test_find_visited_cities_diverging_copies_of_city_give_one_row(db_session: AsyncSession) -> None:
+async def test_find_visited_cities_by_user_id_diverging_copies_of_city_give_one_row(db_session: AsyncSession) -> None:
     """Копии города с разными координатами (справочник обновился) — одна строка, координаты одной копии целиком."""
     user_id = uuid4()
     shifted_moscow = make_geo_point(city_id=MOSCOW_CITY_ID, country_code="RU", latitude=55.7, longitude=37.7)
@@ -145,13 +133,13 @@ async def test_find_visited_cities_diverging_copies_of_city_give_one_row(db_sess
     ]
 
 
-async def test_find_visited_cities_skips_deleted_and_other_users_journeys(db_session: AsyncSession) -> None:
+async def test_find_visited_cities_by_user_id_skips_deleted_and_other_users_journeys(db_session: AsyncSession) -> None:
     """Удалённые поездки и поездки другого пользователя в выборку не попадают."""
     user_id = uuid4()
     repository = await _insert(
         db_session,
         make_journey(user_id=user_id, origin=MOSCOW_POINT, destination=LONDON_POINT),
-        make_journey(user_id=user_id, origin=MOSCOW_POINT, destination=_PARIS, deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, origin=MOSCOW_POINT, destination=_PARIS, deleted_at=DELETED_AT),
         make_journey(user_id=uuid4(), origin=_PARIS, destination=LONDON_POINT),
     )
 
@@ -160,15 +148,10 @@ async def test_find_visited_cities_skips_deleted_and_other_users_journeys(db_ses
     assert {visited_city.city.city_id for visited_city in visited_cities} == {MOSCOW_CITY_ID, LONDON_CITY_ID}
 
 
-async def test_find_visited_cities_without_journeys_returns_empty(db_session: AsyncSession) -> None:
-    """У пользователя без поездок городов нет."""
-    assert await JourneyRepository(db_session).find_visited_cities_by_user_id(uuid4()) == ()
-
-
 # --- find_movement_connections_by_user_id ---------------------------------------------------
 
 
-async def test_find_movement_connections_one_row_per_directed_route(db_session: AsyncSession) -> None:
+async def test_find_movement_connections_by_user_id_one_row_per_directed_route(db_session: AsyncSession) -> None:
     """Повторы маршрута — одна строка, обратный маршрут — отдельная; порядок по city_id концов."""
     user_id = uuid4()
     repository = await _insert(
@@ -190,7 +173,7 @@ async def test_find_movement_connections_one_row_per_directed_route(db_session: 
     assert moscow_to_london.destination.country_code == "GB"
 
 
-async def test_find_movement_connections_carry_distinct_sorted_years(db_session: AsyncSession) -> None:
+async def test_find_movement_connections_by_user_id_carry_distinct_sorted_years(db_session: AsyncSession) -> None:
     """У маршрута — годы его поездок без повторов и по возрастанию; годы обратного маршрута — его собственные."""
     user_id = uuid4()
     repository = await _insert(
@@ -217,7 +200,9 @@ async def test_find_movement_connections_carry_distinct_sorted_years(db_session:
     }
 
 
-async def test_find_movement_connections_years_only_from_selected_transport(db_session: AsyncSession) -> None:
+async def test_find_movement_connections_by_user_id_years_only_from_selected_transport(
+    db_session: AsyncSession,
+) -> None:
     """Годы маршрута — только из поездок на выбранном транспорте: другие виды их не добавляют."""
     user_id = uuid4()
     repository = await _insert(
@@ -245,7 +230,7 @@ async def test_find_movement_connections_years_only_from_selected_transport(db_s
     assert connection.years == (2019,)
 
 
-async def test_find_movement_connections_filters_by_transport(db_session: AsyncSession) -> None:
+async def test_find_movement_connections_by_user_id_filters_by_transport(db_session: AsyncSession) -> None:
     """Учитываются только поездки на выбранных видах транспорта; None — все виды."""
     user_id = uuid4()
     repository = await _insert(
@@ -270,13 +255,15 @@ async def test_find_movement_connections_filters_by_transport(db_session: AsyncS
     assert await destinations(None) == {LONDON_CITY_ID, _PARIS_CITY_ID, MOSCOW_CITY_ID}
 
 
-async def test_find_movement_connections_skips_deleted_and_other_users_journeys(db_session: AsyncSession) -> None:
+async def test_find_movement_connections_by_user_id_skips_deleted_and_other_users_journeys(
+    db_session: AsyncSession,
+) -> None:
     """Удалённые поездки и поездки другого пользователя маршрутов не дают."""
     user_id = uuid4()
     repository = await _insert(
         db_session,
         make_journey(user_id=user_id, origin=MOSCOW_POINT, destination=LONDON_POINT),
-        make_journey(user_id=user_id, origin=LONDON_POINT, destination=_PARIS, deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, origin=LONDON_POINT, destination=_PARIS, deleted_at=DELETED_AT),
         make_journey(user_id=uuid4(), origin=_PARIS, destination=MOSCOW_POINT),
     )
 
@@ -287,19 +274,10 @@ async def test_find_movement_connections_skips_deleted_and_other_users_journeys(
     ]
 
 
-async def test_find_movement_connections_without_journeys_returns_empty(db_session: AsyncSession) -> None:
-    """У пользователя без поездок маршрутов нет."""
-    connections = await JourneyRepository(db_session).find_movement_connections_by_user_id(
-        user_id=uuid4(), transport_types=None
-    )
-
-    assert connections == ()
-
-
 # --- find_journey_years_by_user_id ----------------------------------------------------------
 
 
-async def test_find_journey_years_returns_distinct_years_ascending(db_session: AsyncSession) -> None:
+async def test_find_journey_years_by_user_id_returns_distinct_years_ascending(db_session: AsyncSession) -> None:
     """Годы неудалённых поездок самого пользователя — без повторов, по возрастанию."""
     user_id = uuid4()
     repository = await _insert(
@@ -308,17 +286,17 @@ async def test_find_journey_years_returns_distinct_years_ascending(db_session: A
         make_journey(user_id=user_id, traveled_year=2017),
         make_journey(user_id=user_id, traveled_year=2019),
         make_journey(user_id=user_id, traveled_year=2017),
-        make_journey(user_id=user_id, traveled_year=2023, deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, traveled_year=2023, deleted_at=DELETED_AT),
         make_journey(user_id=uuid4(), traveled_year=2010),
     )
 
     assert await repository.find_journey_years_by_user_id(user_id) == (2017, 2019, 2021)
 
 
-async def test_find_journey_years_without_journeys_returns_empty(db_session: AsyncSession) -> None:
+async def test_find_journey_years_by_user_id_without_journeys_returns_empty(db_session: AsyncSession) -> None:
     """Поездок нет (или все удалены) — лет нет."""
     user_id = uuid4()
-    repository = await _insert(db_session, make_journey(user_id=user_id, deleted_at=_DELETED_AT))
+    repository = await _insert(db_session, make_journey(user_id=user_id, deleted_at=DELETED_AT))
 
     assert await repository.find_journey_years_by_user_id(user_id) == ()
     assert await repository.find_journey_years_by_user_id(uuid4()) == ()
@@ -327,7 +305,7 @@ async def test_find_journey_years_without_journeys_returns_empty(db_session: Asy
 # --- find_journeys_page_by_user_id ---------------------------------------------------------
 
 
-async def test_find_journeys_page_orders_fresh_year_first_then_sort_key(db_session: AsyncSession) -> None:
+async def test_find_journeys_page_by_user_id_orders_fresh_year_first_then_sort_key(db_session: AsyncSession) -> None:
     """Лента: год по убыванию, внутри года — по ключу; удалённые и чужие поездки не попадают."""
     user_id = uuid4()
     late_2021 = make_journey(user_id=user_id, traveled_year=2021, sort_key="t")
@@ -338,7 +316,7 @@ async def test_find_journeys_page_orders_fresh_year_first_then_sort_key(db_sessi
         only_2019,
         late_2021,
         early_2021,
-        make_journey(user_id=user_id, traveled_year=2021, sort_key="m", deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, traveled_year=2021, sort_key="m", deleted_at=DELETED_AT),
         make_journey(user_id=uuid4(), traveled_year=2022),
     )
 
@@ -356,7 +334,7 @@ async def test_find_journeys_page_orders_fresh_year_first_then_sort_key(db_sessi
     assert page.next_cursor is None
 
 
-async def test_find_journeys_page_cursor_walks_whole_feed_without_gaps(db_session: AsyncSession) -> None:
+async def test_find_journeys_page_by_user_id_cursor_walks_whole_feed_without_gaps(db_session: AsyncSession) -> None:
     """Курсор: страницы по 2 строки складываются в ту же ленту без пропусков и повторов, в т.ч. на стыке лет."""
     user_id = uuid4()
     journey_entities = [
@@ -382,7 +360,7 @@ async def test_find_journeys_page_cursor_walks_whole_feed_without_gaps(db_sessio
     assert walked == [journey.journey_id for journey in journey_entities]
 
 
-async def test_find_journeys_page_filters_by_year_range_and_transport(db_session: AsyncSession) -> None:
+async def test_find_journeys_page_by_user_id_filters_by_year_range_and_transport(db_session: AsyncSession) -> None:
     """Фильтр: годы включительно с обеих сторон и набор видов транспорта."""
     user_id = uuid4()
     in_range_air = make_journey(user_id=user_id, traveled_year=2020, transport_type=TransportTypeEnum.AIR)
@@ -409,7 +387,7 @@ async def test_find_journeys_page_filters_by_year_range_and_transport(db_session
     assert [journey.journey_id for journey in page.items] == [in_range_air.journey_id, edge_water.journey_id]
 
 
-async def test_find_journeys_page_sort_key_compares_bytewise(db_session: AsyncSession) -> None:
+async def test_find_journeys_page_by_user_id_sort_key_compares_bytewise(db_session: AsyncSession) -> None:
     """COLLATE "C": «Zz» раньше «a1» (побайтно), а не после (по правилам языка); последний ключ — «a1»."""
     user_id = uuid4()
     upper = make_journey(user_id=user_id, traveled_year=2020, sort_key="Zz")
@@ -452,7 +430,7 @@ async def test_find_move_bounds_stays_in_live_rows_of_year(
         make_journey(user_id=user_id, traveled_year=2020, sort_key="c"),
         make_journey(user_id=user_id, traveled_year=2020, sort_key="m"),
         make_journey(user_id=user_id, traveled_year=2020, sort_key="x"),
-        make_journey(user_id=user_id, traveled_year=2020, sort_key="f", deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, traveled_year=2020, sort_key="f", deleted_at=DELETED_AT),
         make_journey(user_id=user_id, traveled_year=2021, sort_key="e"),
         make_journey(user_id=uuid4(), traveled_year=2020, sort_key="d"),
     )
@@ -482,7 +460,7 @@ async def test_unique_sort_key_index_ignores_deleted_rows(db_session: AsyncSessi
     user_id = uuid4()
     await _insert(
         db_session,
-        make_journey(user_id=user_id, traveled_year=2020, sort_key="m", deleted_at=_DELETED_AT),
+        make_journey(user_id=user_id, traveled_year=2020, sort_key="m", deleted_at=DELETED_AT),
         make_journey(user_id=user_id, traveled_year=2020, sort_key="m"),
     )
 

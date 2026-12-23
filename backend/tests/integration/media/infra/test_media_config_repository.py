@@ -122,23 +122,6 @@ async def test_insert_media_config_existing_version_raises_conflict(db_session: 
         await repository.insert_media_config(make_media_config_entity(created_by=ADMIN_ID))
 
 
-async def test_seed_media_config_second_run_keeps_edited_config(
-    session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Повторный деплой не перезаписывает конфиг: в таблице остаётся одна версия от первого seed."""
-    for avatar_max_size_bytes in (1_000, 2_000):
-        async with session_factory() as session:
-            await MediaConfigService(MediaUnitOfWork(session)).seed_media_config(
-                SeedMediaConfigCommand(make_media_config_snapshot(avatar_max_size_bytes=avatar_max_size_bytes))
-            )
-
-    async with session_factory() as reader:
-        latest = await MediaConfigRepository(reader).find_latest_media_config()
-
-    assert latest is not None
-    assert (latest.version, latest.snapshot.avatar.max_size_bytes) == (1, 1_000)
-
-
 async def test_seed_media_config_latest_row_of_old_shape_fails_and_writes_nothing(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

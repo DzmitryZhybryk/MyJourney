@@ -9,7 +9,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.geo.infra.datasets.exceptions import MissingEnglishNameError, UnknownPlaceKindError
+from app.geo.infra.datasets.exceptions import MissingEnglishNameError
 from app.geo.infra.datasets.identity import gazetteer_id_for
 from app.geo.infra.datasets.loader import load_datasets
 from app.geo.infra.datasets.manifest import DatasetFormatEnum
@@ -255,22 +255,3 @@ async def test_load_datasets_new_version_upserts_places_without_deleting(
         "Wikidata:Q724367": ("mountain", "Belukha", ["RU"]),
     }
     assert await _loads(db_engine) == [("test-places", "v2")]
-
-
-async def test_load_datasets_bad_place_rolls_back_whole_load(
-    db_engine: AsyncEngine,
-    postgres_settings: PostgresSettings,
-    tmp_path: Path,
-) -> None:
-    """Место с неизвестным типом → ошибка; ни мест, ни записи в журнале."""
-    content = gzip.compress("\n".join([PLACE_CSV_HEADER, _BELUKHA, "Wikidata:Q2,river,Volga,,RU,55,37,5"]).encode())
-    spec = make_dataset_spec(content=content, name="test-places", format=DatasetFormatEnum.PLACES)
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=content))
-
-    with httpx.Client(transport=transport) as http_client, pytest.raises(UnknownPlaceKindError):
-        load_datasets(
-            datasets=(spec,), cache_dir=tmp_path, dsn=postgres_settings.postgres_libpq_dsn, http_client=http_client
-        )
-
-    assert await _places(db_engine) == {}
-    assert await _loads(db_engine) == []

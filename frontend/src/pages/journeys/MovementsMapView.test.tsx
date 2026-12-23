@@ -7,6 +7,7 @@ import { GEO_CITIES, MOVEMENTS_RESPONSE, server } from "../../test/handlers";
 import { stubScreenLayout } from "../../test/layout";
 import { renderJourneysTabs } from "../../test/journeysMap";
 import { act, screen, waitFor } from "../../test/render";
+import { WORLD_MAP_RECTS } from "../../test/worldMap";
 import { MovementsMapView } from "./MovementsMapView";
 
 // Arcs, dots and labels are SVG without accessible roles, so map data is observed by class.
@@ -158,11 +159,7 @@ describe("MovementsMapView", () => {
   });
 
   it("открывается приближенной к маршрутам, а не всем миром", async () => {
-    stubScreenLayout({
-      "world-map": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-canvas": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-wrap": { left: 0, top: 0, width: 1000, height: 487 },
-    });
+    stubScreenLayout(WORLD_MAP_RECTS);
 
     const { container } = renderMovements();
 

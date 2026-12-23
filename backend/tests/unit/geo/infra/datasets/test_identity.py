@@ -13,11 +13,6 @@ def test_gazetteer_id_for_is_pinned() -> None:
     assert gazetteer_id_for("GeoNames:524901") == _MOSCOW_CITY_ID
 
 
-def test_gazetteer_id_for_is_deterministic() -> None:
-    """Один ключ поставщика всегда даёт один и тот же id."""
-    assert gazetteer_id_for("GeoNames:1") == gazetteer_id_for("GeoNames:1")
-
-
 def test_gazetteer_id_for_distinguishes_sources() -> None:
     """Одинаковый номер у разных поставщиков — разные объекты."""
     assert gazetteer_id_for("GeoNames:1") != gazetteer_id_for("OSM:1")

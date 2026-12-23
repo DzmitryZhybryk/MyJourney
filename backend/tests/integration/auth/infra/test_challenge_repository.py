@@ -161,14 +161,12 @@ async def test_find_active_challenge_for_update_locks_row(
         await writer.commit()
 
     async with session_factory() as holder, session_factory() as contender:
-        # holder берёт row-лок через FOR UPDATE и держит транзакцию открытой
         locked = await ChallengeRepository(holder).find_active_challenge_for_update(
             user_id=user_id,
             challenge_type=ChallengeTypeEnum.EMAIL_VERIFICATION,
         )
         assert locked is not None
 
-        # тот же row под NOWAIT второй сессии недоступен → LockNotAvailable
         nowait_query = (
             sa.select(Challenge)
             .where(

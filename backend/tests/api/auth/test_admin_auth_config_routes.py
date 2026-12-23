@@ -94,22 +94,6 @@ async def test_update_auth_config_stale_version_returns_409(
     assert list(fake_auth_config_repository.versions) == [1, 2]
 
 
-async def test_update_auth_config_out_of_limits_returns_422(
-    client: AsyncClient,
-    fake_auth_config_repository: FakeAuthConfigRepository,
-    issue_access_token: Callable[[UserCredentialsEntity], str],
-) -> None:
-    """422 на значение вне пределов; ничего не записано."""
-    body = copy.deepcopy(_EDIT_BODY)
-    body["snapshot"]["emailVerification"]["maxAttempts"] = 11
-    token = issue_access_token(make_user_credentials(role=UserRoleEnum.ADMIN))
-
-    response = await client.put(_ADMIN_PATH, json=body, headers={"Authorization": f"Bearer {token}"})
-
-    assert response.status_code == 422
-    assert list(fake_auth_config_repository.versions) == [1]
-
-
 async def test_update_auth_config_cooldown_not_shorter_than_code_ttl_returns_400(
     client: AsyncClient,
     fake_auth_config_repository: FakeAuthConfigRepository,

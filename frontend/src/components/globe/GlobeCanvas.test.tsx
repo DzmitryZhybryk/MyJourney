@@ -3,6 +3,7 @@ import { EventDispatcher } from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import { GEO_CITIES } from "../../test/handlers";
+import { preferReducedMotion } from "../../test/motion";
 import { act, renderWithProviders } from "../../test/render";
 import { stubResizeObserver } from "../../test/resizeObserver";
 import { GlobeCanvas } from "./GlobeCanvas";
@@ -55,15 +56,6 @@ vi.mock("react-globe.gl", () => ({
   },
 }));
 
-function setReducedMotion(reduced: boolean) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: reduced,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
-
 beforeEach(() => {
   globeProps = {};
   controls = Object.assign(new EventDispatcher(), {
@@ -73,7 +65,6 @@ beforeEach(() => {
   toGlobeCoords.mockReturnValue(null);
   cameraStub.matrixWorld.elements = [0];
   fireResize = stubResizeObserver();
-  setReducedMotion(false);
 });
 
 afterEach(() => {
@@ -122,7 +113,7 @@ describe("GlobeCanvas", () => {
   });
 
   it("при prefers-reduced-motion не вращает и не летает", () => {
-    setReducedMotion(true);
+    preferReducedMotion();
     const { rerender } = renderWithProviders(<GlobeCanvas pov={{ lat: 0, lng: 0, altitude: 2 }} />);
 
     act(() => fireResize?.(800, 600));
@@ -149,17 +140,16 @@ describe("GlobeCanvas", () => {
     pauseAnimation.mockClear();
     resumeAnimation.mockClear();
 
-    const setHidden = (hidden: boolean) =>
-      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+    const hidden = vi.spyOn(Document.prototype, "hidden", "get");
 
     act(() => {
-      setHidden(true);
+      hidden.mockReturnValue(true);
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(pauseAnimation).toHaveBeenCalledTimes(1);
 
     act(() => {
-      setHidden(false);
+      hidden.mockReturnValue(false);
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(resumeAnimation).toHaveBeenCalledTimes(1);
@@ -513,7 +503,7 @@ describe("GlobeCanvas — маршрут формы поездки", () => {
 
   beforeEach(() => {
     // Without animation the vehicle stands at the end of the path at once: the position is deterministic.
-    setReducedMotion(true);
+    preferReducedMotion();
   });
 
   it("без маршрута отдаёт слою подписей тот же массив городов — слой не пересобирается", () => {
@@ -759,7 +749,7 @@ describe("GlobeCanvas — подлёт камеры при появлении (r
   });
 
   it("при prefers-reduced-motion появление мгновенное", () => {
-    setReducedMotion(true);
+    preferReducedMotion();
     renderWithProviders(<GlobeCanvas pov={TARGET} reveal />);
 
     act(() => fireResize?.(800, 600));

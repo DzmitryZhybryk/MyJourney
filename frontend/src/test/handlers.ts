@@ -15,6 +15,7 @@
 import { http, HttpResponse, ws } from "msw";
 import { setupServer } from "msw/node";
 
+import type { AccessTokenClaims } from "../auth/jwt";
 import type {
   AccountItem,
   AdminGetAccountsResponse,
@@ -156,24 +157,23 @@ export function makeToken(payload: Readonly<Record<string, unknown>>): string {
   return `header.${base64Url(JSON.stringify(payload))}.signature`;
 }
 
-type TokenClaims = {
-  sub?: string;
-  email_verified?: boolean;
-  role?: string;
-  exp?: number;
-};
-
 /**
- * An access token with the given claims. `email_verified: true` by default so a successful login does
- * not open the verify dialog in tests that do not check it.
+ * Decoded access token claims. `email_verified: true` by default so a successful login does not open
+ * the verify dialog in tests that do not check it.
  */
-export function makeAccessToken(claims: TokenClaims = {}): string {
-  return makeToken({
-    sub: claims.sub ?? "user-test",
-    email_verified: claims.email_verified ?? true,
-    role: claims.role ?? "user",
-    exp: claims.exp ?? 4_102_444_800, // 2100-01-01, safely in the future
-  });
+export function makeClaims(overrides: Partial<AccessTokenClaims> = {}): AccessTokenClaims {
+  return {
+    sub: "user-test",
+    email_verified: true,
+    role: "user",
+    exp: 4_102_444_800, // 2100-01-01, safely in the future
+    ...overrides,
+  };
+}
+
+/** An access token with the given claims over the defaults of `makeClaims`. */
+export function makeAccessToken(claims: Partial<AccessTokenClaims> = {}): string {
+  return makeToken(makeClaims(claims));
 }
 
 /** Default token for successful login/register responses. */

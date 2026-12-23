@@ -79,17 +79,3 @@ export async function loginViaUi(page: Page, credentials: Credentials): Promise<
   // The profile button lives only on HomePage: its appearance means a successful login and redirect to `/home`.
   await expect(page.getByRole("button", { name: "Open profile menu" })).toBeVisible();
 }
-
-/**
- * Registers a fresh user via the API and logs them in through the UI by username; returns the
- * logged-in user's data.
- *
- * Handy as a precondition for tests that need an already logged-in page but also timing
- * flexibility (when the `authedPage` fixture is not enough).
- */
-export async function registerAndLogin(page: Page, request: APIRequestContext): Promise<RegisteredUser> {
-  const user = await registerUser(request);
-  await loginViaUi(page, { login: user.username, password: user.password });
-
-  return user;
-}

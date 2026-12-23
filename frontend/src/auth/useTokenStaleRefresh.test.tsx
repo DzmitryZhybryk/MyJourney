@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getCurrentAccountQueryKey } from "../api/sdk";
 import { subscribeToPersonalSignals } from "../realtime/connection";
 import { installCentrifugo } from "../test/centrifugo";
+import { deferred } from "../test/deferred";
 import { makeAccessToken, server, TEST_CURRENT_ACCOUNT } from "../test/handlers";
 import { createTestQueryClient, renderWithProviders, screen } from "../test/render";
 import { useIsAdmin } from "./roles";
@@ -61,11 +62,9 @@ function installAccount(state: AccountState = INITIAL) {
     },
     /** Reads already see the account but their answers wait for the returned function. */
     holdAnswers: (): (() => void) => {
-      let release: () => void = () => {};
-      answersAllowed = new Promise((resolve) => {
-        release = resolve;
-      });
-      return () => release();
+      const gate = deferred<void>();
+      answersAllowed = gate.promise;
+      return () => gate.resolve();
     },
     readCount: () => reads,
     refreshCount: () => refreshes,

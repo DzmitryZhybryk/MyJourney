@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getAccountsQueryKey, type AdminGetAccountsResponse } from "../../api/sdk";
-import { server, TEST_ACCOUNTS_PAGE } from "../../test/handlers";
+import { makeClaims, server, TEST_ACCOUNTS_PAGE } from "../../test/handlers";
 import {
   act,
   createTestQueryClient,
@@ -63,9 +63,7 @@ function renderPage({
   return renderWithProviders(<AccountsPage />, {
     route: "/admin/accounts",
     queryClient,
-    authValue: makeVerifiedAuthValue({
-      claims: { sub: currentUserId, email_verified: true, exp: 4_102_444_800, role: "admin" },
-    }),
+    authValue: makeVerifiedAuthValue({ claims: makeClaims({ sub: currentUserId, role: "admin" }) }),
   });
 }
 

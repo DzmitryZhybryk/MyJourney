@@ -36,13 +36,3 @@ export async function getRefreshCookie(context: BrowserContext): Promise<Cookie 
 export async function getStoredAccessToken(page: Page): Promise<string | null> {
   return page.evaluate((key) => window.sessionStorage.getItem(key), ACCESS_TOKEN_KEY);
 }
-
-/**
- * Replaces the access token in sessionStorage with an arbitrary value.
- *
- * tokenStore reads the token memory-first, so the change applies only after `page.reload()`. Call
- * reload afterwards if the SPA must pick up the replaced token.
- */
-export async function setStoredAccessToken(page: Page, token: string): Promise<void> {
-  await page.evaluate(([key, value]) => window.sessionStorage.setItem(key, value), [ACCESS_TOKEN_KEY, token] as const);
-}

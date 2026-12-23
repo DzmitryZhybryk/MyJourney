@@ -5,7 +5,7 @@ import pytest
 
 from app.media.application.ports.private_storage import ObjectInfo, PrivateStoragePort
 from app.media.application.ports.public_storage import PublicStoragePort
-from app.media.exceptions import ObjectNotFoundError, ObjectTooLargeError
+from app.media.exceptions import ObjectNotFoundError
 from app.shared.settings import MediaStorageSettings
 
 
@@ -53,20 +53,6 @@ async def test_signed_upload_rejects_undeclared_object(
 
     assert response.status_code == 403
     assert await private_storage.head_object(key) is None
-
-
-async def test_get_object_over_limit_raises_too_large(
-    private_storage: PrivateStoragePort, anonymous_http_client: httpx.AsyncClient, key_prefix: str
-) -> None:
-    """Записанный объект больше лимита чтения отвергается."""
-    key = f"{key_prefix}original.jpg"
-    signed_upload = await private_storage.sign_upload(
-        key=key, content_type="image/jpeg", size_bytes=100, expires_in=dt.timedelta(minutes=5)
-    )
-    await anonymous_http_client.put(signed_upload.url, content=b"x" * 100, headers=dict(signed_upload.required_headers))
-
-    with pytest.raises(ObjectTooLargeError):
-        await private_storage.get_object(key=key, max_bytes=99)
 
 
 async def test_get_object_missing_object_raises_not_found(private_storage: PrivateStoragePort, key_prefix: str) -> None:

@@ -99,6 +99,7 @@ _DOMAIN_MARKERS: Final[tuple[str, ...]] = (
     "health",
     "media",
     "backoffice",
+    "composition",
 )
 
 # Потолок времени на один тест по уровню. Integration считает только сам тест: подъём

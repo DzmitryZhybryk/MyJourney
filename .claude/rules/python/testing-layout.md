@@ -74,6 +74,13 @@ A fixture needed from another domain is **promoted up** to the right shared leve
 Fixtures always live in a `conftest.py`, never inline in a `test_*.py` — even one used by a single
 file: put it in a `conftest.py` in that file's own directory.
 
+## Integration data
+
+- **Seed** with a builder and `commit()`; an FK parent through its `seed_*` fixture. `sa.insert` only for a
+  row the app cannot write (a config of an old shape).
+- **Check a write from a new session** (`session_factory()`): the writing session answers from its identity
+  map, so a value that never reached the database looks saved.
+
 ## Coverage
 
 Gate 90% (`make coverage`, run by the pre-commit hook). Rough targets: domain ~90%, application

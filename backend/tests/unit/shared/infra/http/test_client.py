@@ -9,13 +9,13 @@ from structlog.testing import capture_logs
 
 from app.shared.infra.http.client import BaseHTTPClient
 from app.shared.infra.http.exceptions import ExternalAPIError, ExternalAPIPersistentError, ExternalAPITemporaryError
+from tests.builders import InstallTransport
 
-type _InstallTransport = Callable[[Callable[[httpx.Request], httpx.Response]], None]
 type _MakeClient = Callable[..., BaseHTTPClient]
 
 
 async def test_get_success_returns_response(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """Ответ 2xx возвращается httpx-ответом без обёртки в исключение."""
@@ -28,7 +28,7 @@ async def test_get_success_returns_response(
 
 
 async def test_post_success_returns_response(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """Ответ 2xx возвращается httpx-ответом."""
@@ -41,7 +41,7 @@ async def test_post_success_returns_response(
 
 
 async def test_get_timeout_raises_temporary_error(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """Таймаут запроса → ``ExternalAPITemporaryError`` (кандидат на retry)."""
@@ -57,7 +57,7 @@ async def test_get_timeout_raises_temporary_error(
 
 
 async def test_get_network_error_raises_temporary_error(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """Сетевая ошибка → ``ExternalAPITemporaryError`` (кандидат на retry)."""
@@ -74,7 +74,7 @@ async def test_get_network_error_raises_temporary_error(
 
 @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504, 599])
 async def test_get_temporary_status_raises_temporary_error(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
     status: int,
 ) -> None:
@@ -88,7 +88,7 @@ async def test_get_temporary_status_raises_temporary_error(
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 409, 422, 499])
 async def test_get_other_client_error_status_raises_persistent_error(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
     status: int,
 ) -> None:
@@ -109,7 +109,7 @@ async def test_get_other_client_error_status_raises_persistent_error(
     ],
 )
 async def test_get_provider_temporary_client_error_statuses_override_default(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
     status: int,
     error_class: type[Exception],
@@ -144,7 +144,7 @@ async def test_get_provider_temporary_client_error_statuses_override_default(
     ],
 )
 async def test_get_temporary_status_carries_retry_after_from_header(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
     headers: dict[str, str] | dict[bytes, bytes],
     expected_retry_after: dt.timedelta | None,
@@ -160,7 +160,7 @@ async def test_get_temporary_status_carries_retry_after_from_header(
 
 
 async def test_get_retry_after_http_date_counts_down_to_it(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """``Retry-After`` датой в будущем → срок до неё от текущего момента."""
@@ -179,7 +179,7 @@ async def test_get_retry_after_http_date_counts_down_to_it(
 
 
 async def test_get_provider_retry_after_source_overrides_header(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """Подкласс провайдера берёт срок из своего места в ответе — здесь из тела."""
@@ -199,7 +199,7 @@ async def test_get_provider_retry_after_source_overrides_header(
 
 @pytest.mark.parametrize(("status", "expected_level"), [(503, "warning"), (400, "error")])
 async def test_get_error_response_log_level_follows_error_class(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
     status: int,
     expected_level: str,
@@ -215,7 +215,7 @@ async def test_get_error_response_log_level_follows_error_class(
 
 
 async def test_get_client_error_extracts_message_from_body(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """4xx с телом ``{"message": ...}`` → persistent с этим сообщением и статусом."""
@@ -230,7 +230,7 @@ async def test_get_client_error_extracts_message_from_body(
 
 
 async def test_get_client_error_without_known_keys_falls_back_to_status(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """4xx с телом-словарём без ключей ``message``/``detail``/``error`` → сообщение-фоллбэк ``HTTP <status>``."""
@@ -245,7 +245,7 @@ async def test_get_client_error_without_known_keys_falls_back_to_status(
 
 
 async def test_get_client_error_with_non_json_body_keeps_text(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """4xx с не-JSON телом → тело сохраняется как текст, сообщение-фоллбэк ``HTTP <status>``."""
@@ -260,7 +260,7 @@ async def test_get_client_error_with_non_json_body_keeps_text(
 
 
 async def test_get_client_error_with_empty_body_has_none_body(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_http_client: _MakeClient,
 ) -> None:
     """4xx с пустым телом → ``body is None`` (пустой текст не превращается в строку)."""

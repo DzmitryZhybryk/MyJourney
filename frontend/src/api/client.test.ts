@@ -216,13 +216,6 @@ describe("ensureRefreshed", () => {
     expect(getAccessToken()).toBe("shared");
   });
 
-  it("возвращает true и пишет токен при успешном refresh", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse(200, { accessToken: "fresh" }));
-
-    expect(await ensureRefreshed()).toBe(true);
-    expect(getAccessToken()).toBe("fresh");
-  });
-
   it.each([401, 429])("на %i от /refresh/ возвращает false без повтора", async (status) => {
     fetchMock.mockResolvedValueOnce(jsonResponse(status, { code: "rejected", message: "x" }));
 

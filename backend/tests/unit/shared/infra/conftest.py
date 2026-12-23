@@ -8,11 +8,11 @@ from collections.abc import Callable
 import httpx
 import pytest
 
+from tests.builders import InstallTransport
+
 
 @pytest.fixture
-def install_mock_transport(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[Callable[[httpx.Request], httpx.Response]], None]:
+def install_mock_transport(monkeypatch: pytest.MonkeyPatch) -> InstallTransport:
     """
     Возвращает ``install(handler)``: подменяет ``httpx.AsyncClient`` на mock-транспортный.
 

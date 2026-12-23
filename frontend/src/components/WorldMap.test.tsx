@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { stubScreenLayout, type ScreenRect } from "../test/layout";
 import { preferReducedMotion } from "../test/motion";
 import { renderWithProviders, screen, waitFor } from "../test/render";
-import { countriesWithFill } from "../test/worldMap";
+import { countriesWithFill, WORLD_MAP_RECTS } from "../test/worldMap";
 import type { MapCountry, WorldMapTone } from "./WorldMap";
 import { WorldMap } from "./WorldMap";
 import { WORLD_VIEW_BOX, type ViewBox } from "./worldProjection";
@@ -187,11 +187,8 @@ describe("WorldMap", () => {
 
 // --- Zoom, initial view and the layer over the map ----------------------------
 
-// The map SVG fills the whole 1000x487 px area: in the whole-world view a pixel equals a canvas unit.
 const SCREEN_RECTS: Record<string, ScreenRect> = {
-  "world-map": { left: 0, top: 0, width: 1000, height: 487 },
-  "world-map-canvas": { left: 0, top: 0, width: 1000, height: 487 },
-  "world-map-wrap": { left: 0, top: 0, width: 1000, height: 487 },
+  ...WORLD_MAP_RECTS,
   "occluder-over-map": { left: 0, top: 0, width: 400, height: 487 },
   "occluder-above-map": { left: 0, top: -300, width: 400, height: 200 },
 };

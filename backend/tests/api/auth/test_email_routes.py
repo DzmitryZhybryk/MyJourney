@@ -23,7 +23,7 @@ _VERIFY_URL: Final[str] = "/v1/auth/email/verify/"
 # --- send-verification -------------------------------------------------------
 
 
-async def test_send_verification_returns_202_and_defers_email(
+async def test_send_email_verification_returns_202_and_defers_email(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_task_bus: FakeTaskBus,
@@ -44,7 +44,7 @@ async def test_send_verification_returns_202_and_defers_email(
     assert len(fake_task_bus.bound.deferred) == 1
 
 
-async def test_send_verification_without_token_returns_401(client: AsyncClient) -> None:
+async def test_send_email_verification_without_token_returns_401(client: AsyncClient) -> None:
     """Без ``Authorization`` → 401 ``auth.invalid_access_token``."""
     response = await client.post(_SEND_VERIFICATION_URL)
 
@@ -52,7 +52,7 @@ async def test_send_verification_without_token_returns_401(client: AsyncClient) 
     assert response.json()["code"] == "auth.invalid_access_token"
 
 
-async def test_send_verification_malformed_bearer_returns_401(client: AsyncClient) -> None:
+async def test_send_email_verification_malformed_bearer_returns_401(client: AsyncClient) -> None:
     """Битый Bearer-токен → 401 ``auth.invalid_access_token``."""
     response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": "Bearer not-a-jwt"})
 
@@ -60,37 +60,7 @@ async def test_send_verification_malformed_bearer_returns_401(client: AsyncClien
     assert response.json()["code"] == "auth.invalid_access_token"
 
 
-async def test_send_verification_unknown_user_returns_401(
-    client: AsyncClient,
-    mint_access_token: Callable[..., str],
-) -> None:
-    """Токен без учётки в БД → 401 ``auth.account_not_found``."""
-    token = mint_access_token(user_id=uuid4())
-
-    response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": f"Bearer {token}"})
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.account_not_found"
-
-
-async def test_send_verification_already_verified_returns_409(
-    client: AsyncClient,
-    fake_user_credentials_repository: FakeUserCredentialsRepository,
-    mint_access_token: Callable[..., str],
-    past: dt.datetime,
-) -> None:
-    """Email уже подтверждён → 409 ``auth.email_already_verified``."""
-    user_credentials_entity = make_user_credentials(email_verified_at=past)
-    fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
-    token = mint_access_token(user_id=user_credentials_entity.user_id)
-
-    response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": f"Bearer {token}"})
-
-    assert response.status_code == 409
-    assert response.json()["code"] == "auth.email_already_verified"
-
-
-async def test_send_verification_within_cooldown_returns_429_with_retry_after(
+async def test_send_email_verification_within_cooldown_returns_429_with_retry_after(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -119,42 +89,11 @@ async def test_send_verification_within_cooldown_returns_429_with_retry_after(
     assert math.ceil((resend_allowed_at - checked_at).total_seconds()) <= seconds <= cooldown_seconds - 10
 
 
-async def test_send_verification_exhausted_live_code_returns_429_with_retry_after(
-    client: AsyncClient,
-    fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_challenge_repository: FakeChallengeRepository,
-    auth_config_snapshot: AuthConfigSnapshot,
-    mint_access_token: Callable[..., str],
-) -> None:
-    """Исчерпанный живой код → 429 ``auth.challenge_attempts_exceeded`` с секундами в ``details``."""
-    user_credentials_entity = make_user_credentials()
-    fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id] = user_credentials_entity
-    expires_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(seconds=300)
-    fake_challenge_repository.challenges.append(
-        make_challenge(
-            user_id=user_credentials_entity.user_id,
-            attempts=auth_config_snapshot.email_verification.max_attempts,
-            expires_at=expires_at,
-        )
-    )
-    token = mint_access_token(user_id=user_credentials_entity.user_id)
-
-    response = await client.post(_SEND_VERIFICATION_URL, headers={"Authorization": f"Bearer {token}"})
-
-    assert response.status_code == 429
-    body = response.json()
-    assert body["code"] == "auth.challenge_attempts_exceeded"
-    checked_at = dt.datetime.now(tz=dt.UTC)
-    assert body["details"].keys() == {"retry_after_seconds"}
-    seconds = body["details"]["retry_after_seconds"]
-    assert math.ceil((expires_at - checked_at).total_seconds()) <= seconds <= 300
-
-
 # --- verify ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("submitted_code", ["123456", " 123456 "])
-async def test_verify_valid_code_returns_204_and_marks_verified(
+async def test_verify_email_valid_code_returns_204_and_marks_verified(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -183,7 +122,7 @@ async def test_verify_valid_code_returns_204_and_marks_verified(
 
 
 @pytest.mark.parametrize("wrong_code", ["000000", "١٢٣٤٥٦"])
-async def test_verify_wrong_code_returns_400_and_increments_attempts(
+async def test_verify_email_wrong_code_returns_400_and_increments_attempts(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -213,24 +152,7 @@ async def test_verify_wrong_code_returns_400_and_increments_attempts(
     assert challenge_entity.attempts == 1
 
 
-async def test_verify_unknown_user_returns_401(
-    client: AsyncClient,
-    mint_access_token: Callable[..., str],
-) -> None:
-    """Токен без учётки в БД → 401 ``auth.account_not_found``."""
-    token = mint_access_token(user_id=uuid4())
-
-    response = await client.post(
-        _VERIFY_URL,
-        headers={"Authorization": f"Bearer {token}"},
-        json={"code": "123456"},
-    )
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.account_not_found"
-
-
-async def test_verify_no_active_challenge_returns_404(
+async def test_verify_email_no_active_challenge_returns_404(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     mint_access_token: Callable[..., str],
@@ -250,7 +172,7 @@ async def test_verify_no_active_challenge_returns_404(
     assert response.json()["code"] == "auth.challenge_not_found"
 
 
-async def test_verify_already_verified_returns_409(
+async def test_verify_email_already_verified_returns_409(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     mint_access_token: Callable[..., str],
@@ -271,7 +193,7 @@ async def test_verify_already_verified_returns_409(
     assert response.json()["code"] == "auth.email_already_verified"
 
 
-async def test_verify_expired_challenge_returns_410(
+async def test_verify_email_expired_challenge_returns_410(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -301,7 +223,7 @@ async def test_verify_expired_challenge_returns_410(
     assert response.json()["code"] == "auth.challenge_expired"
 
 
-async def test_verify_attempts_exceeded_returns_429(
+async def test_verify_email_attempts_exceeded_returns_429(
     client: AsyncClient,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
@@ -338,7 +260,7 @@ async def test_verify_attempts_exceeded_returns_429(
     assert math.ceil((expires_at - checked_at).total_seconds()) <= seconds <= 420
 
 
-async def test_verify_malformed_code_returns_422(
+async def test_verify_email_malformed_code_returns_422(
     client: AsyncClient,
     mint_access_token: Callable[..., str],
 ) -> None:

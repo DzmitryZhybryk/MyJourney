@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { JourneyFeedEntry } from "../../../api/sdk";
 import { pickCity } from "../../../test/addJourney";
+import { deferred } from "../../../test/deferred";
 import { FEED_JOURNEYS, GEO_CITIES, server } from "../../../test/handlers";
 import { openMoscowToLondonCard, renderAllJourneys, serveFeedByYears } from "../../../test/journeysMap";
 import { findMenuItem, screen, waitFor, within } from "../../../test/render";
@@ -80,10 +81,7 @@ describe("AllJourneysView — правка в карточке поездки", 
   });
 
   it("пока сохранение идёт, значения не правятся, но фокус не теряют: они aria-disabled, а не disabled", async () => {
-    let respond!: () => void;
-    const responded = new Promise<void>((resolve) => {
-      respond = resolve;
-    });
+    const { promise: responded, resolve: respond } = deferred<void>();
     server.use(
       http.put("/v1/journeys/:journeyId/", async () => {
         await responded;
@@ -294,10 +292,7 @@ describe("AllJourneysView — правка в карточке поездки", 
   });
 
   it("новая пара: пока считается — приглушённый прочерк, ошибка оценки — прочерк, а не число", async () => {
-    let respond!: () => void;
-    const responded = new Promise<void>((resolve) => {
-      respond = resolve;
-    });
+    const { promise: responded, resolve: respond } = deferred<void>();
     server.use(
       http.get("/v1/journeys/distance/", async () => {
         await responded;

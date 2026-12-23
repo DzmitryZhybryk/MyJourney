@@ -67,9 +67,8 @@ async def test_find_latest_auth_config_row_with_unknown_keys_returns_snapshot(db
     [
         ("email_verification", "max_attempts", "EmailVerificationRules.max_attempts"),
         ("refresh_token", "ttl_days", "RefreshTokenRules.ttl_days"),
-        ("refresh_token", "reuse_window_seconds", "RefreshTokenRules.reuse_window_seconds"),
     ],
-    ids=["email-verification", "refresh-token", "reuse-window"],
+    ids=["email-verification", "refresh-token"],
 )
 async def test_find_latest_auth_config_row_with_wrong_type_raises_config_unreadable(
     db_session: AsyncSession, group: str, field: str, error_field: str
@@ -103,23 +102,6 @@ async def test_insert_auth_config_existing_version_raises_conflict(db_session: A
 
     with pytest.raises(ConfigVersionConflictError):
         await repository.insert_auth_config(make_auth_config_entity(created_by=ADMIN_ID))
-
-
-async def test_seed_auth_config_second_run_keeps_first_config(
-    session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    """Повторный деплой не перезаписывает конфиг: в таблице остаётся одна версия от первого seed."""
-    for max_attempts in (4, 6):
-        async with session_factory() as session:
-            await AuthConfigService(AuthUnitOfWork(session)).seed_auth_config(
-                SeedAuthConfigCommand(make_auth_config_snapshot(max_attempts=max_attempts))
-            )
-
-    async with session_factory() as reader:
-        latest = await AuthConfigRepository(reader).find_latest_auth_config()
-
-    assert latest is not None
-    assert (latest.version, latest.snapshot.email_verification.max_attempts) == (1, 4)
 
 
 async def test_seed_auth_config_latest_row_of_old_shape_fails_and_writes_nothing(

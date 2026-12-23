@@ -29,8 +29,8 @@ test.describe("Баннер подтверждения email", () => {
     await authedPage.getByRole("button", { name: DISMISS_BUTTON_NAME }).click();
     await expect(banner).toBeHidden();
 
-    // sessionStorage survives a tab reload, and the bootstrap refresh does not count as a "login"
-    // (the dismiss flag is not reset), so the banner stays hidden.
+    // Both the access token and the dismiss flag live in sessionStorage, which survives a tab reload:
+    // the session continues without a new login, and only a login resets the flag.
     await authedPage.reload();
     await expect(authedPage.getByRole("button", { name: PROFILE_BUTTON_NAME })).toBeVisible();
     await expect(authedPage.getByRole("region", { name: BANNER_NAME })).toBeHidden();

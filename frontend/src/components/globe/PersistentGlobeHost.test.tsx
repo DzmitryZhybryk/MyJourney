@@ -7,7 +7,8 @@ import { getJourneysGlobeQueryKey } from "../../api/sdk";
 import { i18n } from "../../i18n";
 import enCommon from "../../locales/en/common.json";
 import ruCommon from "../../locales/ru/common.json";
-import { GEO_CITIES, server } from "../../test/handlers";
+import { GEO_CITIES, makeClaims, server } from "../../test/handlers";
+import { preferReducedMotion } from "../../test/motion";
 import { act, createTestQueryClient, makeAuthValue, renderWithProviders, screen, waitFor } from "../../test/render";
 import type { AuthContextValue } from "../../auth/useAuth";
 import type { GlobePov } from "./GlobeCanvas";
@@ -80,7 +81,7 @@ function GoTo({ path }: { path: string }) {
 
 /** AuthContext of a logged-in user with the given `sub` (cities are cached by it). */
 function authedValue(sub: string): AuthContextValue {
-  return makeAuthValue({ isAuthenticated: true, claims: { sub, email_verified: true, exp: 4_102_444_800, role: "user" } });
+  return makeAuthValue({ isAuthenticated: true, claims: makeClaims({ sub }) });
 }
 
 function screenAttr(container: HTMLElement, attr: string): string | null {
@@ -209,26 +210,21 @@ describe("PersistentGlobeHost — источник данных глобуса",
   });
 
   it("пока названия грузятся, города видны точками без подписи", async () => {
+    // The names request goes out only once the globe points are received; wait for exactly that.
+    let resolveRequests = 0;
     server.use(
       http.post("/v1/geo/cities/resolve/", async () => {
+        resolveRequests += 1;
         await delay("infinite");
         return HttpResponse.json({ items: [] });
       }),
     );
-    // The names request goes out only once the globe points are received; wait for exactly that.
-    let resolveRequests = 0;
-    server.events.on("request:start", ({ request }) => {
-      if (new URL(request.url).pathname === "/v1/geo/cities/resolve/") {
-        resolveRequests += 1;
-      }
-    });
     renderWithProviders(<PersistentGlobeHost />, { route: "/home", authValue: authedValue("user-1") });
 
     const globe = await screen.findByTestId("globe-canvas");
 
     await waitFor(() => expect(resolveRequests).toBe(1));
     expect(globe).toHaveAttribute("data-city-names", "∅|∅");
-    server.events.removeAllListeners();
   });
 
   it("сбой загрузки названий не стирает точки городов", async () => {
@@ -502,12 +498,7 @@ describe("PersistentGlobeHost — грань формы поездки", () => {
   });
 
   it("при prefers-reduced-motion маршрут на уходе не удерживается — снимается сразу", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+    preferReducedMotion();
     const { user } = renderJourneyAdd();
     const globe = await screen.findByTestId("globe-canvas");
     await waitFor(() => expect(globe).toHaveAttribute("data-route", "Moscow"));

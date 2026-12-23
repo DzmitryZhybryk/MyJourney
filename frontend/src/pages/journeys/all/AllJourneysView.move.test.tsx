@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../../../test/deferred";
 import { FEED_JOURNEYS, server } from "../../../test/handlers";
 import { renderAllJourneys } from "../../../test/journeysMap";
 import { screen, waitFor, within } from "../../../test/render";
@@ -40,10 +41,7 @@ describe("AllJourneysView — перенос", () => {
     stackRowsVertically();
     let request: { url: string; body: unknown } | null = null;
     // Hold the move response while the test looks at the feed: the reorder must be visible before it.
-    let releaseResponse = () => {};
-    const responseGate = new Promise<void>((resolve) => {
-      releaseResponse = resolve;
-    });
+    const { promise: responseGate, resolve: releaseResponse } = deferred<void>();
     server.use(
       http.post("/v1/journeys/:journeyId/move/", async ({ request: incoming }) => {
         request = { url: new URL(incoming.url).pathname, body: await incoming.json() };
@@ -108,10 +106,7 @@ describe("AllJourneysView — перенос", () => {
     stackRowsVertically();
     // Hold the feed refetch after the refusal: the rollback, not the refetch, must put the row back.
     let feedRequests = 0;
-    let releaseRefetch = () => {};
-    const refetchGate = new Promise<void>((resolve) => {
-      releaseRefetch = resolve;
-    });
+    const { promise: refetchGate, resolve: releaseRefetch } = deferred<void>();
     server.use(
       http.get("/v1/journeys/", async () => {
         feedRequests += 1;

@@ -10,11 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
 from app.users.infra.models import User
 from app.users.infra.repositories import UserRepository
-from tests.builders import make_user_entity
+from tests.builders import DELETED_AT, make_user_entity
 
 _TERMS_ACCEPTED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 _UPDATED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 2, tzinfo=dt.UTC)
-_DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
 
 
 async def test_insert_then_find_user_by_id_roundtrip(
@@ -48,7 +47,7 @@ async def test_find_user_by_id_returns_soft_deleted_user(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Soft-deleted запись не фильтруется: репозиторий отдаёт её с ``deleted_at``."""
-    user_entity = make_user_entity(deleted_at=_DELETED_AT)
+    user_entity = make_user_entity(deleted_at=DELETED_AT)
     async with session_factory() as writer:
         await UserRepository(writer).insert_user(user_entity)
         await writer.commit()
@@ -57,7 +56,7 @@ async def test_find_user_by_id_returns_soft_deleted_user(
         found = await UserRepository(reader).find_user_by_id(user_entity.user_id)
 
     assert found is not None
-    assert found.deleted_at == _DELETED_AT
+    assert found.deleted_at == DELETED_AT
     assert found.is_deleted is True
 
 
@@ -90,7 +89,7 @@ async def test_find_user_by_id_for_update_returns_soft_deleted_user(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Под локом soft-deleted запись тоже не фильтруется."""
-    user_entity = make_user_entity(deleted_at=_DELETED_AT)
+    user_entity = make_user_entity(deleted_at=DELETED_AT)
     async with session_factory() as writer:
         await UserRepository(writer).insert_user(user_entity)
         await writer.commit()
@@ -99,7 +98,7 @@ async def test_find_user_by_id_for_update_returns_soft_deleted_user(
         found = await UserRepository(reader).find_user_by_id_for_update(user_entity.user_id)
 
     assert found is not None
-    assert found.deleted_at == _DELETED_AT
+    assert found.deleted_at == DELETED_AT
 
 
 async def test_find_user_by_id_for_update_unknown_id_returns_none(db_session: AsyncSession) -> None:

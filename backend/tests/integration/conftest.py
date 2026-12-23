@@ -121,6 +121,12 @@ def _read_stack_image(name: str) -> str:
 
 
 @pytest.fixture(scope="session")
+def ops_dir() -> Path:
+    """Каталог ``ops/`` с конфигами, с которыми сервисы работают в стеке."""
+    return _OPS_DIR
+
+
+@pytest.fixture(scope="session")
 def stack_image() -> Callable[[str], str]:
     """``stack_image("postgres")`` — образ с той же версией и digest, что в compose-файлах стека."""
     return _read_stack_image

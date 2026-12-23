@@ -7,6 +7,7 @@ import { renderJourneysTabs, type JourneysTab } from "../../../test/journeysMap"
 import { stubScreenLayout } from "../../../test/layout";
 import { preferReducedMotion } from "../../../test/motion";
 import { act, screen, waitFor } from "../../../test/render";
+import { WORLD_MAP_RECTS } from "../../../test/worldMap";
 import { MAP_TONE } from "../journeys-data";
 import { useJourneysMapScene, useJourneysMapSceneActions, type JourneysMapScene } from "./journeysMapScene";
 import { usePublishMapScene } from "./usePublishMapScene";
@@ -123,10 +124,7 @@ describe("JourneysMapHost", () => {
   );
 
   it("возврат на ту же вкладку после экрана без карты сбрасывает ручной зум", async () => {
-    stubScreenLayout({
-      "world-map": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-canvas": { left: 0, top: 0, width: 1000, height: 487 },
-    });
+    stubScreenLayout(WORLD_MAP_RECTS);
     const { container, user } = renderJourneysTabs(TABS, "/journeys/movements");
     const map = await findMap(container);
     const canvas = map.querySelector<HTMLElement>(".world-map-canvas");
@@ -151,10 +149,7 @@ describe("JourneysMapHost", () => {
   });
 
   it("возврат с ленты на узком экране — как с экрана без карты: без перелёта и со сброшенным зумом", async () => {
-    stubScreenLayout({
-      "world-map": { left: 0, top: 0, width: 1000, height: 487 },
-      "world-map-canvas": { left: 0, top: 0, width: 1000, height: 487 },
-    });
+    stubScreenLayout(WORLD_MAP_RECTS);
     const { container, user } = renderJourneysTabs(TABS, "/journeys/movements");
     const map = await findMap(container);
     const canvas = map.querySelector<HTMLElement>(".world-map-canvas");

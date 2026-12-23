@@ -5,10 +5,9 @@ from uuid import uuid4
 import pytest
 
 from app.auth.domain.entities import RefreshTokenEntity
-from tests.builders import make_refresh_token
+from tests.builders import REUSE_WINDOW_SECONDS, make_refresh_token
 
 _USER_AGENT: Final[str] = "UA"
-_REUSE_WINDOW_SECONDS: Final[int] = 30
 
 
 def test_create_mints_uuid7_id() -> None:
@@ -80,7 +79,7 @@ def test_is_replay_forgivable_last_used_token_within_window_returns_true(issued_
 
     assert refresh_token_entity.is_replay_forgivable(
         user_agent=_USER_AGENT,
-        reuse_window_seconds=_REUSE_WINDOW_SECONDS,
+        reuse_window_seconds=REUSE_WINDOW_SECONDS,
         last_used_refresh_token_entity=refresh_token_entity,
     )
 
@@ -95,7 +94,7 @@ def test_is_replay_forgivable_token_used_by_other_browser_returns_false() -> Non
 
     assert not refresh_token_entity.is_replay_forgivable(
         user_agent=_USER_AGENT,
-        reuse_window_seconds=_REUSE_WINDOW_SECONDS,
+        reuse_window_seconds=REUSE_WINDOW_SECONDS,
         last_used_refresh_token_entity=refresh_token_entity,
     )
 
@@ -104,12 +103,12 @@ def test_is_replay_forgivable_token_used_by_other_browser_returns_false() -> Non
     ("seconds_since_used", "used_user_agent", "request_user_agent", "reuse_window_seconds", "last_used"),
     [
         (5, _USER_AGENT, _USER_AGENT, 0, "self"),
-        (_REUSE_WINDOW_SECONDS + 1, _USER_AGENT, _USER_AGENT, _REUSE_WINDOW_SECONDS, "self"),
-        (5, _USER_AGENT, "Other/1.0", _REUSE_WINDOW_SECONDS, "self"),
-        (5, None, None, _REUSE_WINDOW_SECONDS, "self"),
-        (5, _USER_AGENT, _USER_AGENT, _REUSE_WINDOW_SECONDS, "other"),
-        (5, _USER_AGENT, _USER_AGENT, _REUSE_WINDOW_SECONDS, "none"),
-        (None, _USER_AGENT, _USER_AGENT, _REUSE_WINDOW_SECONDS, "self"),
+        (REUSE_WINDOW_SECONDS + 1, _USER_AGENT, _USER_AGENT, REUSE_WINDOW_SECONDS, "self"),
+        (5, _USER_AGENT, "Other/1.0", REUSE_WINDOW_SECONDS, "self"),
+        (5, None, None, REUSE_WINDOW_SECONDS, "self"),
+        (5, _USER_AGENT, _USER_AGENT, REUSE_WINDOW_SECONDS, "other"),
+        (5, _USER_AGENT, _USER_AGENT, REUSE_WINDOW_SECONDS, "none"),
+        (None, _USER_AGENT, _USER_AGENT, REUSE_WINDOW_SECONDS, "self"),
     ],
     ids=[
         "window-off",

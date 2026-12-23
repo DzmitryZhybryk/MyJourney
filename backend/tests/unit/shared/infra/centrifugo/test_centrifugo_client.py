@@ -7,14 +7,13 @@ import pytest
 
 from app.shared.infra.centrifugo.centrifugo_client import CentrifugoClient
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
+from tests.builders import InstallTransport
 
 _BASE_URL: Final[str] = "http://centrifugo.test/api"
 
-type _InstallTransport = Callable[[Callable[[httpx.Request], httpx.Response]], None]
-
 
 async def test_send_posts_channel_and_data_in_transport_error_mode(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_centrifugo_client: Callable[[str], CentrifugoClient],
 ) -> None:
     """POST ``/publish`` с каналом и содержимым; заголовок просит отдавать ошибку HTTP-статусом, а не в теле 200."""
@@ -43,7 +42,7 @@ async def test_send_posts_channel_and_data_in_transport_error_mode(
     ],
 )
 async def test_send_error_status_raises_error_of_its_kind(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_centrifugo_client: Callable[[str], CentrifugoClient],
     status: int,
     expected_error: type[Exception],

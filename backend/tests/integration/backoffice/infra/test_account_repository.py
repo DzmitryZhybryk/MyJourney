@@ -8,13 +8,12 @@ from app.backoffice.application.ports.account_repository import AccountListItem
 from app.backoffice.infra.repositories import AccountRepository
 from app.shared.enums import SortDirectionEnum
 from app.shared.pagination.offset import OffsetPageQuery
-from tests.builders import make_account_auth_part, make_account_filters, make_account_profile_part
+from tests.builders import DELETED_AT, make_account_auth_part, make_account_filters, make_account_profile_part
 
 _FIRST_PAGE: Final[OffsetPageQuery] = OffsetPageQuery(page=1, limit=20)
-_DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 3, 1, tzinfo=dt.UTC)
 
 
-async def test_upsert_auth_part_into_empty_table_leaves_profile_columns_empty(
+async def test_upsert_account_auth_part_into_empty_table_leaves_profile_columns_empty(
     account_repository: AccountRepository,
 ) -> None:
     """Первый снимок учётной записи создаёт строку: колонки учётной записи заполнены, профиля — пусты."""
@@ -53,7 +52,7 @@ async def test_upsert_auth_part_into_empty_table_leaves_profile_columns_empty(
     assert page.total == 1
 
 
-async def test_upsert_parts_in_reverse_order_fill_one_row(account_repository: AccountRepository) -> None:
+async def test_upsert_account_parts_in_reverse_order_fill_one_row(account_repository: AccountRepository) -> None:
     """Профиль раньше учётной записи: обе части оказываются в одной строке."""
     user_id = UUID(int=1)
     profile_part = make_account_profile_part(display_name="Neo", marketing_emails_consent=True)
@@ -73,7 +72,7 @@ async def test_upsert_parts_in_reverse_order_fill_one_row(account_repository: Ac
     assert page.items[0].terms_accepted_at == profile_part.terms_accepted_at
 
 
-async def test_upsert_auth_part_with_newer_version_overwrites(account_repository: AccountRepository) -> None:
+async def test_upsert_account_auth_part_with_newer_version_overwrites(account_repository: AccountRepository) -> None:
     """Снимок учётной записи новее записанного переписывает её колонки."""
     user_id = UUID(int=1)
     verified_at = dt.datetime(2026, 2, 1, tzinfo=dt.UTC)
@@ -93,7 +92,7 @@ async def test_upsert_auth_part_with_newer_version_overwrites(account_repository
 
 
 @pytest.mark.parametrize("late_version", [1, 2], ids=["older", "repeated"])
-async def test_upsert_auth_part_not_newer_than_stored_is_ignored(
+async def test_upsert_account_auth_part_not_newer_than_stored_is_ignored(
     account_repository: AccountRepository,
     late_version: int,
 ) -> None:
@@ -118,7 +117,7 @@ async def test_upsert_auth_part_not_newer_than_stored_is_ignored(
 
 
 @pytest.mark.parametrize("late_version", [1, 2], ids=["older", "repeated"])
-async def test_upsert_profile_part_not_newer_than_stored_is_ignored(
+async def test_upsert_account_profile_part_not_newer_than_stored_is_ignored(
     account_repository: AccountRepository,
     late_version: int,
 ) -> None:
@@ -153,7 +152,7 @@ async def test_upsert_profile_part_not_newer_than_stored_is_ignored(
     assert newer_page.items[0].display_name == "Newer"
 
 
-async def test_upsert_auth_part_does_not_touch_profile_columns(account_repository: AccountRepository) -> None:
+async def test_upsert_account_auth_part_does_not_touch_profile_columns(account_repository: AccountRepository) -> None:
     """Новый снимок учётной записи не стирает колонки профиля той же строки."""
     user_id = UUID(int=1)
     await account_repository.upsert_account_auth_part(user_id=user_id, auth_part=make_account_auth_part(version=1))
@@ -177,7 +176,7 @@ async def test_find_accounts_page_hides_deleted_unless_asked(account_repository:
     await account_repository.upsert_account_auth_part(user_id=UUID(int=1), auth_part=make_account_auth_part())
     await account_repository.upsert_account_auth_part(
         user_id=UUID(int=2),
-        auth_part=make_account_auth_part(deleted_at=_DELETED_AT),
+        auth_part=make_account_auth_part(deleted_at=DELETED_AT),
     )
 
     default_page = await account_repository.find_accounts_page(

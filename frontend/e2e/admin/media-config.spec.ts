@@ -6,11 +6,9 @@ import { loginViaUi } from "../helpers/users";
 /**
  * E2E: the admin changes an upload limit (flow M).
  *
- * One global config is shared by every browser project, so the flow runs once, in chromium, serially:
- * parallel saves would answer each other with 409. A reload proves the new version came from the server.
+ * One global config is shared by every browser project, so the flow runs once, in chromium: parallel
+ * saves would answer each other with 409. A reload proves the new version came from the server.
  */
-test.describe.configure({ mode: "serial" });
-
 test.describe("Админка: правила загрузки", () => {
   test.skip(!HAS_E2E_ADMIN, "only the throwaway stack (make test-e2e) has the e2e admin");
 

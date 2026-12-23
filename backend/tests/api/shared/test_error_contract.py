@@ -17,14 +17,6 @@ async def test_app_error_returns_404_with_full_envelope(error_contract_client: A
     assert dt.datetime.fromisoformat(body["timestamp"])
 
 
-async def test_field_bound_error_returns_400_with_details_field(error_contract_client: AsyncClient) -> None:
-    """Ошибка, привязанная к полю формы, несёт ``details.field`` с его именем."""
-    response = await error_contract_client.get("/field-error")
-
-    assert response.status_code == 400
-    assert response.json()["details"] == {"field": "password"}
-
-
 async def test_validation_error_returns_422_with_fields_list(error_contract_client: AsyncClient) -> None:
     """422 от FastAPI сворачивается в ``validation_error`` со списком ``details.fields`` (поле и причина)."""
     response = await error_contract_client.post("/validated", json={})

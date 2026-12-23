@@ -8,15 +8,14 @@ import pytest
 from app.shared.infra.email.resend_client import ResendClient
 from app.shared.infra.email.schemas import EmailMessage
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError
+from tests.builders import InstallTransport
 
 _BASE_URL: Final[str] = "https://api.resend.test"
 _FROM: Final[str] = "noreply@app.test"
 
-type _InstallTransport = Callable[[Callable[[httpx.Request], httpx.Response]], None]
-
 
 async def test_send_posts_email_payload_to_resend(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_resend_client: Callable[..., ResendClient],
 ) -> None:
     """POST ``/emails`` с from из конфига, to списком и отрендеренными html и text."""
@@ -46,7 +45,7 @@ async def test_send_posts_email_payload_to_resend(
 
 
 async def test_send_client_error_raises_persistent_error(
-    install_mock_transport: _InstallTransport,
+    install_mock_transport: InstallTransport,
     make_resend_client: Callable[..., ResendClient],
 ) -> None:
     """4xx от Resend пробрасывается как ``ExternalAPIPersistentError``: повтор не поможет."""
