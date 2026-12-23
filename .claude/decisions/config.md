@@ -3,18 +3,21 @@
 Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `shared/versioned_config/`); a new
 `<domain>_config` repeats them.
 
-## A domain's config is one versioned snapshot: insert-only rows, the latest version wins
+## A domain's config is one versioned snapshot: insert-only rows, the latest wins, an edit names the version it edited
 - One table per domain (`BaseVersionedConfigModel`): `version` PK, `created_at`, `created_by` (NULL = written by
   a deploy), the whole config as one JSONB snapshot. Admin read and edit under
   `/v1/admin/{domain}/config/`; a public `GET /v1/{domain}/config/` only where a client reads the values (media
   upload rules; auth has none).
 - The rows are the audit trail: no edit log. No per-domain cache: every use case reads the latest row through its
   UoW, inside its own transaction.
-- A change of the snapshot's shape ships as a data migration that inserts a new version. Alembic
-  autogenerate does not see it (the column stays `jsonb`), so it is written by hand. A forgotten one stops
-  the deploy: the seed command reads the latest row with the new type and fails, so `app` never starts.
-- While there is no production (the same condition that lets the init migration be edited in place), a shape
-  change edits only the seed defaults and the dev DB is recreated.
+- The edit request carries `editedVersion`; any other version, and a PK conflict from a parallel save, is 409
+  `config_version_conflict`.
+- Bounds and cross-field rules sit on the admin edit request only; a stored snapshot is checked for shape only.
+  Every use case reads the latest version, so a release that narrows a limit must not turn saved values into a
+  500 on every operation.
+- A change of the snapshot's shape ships as a hand-written data migration that inserts a new version (autogenerate
+  does not see it); a forgotten one stops the deploy at the seed step. While there is no production, it edits only
+  the seed defaults and the dev DB is recreated.
 - Why: one shape for every domain; whole-config edits by one or two admins; old versions stay for audit.
 - Rejected: a seed that tolerates an unreadable latest row and writes the defaults over it — silently
   reverts what an admin saved.
@@ -24,6 +27,9 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: logging edited values (a secret could land in config) or edited field names (repeats the rows).
 - Rejected: a public read for every config domain — publishes values no client reads; auth's resend countdown
   takes its seconds from responses (#83).
+- Rejected: last write wins — loses an edit without anyone noticing.
+- Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is
+  inserted by hand.
 - Revisit when: the shared cache (`.plan/ideas/backend-cache.md`) exists.
 - Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18
 
@@ -47,14 +53,8 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: the snapshot in `application/config.py` — that file holds deploy-time `*Config` from settings.
 - Rejected: a pydantic document in infra mirroring the value objects, or a `TypeAdapter` over the domain
   dataclass — pydantic in storage for its own sake.
-- Rejected: strict JSONB read helpers in infra (a reader with field paths) — heavy for a handful of numbers; the
-  shape belongs to the type (`validation.md`).
-- Rejected: a metaclass checking types in `__call__` — `ty` stops checking construction (a misspelled argument or
-  a wrong type passes), and it clashes with ABC, Protocol, Enum and `slots=True`.
 - Rejected: the mapping's own `KeyError`/`TypeError`/`ValueError`/`FieldTypeError` (until 2026-12-08) — four types
   for one failure, none naming the table and the version a data migration has to fix.
-- Rejected: one catch in `BaseVersionedConfigRepository` (an abstract `_to_entity` hook or a mapper passed in) —
-  machinery for two domains to save one try/except, and the domains raise different sets.
 - Source: #84, 2026-12-07; PR #271, 2026-12-08
 
 ## The initial config is written by the migrate one-shot, only into an empty table
@@ -68,24 +68,4 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: `ON CONFLICT DO NOTHING` — Postgres logs the conflict as ERROR on every deploy.
 - Rejected: one use case for the seed and the edit — the seed skips a table that has any row, the edit checks
   `editedVersion` and records the admin.
-- Rejected: a `config_defaults.json` beside the script (until 2026-12-07) — it ships inside the image, so it
-  changes only with a release anyway; it existed for pydantic's `model_validate_json`.
-- Rejected: a plain `dict` as the initial values — a field forgotten there reaches a fresh database silently.
 - Source: #51, 2026-11-19; #81, 2026-12-05; #84, 2026-12-07
-
-## An edit names the version it edited; any other version is 409
-- The request carries `editedVersion`; a stale or a future one is `config_version_conflict`
-  (`BaseVersionedConfigEntity.revise`), and so is a PK conflict from a parallel save.
-- Why: without it a second admin silently overwrites the first one's save.
-- Rejected: last write wins — loses an edit without anyone noticing.
-- Source: #51, 2026-11-21
-
-## Edit limits live on the admin edit request only; a stored snapshot is checked for shape only
-- Bounds and cross-field rules sit in the admin request schema; the snapshot value objects under
-  `domain/value_objects/` and the admin GET response carry none. The seed's `DEFAULT_SNAPSHOT` is held to the
-  request schema by `test_config_defaults_pass_admin_request_schema`.
-- Why: every use case reads the latest version, so a stored value that fails a read is a 500 on every operation
-  that needs the config. A release that narrows a limit must not turn already-saved values into that.
-- Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is
-  inserted by hand.
-- Source: #81, 2026-12-05

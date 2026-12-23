@@ -16,8 +16,7 @@
 - A projection row carries each editable source's version, named by domain (`auth_version` →
   `authVersion`). The edit goes to the source with it as `expectedVersion`; the source answers its new
   state, or 409 with the current state in `details` (`auth.account_version_conflict`: `role`, `version`).
-  The SPA keeps that state in the Query cache apart from the list pages and lays it over every list
-  response whose row version is older (`withKnownRoles` in the list query's `select`).
+  The SPA lays that state over any list row with an older version.
 - Why: the projection lags the source; until it catches up, any list response — a refetch, another page
   or filter, the screen reopened — carries the old value, and a 409 without the current state leaves the
   row stale.

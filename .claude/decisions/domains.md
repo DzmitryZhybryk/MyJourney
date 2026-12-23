@@ -16,21 +16,13 @@
 - Rejected: a PUT returning the saved resource.
 - Source: #51, 2026-11-21
 
-## An `AppError` knows nothing about HTTP
-- An `AppError` carries an `ErrorCategoryEnum`; the HTTP status is chosen only in the HTTP adapter
-  (`resolve_http_status`).
-- Why: the transport is HTTP today and may be a queue, gRPC or a CLI tomorrow; an HTTP status on an
-  exception leaks HTTP into the domain. The owner wants maximum flexibility and clean layers.
-- Rejected: `status_code` on the exception — same reason.
-- Source: PR #14, 2026-05-24
-
 ## A domain tells others about a change by an event on the task bus
 - The publisher is a facade over `TaskBusPort` and enqueues one task per subscriber in the writer's
   transaction; only the composition root (`app/composition/events.py`) knows the subscribers.
 - Why: the writer must not know its readers, and the event must commit or roll back with the change.
 - Rejected: a synchronous call in the writer's transaction — the writer would know every reader.
 - Rejected: RabbitMQ — not a tool for projections.
-- Revisit when: one more consumer needs replay — Kafka/Redpanda as an adapter behind the same port.
+- Revisit when: #113 is built — Kafka/Redpanda behind the same ports, decided 2026-12-22.
 - Source: PR #241, 2026-11-23
 
 ## An event carries the aggregate's public state, not a bare notification
@@ -48,10 +40,7 @@
   field with a default added to one copy, the other publishes the default under a newer version and the
   subscriber overwrites the right value. The contract also stays out of `application`.
 - Rejected: `to_<event>()` on the entity — the domain would know a cross-module contract.
-- Rejected: `<Event>.from_entity()` in `shared` — `shared` imports no domain.
-- Rejected: a mixin carrying the mapper — stateless inheritance hides where the method comes from.
 - Rejected: a mapping function in `services/` — the service keeps the generic `publish` and can bypass it.
-- Rejected: subclassing `TaskBusEventPublisher` per domain — ties domains to the delivery and keeps `publish` open.
 - Rejected: a port per aggregate or per event — a domain's outgoing events are one boundary, like a client port.
 - Revisit when: one domain publishes events of many aggregates — split its port by aggregate.
 - Source: PR #257, 2026-12-01

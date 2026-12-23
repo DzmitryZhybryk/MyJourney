@@ -34,6 +34,7 @@ current domains instead of assuming.
 
 - **One unit under test per file, the file named after it**: the class (`JourneyService` →
   `test_journey_service.py`) or, for a module of functions, the module (`rows.py` → `test_rows.py`).
+  A file over the size ceiling splits by behaviour: `test_auth_service_refresh_replay.py`.
 - A package that groups a layer **by kind** (`services/`, `entities/`, `value_objects/`,
   `repositories/`, `clients/`) is not mirrored — its tests sit in the layer folder. A **thematic**
   subpackage (`infra/datasets/`) is mirrored.

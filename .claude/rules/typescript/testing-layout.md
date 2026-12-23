@@ -81,9 +81,9 @@ files already at 100%: for exact per-file numbers use `--coverage.reporter=json-
 
 ## CI and e2e
 
-- CI (`.github/workflows/ci.yml`) runs the **Frontend gate**: node → `npm ci` → `make check`
-  (lint + typecheck + unit/component) on every PR. e2e runs only in `prod.yml`: on a PR into `main`
-  and on a push to `main`.
+- CI (`.github/workflows/ci.yml`) runs the **Frontend gate** on every PR: the SDK and world-border
+  drift gates, `make check` and `make budget`. e2e runs only in `prod.yml`: on a PR into `main` and
+  on a push to `main`.
 - `make test-e2e` starts a throwaway stack (`ops/docker-compose.e2e.yaml`), runs Playwright and
   tears it down with `-v`. `make test-e2e-dev` runs against the already-running dev stack
   (`make run` plus `make fe-dev`): faster, but it **writes users into the dev database**. Narrow a run with

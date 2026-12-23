@@ -8,6 +8,13 @@
   only for future numeric limits a permission cannot express.
 - Access TTL is 15 minutes: a demotion or an expired plan lives until the token expires. The TTL is set in env and
   changes with a deploy, unlike the session TTL in the auth admin config: it bounds how long a revoked right lives.
+- A permission is named `<domain>.<resource>.<action>`, the member name its value upper-cased
+  (`media.config.edit` → `MEDIA_CONFIG_EDIT`); the domain owns the data the route serves, the action is `read`
+  or `edit`.
+- One exception to "the token is enough": a role change re-checks the actor's stored role under a row lock
+  (`AccountService.update_account_role`). A right in the token outlives a demotion, and in that window a demoted
+  admin could demote the remaining ones; with the own-role ban (`accounts.md`) and both rows locked in id order,
+  role changes never leave zero admins.
 - Why: no DB and no network on a guarded route — after the split every such check would otherwise be a
   call to `auth`. New roles, plan rights or per-user grants change only `auth`.
 - Rejected: a DB lookup on guarded routes — a network call to `auth` per route after the split.
@@ -21,9 +28,14 @@
   right lives, with no deploy to review it.
 - Rejected: a permission name as a string literal in each route (until 2026-11-21) — a copy per route, a
   typo caught only by an api test; `PermissionEnum` makes it a type error.
+- Rejected: `auth.account_read` (a second spelling, underscore) and `accounts.read` (the owner of the permission
+  is not visible).
+- Rejected: `assign` and other synonyms of `edit` (until 2026-12-09) — two words for one action.
+- Rejected: the token's right alone for a role change — leaves the demotion window open for the one action that
+  changes who holds rights.
 - Revisit when: the permission list reaches hundreds (header size) — then the token carries role + plan
   and services cache the map from `auth`; routes do not change.
-- Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07
+- Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07; #55, 2026-11-22; #54, 2026-12-09
 
 ## Access tokens are signed with ES256; only `auth` holds the private key, verifiers only the public one
 - `auth` signs (`AccessTokenSignerPort`, `JWTAccessTokenSigner` in `auth/infra`, which other domains may not
@@ -44,26 +56,6 @@
   signing key into Postgres and Grafana, where a database superuser reads it via `COPY … FROM PROGRAM 'env'`.
 - Revisit when: PyJWT and Centrifugo support ML-DSA.
 - Source: asymmetric access tokens (#92), 2026-12-11; compose env scope, PR #276, 2026-12-12
-
-## A permission is named `<domain>.<resource>.<action>`; the member name is the value upper-cased
-- `media.config.edit` → `MEDIA_CONFIG_EDIT`, `auth.accounts.read` → `AUTH_ACCOUNTS_READ`. The domain is
-  the one that owns the data the route serves.
-- Why: the owning domain is visible both in code and in the token; one form for every permission.
-- Rejected: `auth.account_read` — a second spelling (underscore) beside the dotted form.
-- Rejected: a name without the domain (`accounts.read`) — the owner of the permission is not visible.
-- The action is `read` or `edit`; a change of any kind is `edit` (`auth.roles.edit`).
-- Rejected: `assign` and other synonyms of `edit` (until 2026-12-09) — two words for one action.
-- Source: admin account emails (#55), 2026-11-22; action vocabulary (#54), 2026-12-09
-
-## A role change re-checks the actor's current role in the database, not only the token
-- `AccountService.update_account_role` locks the actor's row and expands its stored role and plan; without
-  `auth.roles.edit` there it answers 403 `permission_required`, a deleted actor too. With the own-role ban
-  and both rows locked in id order, role changes never leave zero admins.
-- Why: a right in the token outlives a demotion until the access token expires; in that window a demoted
-  admin could still demote the remaining admins.
-- Rejected: the token's right alone, like every other guarded route — leaves that window open for the one
-  action that changes who holds rights.
-- Source: admin role change (#54), 2026-12-09
 
 ## The `user` role has an empty permission set
 - Login grants the base access (ownership checks cut off other people's rows); the maps list only what

@@ -31,12 +31,11 @@ Out of scope:
 
 `index.css` holds **two layers**, and the split is not cosmetic:
 
-1. **Palette** — named for WHAT it is: `--ink`, `--ink-2`, `--ink-deep`, `--ink-on-dark`,
-   `--sun`, `--sun-deep`, `--glow`, `--on-sun`, `--sky`, `--sky-bright`, `--muted-on-dark`.
-   Plus channel variants `--<name>-rgb` for translucent derivatives.
-2. **Semantic** — named for WHY: `--surface`, `--surface-2`, `--surface-card`,
-   `--text`, `--text-muted`, `--text-stamp`, `--text-error`, `--hairline`, `--accent`,
-   `--accent-deep`, `--on-accent`.
+1. **Palette** — named for WHAT it is (`--ink`, `--sun`), plus channel variants `--<name>-rgb` for
+   translucent derivatives.
+2. **Semantic** — named for WHY (`--surface`, `--text-error`).
+
+Read which token belongs to which layer from `:root`.
 
 **UI uses the semantic layer only.** Referencing the palette directly from a component
 (`color: var(--ink-on-dark)` instead of `var(--text)`) is a violation: a name by color does not say

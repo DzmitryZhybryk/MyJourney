@@ -2,7 +2,9 @@
 
 Counts only what lives in this repo. `CLAUDE.md`, rules without `paths:` and skill descriptions
 load at session start; a rule with `paths:` joins the first time Claude touches a matching file
-and stays for the rest of the session. Run from the repo root: `make context-budget`.
+and stays for the rest of the session. An area is measured by its heaviest file; a session that
+touches several loads the union of their rules, which can be more. Run from the repo root:
+`make context-budget`.
 """
 
 import re
@@ -10,15 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-# Any file of the area works as the sample: rules are matched against it by their `paths:` globs.
-AREAS: dict[str, tuple[str | None, int]] = {
-    "session start": (None, 20_500),
-    "backend app": ("backend/app/journeys/application/services/journey.py", 58_300),
-    "backend shared": ("backend/app/shared/infra/di/registry.py", 61_000),
-    "backend tests": ("backend/tests/unit/journeys/application/test_journey_service.py", 33_000),
-    "frontend src": ("frontend/src/pages/journeys/JourneyForm.tsx", 31_000),
-    "frontend tests": ("frontend/src/pages/journeys/JourneyForm.test.tsx", 42_000),
-}
+SESSION_START_BUDGET = 20_500
 CANON_DIR = Path.home() / ".claude" / "optional"
 OVER_BUDGET_STEPS = """Over budget. In this order:
   1. Read every unmarked file listed above, largest first, including files this change did not
@@ -34,6 +28,29 @@ class Rule:
     name: str
     size: int
     globs: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Area:
+    budget: int
+    include: tuple[str, ...]
+    exclude: tuple[str, ...] = ()
+
+
+AREAS: dict[str, Area] = {
+    "backend app": Area(budget=58_300, include=("backend/app/**/*",), exclude=("backend/app/shared/**",)),
+    "backend shared": Area(budget=61_000, include=("backend/app/shared/**/*",)),
+    "backend tests": Area(budget=38_000, include=("backend/tests/**/*",)),
+    "frontend src": Area(
+        budget=31_000,
+        include=("frontend/src/**/*",),
+        exclude=("frontend/src/**/*.test.*", "frontend/src/test/**"),
+    ),
+    "frontend tests": Area(
+        budget=42_000,
+        include=("frontend/src/**/*.test.*", "frontend/src/test/**/*", "frontend/e2e/**/*"),
+    ),
+}
 
 
 def read_globs(text: str) -> tuple[str, ...]:
@@ -62,42 +79,63 @@ def is_canon_copy(name: str) -> bool:
     return relative is not None and (CANON_DIR / relative).is_file()
 
 
-def matching_rules(*, sample: str, rules: tuple[Rule, ...]) -> dict[str, int]:
-    path = PurePosixPath(sample)
+def matching_rules(*, path: PurePosixPath, rules: tuple[Rule, ...]) -> dict[str, int]:
     return {rule.name: rule.size for rule in rules if any(path.full_match(glob) for glob in rule.globs)}
+
+
+def area_files(*, root: Path, area: Area) -> tuple[PurePosixPath, ...]:
+    found = {
+        PurePosixPath(path.relative_to(root))
+        for glob in area.include
+        for path in root.glob(glob)
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    return tuple(sorted(path for path in found if not any(path.full_match(glob) for glob in area.exclude)))
 
 
 def report(line: str) -> None:
     sys.stdout.write(f"{line}\n")
 
 
+def report_area(*, name: str, files: dict[str, int], budget: int, heaviest: str) -> bool:
+    total = sum(files.values())
+    report(f"  {name:<15} {total:>7,} / {budget:,} B{heaviest}")
+    if total <= budget:
+        return True
+
+    report(f"      over by {total - budget:,} B")
+    for file_name, size in sorted(files.items(), key=lambda item: -item[1]):
+        marker = "  [canon copy: trim in ~/.claude/optional, not here]" if is_canon_copy(file_name) else ""
+        report(f"      {size:>7,}  {file_name}{marker}")
+
+    return False
+
+
 def main() -> int:
     root = Path.cwd()
     rules = load_rules(root)
     start = session_start_files(root=root, rules=rules)
-    is_failed = False
+    is_passed = report_area(name="session start", files=start, budget=SESSION_START_BUDGET, heaviest="")
 
-    for area, (sample, budget) in AREAS.items():
-        matched = {} if sample is None else matching_rules(sample=sample, rules=rules)
-        if sample is not None and not matched:
-            report(f"  {area}: no rule matches {sample} — the sample or the frontmatter parsing is broken")
-            is_failed = True
+    for name, area in AREAS.items():
+        loaded = {path: matching_rules(path=path, rules=rules) for path in area_files(root=root, area=area)}
+        if not any(loaded.values()):
+            report(f"  {name}: no rule matches any file — the area globs or the frontmatter parsing is broken")
+            is_passed = False
             continue
 
-        files = start | matched
-        total = sum(files.values())
-        report(f"  {area:<15} {total:>7,} / {budget:,} B")
-        if total > budget:
-            is_failed = True
-            report(f"      over by {total - budget:,} B")
-            for name, size in sorted(files.items(), key=lambda item: -item[1]):
-                marker = "  [canon copy: trim in ~/.claude/optional, not here]" if is_canon_copy(name) else ""
-                report(f"      {size:>7,}  {name}{marker}")
+        heaviest = max(loaded, key=lambda path: sum(loaded[path].values()))
+        is_passed &= report_area(
+            name=name,
+            files=start | loaded[heaviest],
+            budget=area.budget,
+            heaviest=f"  ({heaviest})",
+        )
 
-    if is_failed:
+    if not is_passed:
         report(OVER_BUDGET_STEPS)
 
-    return 1 if is_failed else 0
+    return 0 if is_passed else 1
 
 
 if __name__ == "__main__":

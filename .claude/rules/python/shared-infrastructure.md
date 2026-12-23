@@ -8,7 +8,8 @@ paths:
 
 `shared/` is sliced by **vertical**: each technical integration is a self-contained package.
 Before writing DB access, an HTTP client, email, background tasks, events between modules, JWT,
-hashing, pagination, manual ordering, logging, tracing or an exception base, reuse what is there.
+hashing, pagination, manual ordering, logging, tracing, an exception base, operator-edited config
+(`versioned_config/`) or a signal to the browser (`infra/centrifugo/`), reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
   a pool-owning component to copy from — `infra/db/postgres/component.py`.

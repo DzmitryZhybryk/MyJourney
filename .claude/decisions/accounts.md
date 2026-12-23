@@ -11,8 +11,7 @@
 - Source: PR #146, 2026-10-07
 
 ## A valid token whose account no longer exists gets 401 `auth.account_not_found`
-- Why: the token identifies nobody. On 401 the frontend's refresh fails (refresh tokens cascade
-  with the credentials) and it logs out; `SESSION_INVALID_CODES` needs no change.
+- Why: the token identifies nobody. On 401 the frontend's refresh fails and it logs out.
 - Rejected: 404 `auth.user_credentials_not_found` (until 2026-10-12) — not a session-ending code,
   so a frontend consumer would keep the dead session.
 - Source: PR #146, 2026-10-12
@@ -31,17 +30,23 @@
   transaction, plus monitoring of failed jobs. Never a saga.
 - Source: 2026-06-13
 
-## A resend sends the same one-time code while it is live and extends its expiry
+## A resend sends the same live one-time code; after exhausted attempts a new one waits until it expires
 - A live code with attempts left is re-sent and its TTL restarts from this send; an expired one is
   burned and replaced. The resend cooldown counts from `last_sent_at`.
-- Why: email arrives late or out of order (our retry queue, the mail path itself). With one code per
-  challenge every letter in the inbox carries a working code. Industry model: Twilio Verify.
+- With the attempts exhausted, both send-verification and verify answer 429
+  `auth.challenge_attempts_exceeded` with `details.retry_after_seconds`; that check runs before the
+  cooldown.
+- Why: email arrives late or out of order (our retry queue, the mail path itself), and with one code
+  per challenge every letter in the inbox carries a working code (industry model: Twilio Verify). A
+  resend after exhaustion would hand out fresh attempts and bypass the limit.
 - Rejected: a new code on every resend (until 2026-11-03) — a delayed letter carries a burned code,
   and entering it costs an attempt on the new one.
 - Rejected: several live codes per challenge (Okta) — breaks the one-active-challenge index, one
   check per live code on every attempt, guessing odds multiply by the number of codes.
 - Rejected: fixing only our queue (the task checks the challenge before sending, cancel the pending
   job, skip the resend while a job is in flight) — leaves delays outside our queue.
+- Rejected: a new code right after exhaustion (until 2026-11-03) — five guesses per minute.
+- Rejected: the `Retry-After` header — the frontend's `ApiError` reads only the body.
 - Source: stale verification code (#43), 2026-11-03
 
 ## One-time codes are stored encrypted, not hashed
@@ -52,17 +57,9 @@
 - Rejected: Argon2 hash (until 2026-11-03) — cannot resend the same code.
 - Rejected: plain text — fine for email verification alone, wrong for future payment or 2FA codes
   in the same table.
-- Rejected: AES-GCM / ChaCha20 from `cryptography.hazmat` — nonce uniqueness is on us; PyNaCl,
-  pycryptodome, Tink — nothing gained over `cryptography`, or heavier.
+- Rejected: other primitives or libraries (AES-GCM/ChaCha20 from `hazmat`, PyNaCl, pycryptodome,
+  Tink) — nonce uniqueness on us, or nothing gained over `cryptography`.
 - Revisit when: the key needs rotation — `MultiFernet` with the old and new key.
-- Source: stale verification code (#43), 2026-11-03
-
-## After exhausted attempts a new code waits until the old one expires
-- Both send-verification and verify answer 429 `auth.challenge_attempts_exceeded` with
-  `details.retry_after_seconds`; the exhausted check runs before the cooldown.
-- Why: otherwise a resend hands out fresh attempts and the attempt limit is bypassed.
-- Rejected: a new code right after exhaustion (until 2026-11-03) — five guesses per minute.
-- Rejected: the `Retry-After` header — the frontend's `ApiError` reads only the body.
 - Source: stale verification code (#43), 2026-11-03
 
 ## There is no generic `user_preferences` table
@@ -85,7 +82,7 @@
 ## The first admin is made by a one-off script; every later role change goes through the admin UI
 - Register through the UI, then `make set-admin-role email=…` / `make prod-set-admin-role email=…`
   (`app/auth/scripts/set_admin_role.py`). The script only grants admin and refuses once any admin
-  exists. It uses no application code: raw SQL and shared settings only.
+  exists. It calls no use case or repository: raw SQL over the credentials table.
 - Why: bootstrap is a one-time act and should not live in a product flow or bypass registration.
 - Rejected: `ADMIN_EMAIL` granting the role on email verification — bootstrap logic living forever in a
   product flow.
@@ -105,19 +102,17 @@
 - Rejected: the enum in `shared/enums.py` or in the event contract — same reason.
 - Source: PR #241, 2026-11-23
 
-## An admin cannot change their own role
-- 403 `auth.own_role_change_forbidden`, checked before any read; the SPA shows the own row as text.
-- Why: the last admin cannot demote themselves, and recovery from zero admins is psql only.
-- Rejected: allowing a self-change — why not recorded.
-- Source: admin role change (#54), 2026-12-09
-
-## Which role may become which is a map over the target's current role
+## Which role may become which is a map over the target's current role; nobody changes their own
 - `ROLE_TRANSITIONS` in `auth/domain/role_transitions.py`, checked by `UserCredentialsEntity.change_role`
   (409 `auth.role_transition_forbidden`). The same map reaches the SPA as `roleTransitions` in
   `account-options`; the role menu offers only those.
-- Why: the owner wants the rule fixed before more roles exist, as data rather than branches.
+- A change of one's own role is 403 `auth.own_role_change_forbidden`, checked before any read; the SPA
+  shows the own row as text.
+- Why: the owner wants the rule fixed before more roles exist, as data rather than branches. The last
+  admin cannot demote themselves, and recovery from zero admins is psql only.
 - Rejected: checking the actor's authority (which roles it may grant) — why not recorded; today only
   `admin` holds `auth.roles.edit`.
+- Rejected: allowing a self-change — why not recorded.
 - Revisit when: a role holding `auth.roles.edit` without every right of the roles it could grant appears —
   escalation then needs the actor's authority too.
 - Source: admin role change (#54), 2026-12-09
@@ -131,10 +126,8 @@
 ## A login is one row in `auth.auth_sessions`; a replayed refresh token outside the reuse window, or a logout, ends only that session
 - Why: one browser's stale cookie (a racing tab, an old build) logged the user out on every device. Tokens are
   one-time and belong to a session; replay and logout revoke the session row and answer as before (401, 204).
-- Logout and refresh lock the session row (`find_auth_session_by_id_for_update`): a logout with a stale cookie
-  and a refresh with the current one hold different tokens, and the refresh rewrites every session column.
-- A replay logs `auth.refresh_token.reused` with match flags only, no raw IP or user agent: the request log
-  line carries the client IP, joined by `trace_id`.
+- Logout and refresh lock the session row: a logout with a stale cookie and a refresh with the current one
+  hold different tokens, and the refresh rewrites every session column.
 - Rejected: revoking every session of the user on replay (until 2026-12-16) — one stale cookie logged out
   every device.
 - Rejected: a session id on `refresh_tokens` with no session row (a token family) — revoking is a bulk UPDATE,
@@ -147,12 +140,6 @@
 - Why: a response lost after the rotation committed (timeout, dropped connection, 5xx) leaves the browser
   with a cookie the backend has already used; without a window its retry ended the session. Auth0 (reuse
   interval) and Okta (grace period) do the same; RFC 9700 asks only that a replay outside it revoke.
-- Forgiven only when all hold: window > 0, the replayed token is the session's most recently used one, no
-  more than the window since its `used_at`, the session is live, the user agent equals the one recorded from
-  the request that used the token (`used_user_agent`). The IP is logged (`ip_address_matches`), never a
-  condition.
-- A forgiven replay branches: the successor already issued stays valid, `used_at` keeps the first use, the
-  session is prolonged, and it logs `auth.refresh_token.reuse_forgiven` at info.
 - The window is `refresh_token.reuse_window_seconds` in the versioned `auth` config: seed 30, admin limits
   0..60, 0 turns it off. It covers two client waits for `/refresh/`, the aborted request and its retry;
   shorter, a lost response is a re-login again. `POSTGRES_POOL_TIMEOUT` stays below one wait, so a request

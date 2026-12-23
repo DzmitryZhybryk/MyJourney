@@ -25,7 +25,8 @@ application/
 ├── schemas/            inbound to the use case — split by ROLE
 │   ├── commands.py     *Command
 │   ├── results.py      *Result and the items nested in them
-│   └── metadata.py     *Metadata — only where the domain has one
+│   ├── metadata.py     *Metadata — only where the domain has one
+│   └── signals.py      signals to the user's browser — only where the domain sends any
 ├── ports/              outbound from the use case — split by PORT
 │   ├── <port>.py       one Protocol plus every type it declares
 │   ├── tasks.py        names of tasks the domain defers — only where it defers any

@@ -24,7 +24,9 @@ A name `__table_args__` spells out comes from a class attribute of the model, de
 check constraint, where `<NAME>` is the database name without its `ix_<table>_` / `ck_<table>_`
 prefix, upper-cased (`EMAIL_LOWER_INDEX_NAME = "ix_user_credentials_email_lower"`). Code that
 recognises the object by name — a repository turning a unique violation into a domain error — reads
-the attribute (`UserCredentials.EMAIL_LOWER_INDEX_NAME`), never a copy of the string. A name the
+the attribute (`UserCredentials.EMAIL_LOWER_INDEX_NAME`), never a copy of the string. It is a class
+attribute on every model that spells a name out, read by code or not — never a module constant,
+where identical suffixes of two models lose their owner. A name the
 metadata's naming convention derives (`index=True`) or Postgres generates (`unique=True` on a
 column) stays implicit.
 

@@ -12,7 +12,7 @@ or validation errors.
 
 ## Style
 
-- Plain red text, medium weight: `<Text size="sm" c="red" fw={500}>`, or Mantine's field error via
+- Plain red text, medium weight: `<Text size="sm" c="var(--text-error)" fw={500}>`, or Mantine's field error via
   `form.setFieldError` (weight is set globally in `index.css`). No background, no border, no icon.
   Emphasis comes from color and weight, not size.
 - The input itself stays neutral: no red border, placeholder or icon. Only the message below it is

@@ -9,6 +9,7 @@ from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
 
+from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.domain.entities import (
     AuthConfigEntity,
     AuthSessionEntity,
@@ -43,6 +44,7 @@ MOSCOW_CITY_ID: Final[UUID] = UUID("00000000-0000-0000-0000-000000000001")
 LONDON_CITY_ID: Final[UUID] = UUID("00000000-0000-0000-0000-000000000002")
 ADMIN_ID: Final[UUID] = UUID("00000000-0000-0000-0000-0000000000ad")
 TARGET_ACCOUNT_ID: Final[UUID] = UUID("00000000-0000-0000-0000-0000000000ff")
+CLIENT_METADATA: Final[ClientMetadata] = ClientMetadata(ip_address="1.2.3.4", user_agent="UA")
 MOSCOW_POINT: Final[GeoPoint] = GeoPoint(
     city_id=MOSCOW_CITY_ID, country_code="RU", latitude=_MOSCOW_LAT, longitude=_MOSCOW_LNG
 )

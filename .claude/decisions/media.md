@@ -14,7 +14,7 @@
 - Rejected: one instance with the bucket passed per call as an enum — any service can address any bucket.
 - Rejected: `PrivateS3ObjectStorage` / `PublicS3ObjectStorage` implementation subclasses — the S3 requests are
   identical; the split belongs in the contract, not in the adapter. The public URL is not a storage concern: a
-  separate URL builder owns it, so a Cloudflare Worker can later replace it.
+  separate URL builder is to own it (not built yet), so a Cloudflare Worker can later replace it.
 - Revisit when: a second bucket with the same role appears — then one role port has two instances again.
 - Source: plan media-storage-adapter (#27), 2026-10-30
 
@@ -49,8 +49,7 @@
 - `head_object` answers `None` and `get_object` raises `ObjectNotFoundError` on a 404, whatever its error code.
 - Why: a HEAD response has no body, so a missing bucket and a missing object look the same there; GET follows the
   same rule so that "no object" means one thing across the port. A missing bucket is a configuration fault, not a
-  case a use case branches on. Nothing catches it yet: the bootstrap runs only against emulators and the app never
-  checks its buckets; the HEAD that confirms an upload meets it before any GET does.
+  case a use case branches on.
 - Rejected: telling `NoSuchBucket` from `NoSuchKey` on GET (until 2026-11-02) — protects nothing while HEAD answers
   `None` to a missing bucket.
 - Source: external failure classification (#33), 2026-11-02

@@ -8,10 +8,11 @@
 
 import argparse
 import sys
+from typing import Final
 
 import httpx
 
-_ALREADY_REGISTERED = 409
+_ALREADY_REGISTERED: Final[int] = 409
 
 
 def register_admin_account(*, api_url: str, username: str, email: str, password: str) -> None:

@@ -50,6 +50,7 @@ of them needs goes into its own class.
 |---|---|
 | "Name the output for the data it holds" | A name chosen by taste drifts — `JourneysFeedResponse` beside `ListJourneysCommand`. A derived one needs no choice, and a test can check it |
 | "The fields match — share the type, or copy it" | A shared type leaks a field added for one caller; copies drift silently. A base change shows up in every subclass |
+| "`list_` for a set, or a domain verb for a computation" | Each such boundary is decided case by case and a router ends up mixing verbs: a read is `get_` |
 
 ## One parameter, one role
 

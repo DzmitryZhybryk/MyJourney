@@ -7,6 +7,9 @@ paths:
   - "frontend/data/**"
   - "frontend/src/data/world-countries.topo.json"
   - ".github/workflows/**"
+  - ".github/dependabot.yml"
+  - "frontend/package.json"
+  - "backend/pyproject.toml"
 ---
 
 # Generated artifacts and drift gates

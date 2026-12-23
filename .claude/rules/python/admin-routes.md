@@ -12,6 +12,8 @@ The settled shape is `.claude/decisions/admin.md`; read it before adding or movi
   not a reason to share: the next admin-only field would leak to anonymous clients.
 - An admin route's own `*Request`/`*Response` carry the `Admin` prefix (`AdminGetMediaConfigResponse`).
   Nothing else does: nested schemas, commands and `*Result` describe data another operator role may
-  read tomorrow.
+  read tomorrow. It is a prefix, not an `Admin` suffix (the suffix already names the role), and it is
+  not left to the module path: OpenAPI has no modules, so colliding names reach the SDK as
+  `app__…__X`.
 - Every admin route depends on `PermissionChecker(PermissionEnum.<…>)` — the UI hiding the entry is not
   a check.

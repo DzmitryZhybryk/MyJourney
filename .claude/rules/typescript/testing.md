@@ -67,7 +67,6 @@ rg -n "vi\.stubGlobal|http\.(get|post)" src
 - `async/await`; `await expect(...).rejects.toThrow(...)` for throwing paths; `findBy*` over `getBy*`
   when the DOM updates after an await.
 - Explicit options everywhere, including `getByRole("button", { name: "Sign in" })`.
-- No `any` in tests; oxlint applies to test files like production code.
 - A heavy component's tests split by scenario, `<Module>.<topic>.test.tsx`: Vitest runs files in
   parallel but tests inside one file in sequence, so one slow file sets the wall time. Shared helpers
   for such files live in `src/test/`.

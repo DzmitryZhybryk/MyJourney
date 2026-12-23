@@ -2,6 +2,8 @@
 paths:
   - "backend/app/shared/**"
   - "backend/app/main.py"
+  - "backend/app/worker.py"
+  - "backend/app/*/infra/component.py"
 ---
 # Component lifecycle & composition root (Python)
 
