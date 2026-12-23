@@ -1,9 +1,10 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import type { JourneyFeedEntry } from "../../../api/sdk";
 import { deferred } from "../../../test/deferred";
 import { FEED_JOURNEYS, server } from "../../../test/handlers";
-import { renderAllJourneys } from "../../../test/journeysMap";
+import { recordFeedRequests, renderAllJourneys, waitForFeedAnswer } from "../../../test/journeysMap";
 import { screen, waitFor, within } from "../../../test/render";
 
 const [FIRST_2021, LONDON_TO_PARIS, PARIS_TO_MOSCOW] = FEED_JOURNEYS;
@@ -100,6 +101,33 @@ describe("AllJourneysView — перенос", () => {
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, "animate");
     }
+  });
+
+  it("после переноса перезапрашивается лента с другими фильтрами, и возврат к ней показывает новый порядок", async () => {
+    stackRowsVertically();
+    let journeys: readonly JourneyFeedEntry[] = FEED_JOURNEYS;
+    const requests = recordFeedRequests(() => HttpResponse.json({ items: journeys, nextCursor: null }));
+    server.use(
+      http.post("/v1/journeys/:journeyId/move/", () => {
+        journeys = [FIRST_2021, PARIS_TO_MOSCOW, { ...LONDON_TO_PARIS, traveledYear: 2019 }];
+        return HttpResponse.json({ traveledYear: 2019 });
+      }),
+    );
+    const { user } = renderAllJourneys();
+    await screen.findByRole("region", { name: "2021" });
+    await user.click(screen.getByRole("checkbox", { name: "Water" }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await waitForFeedAnswer();
+
+    await dragLondonToParisDown(user);
+
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(requests[2].has("transportType")).toBe(false);
+    await user.click(screen.getByRole("checkbox", { name: "Water" }));
+    await waitFor(() =>
+      expect(within(screen.getByRole("region", { name: "2019" })).getAllByRole("listitem")).toHaveLength(2),
+    );
+    expect(requests).toHaveLength(3);
   });
 
   it("бэк отказал в переносе — строка возвращается на место сама, не дожидаясь перезапроса ленты", async () => {

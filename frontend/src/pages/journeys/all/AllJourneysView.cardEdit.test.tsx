@@ -1,12 +1,18 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JourneyFeedEntry } from "../../../api/sdk";
 import { pickCity } from "../../../test/addJourney";
 import { deferred } from "../../../test/deferred";
-import { FEED_JOURNEYS, GEO_CITIES, server } from "../../../test/handlers";
-import { openMoscowToLondonCard, renderAllJourneys, serveFeedByYears } from "../../../test/journeysMap";
-import { findMenuItem, screen, waitFor, within } from "../../../test/render";
+import { FEED_JOURNEYS, FEED_YEARS, GEO_CITIES, server } from "../../../test/handlers";
+import { seedJourneyMaps } from "../../../test/journeyCache";
+import {
+  openMoscowToLondonCard,
+  renderAllJourneys,
+  serveFeedByYears,
+  waitForFeedAnswer,
+} from "../../../test/journeysMap";
+import { act, createTestQueryClient, findMenuItem, screen, waitFor, within } from "../../../test/render";
 
 const [MOSCOW, LONDON, PARIS] = GEO_CITIES;
 const [MOSCOW_TO_LONDON] = FEED_JOURNEYS;
@@ -40,6 +46,10 @@ function card(): HTMLElement {
 }
 
 describe("AllJourneysView — правка в карточке поездки", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("транспорт из меню сохраняется сразу: PUT со всей поездкой и «Saved · Undo»", async () => {
     const saves = recordSaves();
     const { user } = await openMoscowToLondonCard();
@@ -227,6 +237,8 @@ describe("AllJourneysView — правка в карточке поездки", 
     screen.getByRole("slider", { name: "From year" }).focus();
     await user.keyboard("{ArrowRight}{ArrowRight}");
     await waitFor(() => expect(screen.queryByRole("region", { name: "2019" })).not.toBeInTheDocument());
+    // Otherwise the first request for these years goes out after the save and hides a missing refetch.
+    await waitForFeedAnswer();
     await user.click(await screen.findByRole("link", { name: /Moscow to London/u }));
     await screen.findByRole("heading", { level: 1, name: "Moscow to London" });
 
@@ -239,6 +251,47 @@ describe("AllJourneysView — правка в карточке поездки", 
     );
     expect(screen.getByRole("heading", { level: 1, name: "Moscow to London" })).toBeInTheDocument();
     expect(within(card()).getByRole("button", { name: "2019" })).toBeInTheDocument();
+  });
+
+  it("сохранение помечает устаревшими карты и глобус и перезапрашивает годы", async () => {
+    let yearsRequests = 0;
+    server.use(
+      http.get("/v1/journeys/years/", () => {
+        yearsRequests += 1;
+        return HttpResponse.json({ years: FEED_YEARS });
+      }),
+    );
+    const queryClient = createTestQueryClient();
+    const mapKeys = seedJourneyMaps(queryClient);
+    const { user } = await openMoscowToLondonCard(queryClient);
+    expect(yearsRequests).toBe(1);
+
+    await user.click(within(card()).getByRole("button", { name: "Air" }));
+    await user.click(await findMenuItem("Water"));
+
+    await waitFor(() => expect(yearsRequests).toBe(2));
+    expect(mapKeys.filter((key) => !queryClient.getQueryState(key)?.isInvalidated)).toEqual([]);
+  });
+
+  it("«Saved · Undo» гаснет через пять секунд, сохранённое значение остаётся", async () => {
+    // Real time keeps flowing (`shouldAdvanceTime`): userEvent, MSW and waitFor use the same timers.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const { user } = await openMoscowToLondonCard();
+    await user.click(within(card()).getByRole("button", { name: "Air" }));
+    await user.click(await findMenuItem("Water"));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(within(card()).getByRole("button", { name: "Water" })).toBeInTheDocument();
   });
 
   it("поездку удалили в другом месте — сохранение говорит об этом, значение прежнее", async () => {

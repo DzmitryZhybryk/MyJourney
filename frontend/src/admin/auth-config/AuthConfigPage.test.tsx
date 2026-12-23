@@ -132,6 +132,51 @@ describe("AuthConfigPage", () => {
     expect(screen.getByRole("button", { name: "Entry attempts: 5" })).toBeInTheDocument();
   });
 
+  it("после сохранения загружает новую версию, и следующее сохранение уходит уже с ней", async () => {
+    let latest = TEST_AUTH_CONFIG;
+    const editedVersions: number[] = [];
+    server.use(
+      http.get("/v1/admin/auth/config/", () => HttpResponse.json(latest)),
+      http.put("/v1/admin/auth/config/", async ({ request }) => {
+        const { editedVersion, snapshot } = (await request.json()) as AdminUpdateAuthConfigRequest;
+        editedVersions.push(editedVersion);
+        latest = { ...latest, version: editedVersion + 1, snapshot };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}4");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Entry attempts: 4" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}3");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(editedVersions).toEqual([1, 2]));
+  });
+
+  it.each([
+    {
+      failure: "500",
+      respond: () => HttpResponse.json({ code: "internal", message: "x" }, { status: 500 }),
+      text: "Something went wrong. Please try again.",
+    },
+    { failure: "сбой сети", respond: () => HttpResponse.error(), text: "Network error. Please try again." },
+  ])("не сохранилось ($failure) — показывает ошибку и оставляет черновик", async ({ respond, text }) => {
+    server.use(http.put("/v1/admin/auth/config/", respond));
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}4");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByRole("button", { name: "Entry attempts: 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
   it("если конфиг не загрузился, просит обновить страницу", async () => {
     server.use(
       http.get("/v1/admin/auth/config/", () => HttpResponse.json({ code: "internal", message: "x" }, { status: 500 })),

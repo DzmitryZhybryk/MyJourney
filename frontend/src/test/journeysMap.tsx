@@ -1,6 +1,8 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { useMemo, useRef, type ReactElement } from "react";
 import { Link, Outlet, Route, Routes } from "react-router";
+import { expect } from "vitest";
 
 import type { JourneyFeedEntry } from "../api/sdk";
 import { AllJourneysView } from "../pages/journeys/all/AllJourneysView";
@@ -8,7 +10,7 @@ import type { JourneysOutletContext } from "../pages/journeys/JourneysLayout";
 import { JourneysMapHost } from "../pages/journeys/map/JourneysMapHost";
 import { JourneysMapSceneProvider } from "../pages/journeys/map/JourneysMapSceneProvider";
 import { FEED_JOURNEYS, server } from "./handlers";
-import { renderWithProviders, screen, within } from "./render";
+import { renderWithProviders, screen, waitFor, within } from "./render";
 
 /** Replaces the feed with `respond` and records each request's query, so the test sees which filters went out. */
 export function recordFeedRequests(
@@ -72,21 +74,33 @@ function JourneysMapShell({ paths }: { paths: readonly string[] }) {
  * The feed tab alone, as its scenario-split test files render it, with its card route (as in
  * App.tsx); `route` opens a journey card by its address.
  */
-export function renderAllJourneys(route = "/journeys/all") {
-  return renderJourneysTabs([{ path: "/journeys/all/:journeyId?", element: <AllJourneysView /> }], route);
+export function renderAllJourneys(route = "/journeys/all", queryClient?: QueryClient) {
+  return renderJourneysTabs([{ path: "/journeys/all/:journeyId?", element: <AllJourneysView /> }], route, queryClient);
 }
 
 /** Opens the feed, then the Moscow -> London card (`FEED_JOURNEYS[0]`) by clicking its row. */
-export async function openMoscowToLondonCard() {
-  const rendered = renderAllJourneys();
+export async function openMoscowToLondonCard(queryClient?: QueryClient) {
+  const rendered = renderAllJourneys(undefined, queryClient);
   const year2021 = await screen.findByRole("region", { name: "2021" });
   await rendered.user.click(await within(year2021).findByRole("link", { name: /Moscow to London/u }));
   await screen.findByRole("heading", { level: 1, name: "Moscow to London" });
   return rendered;
 }
 
+/**
+ * Waits until the rows on screen are the server's answer for the current filters. Until then they are a
+ * client-side selection that cannot be dragged, and the filtered request may not even have been sent.
+ */
+export async function waitForFeedAnswer(): Promise<void> {
+  await waitFor(() => {
+    for (const handle of screen.getAllByRole("button", { name: "Drag to reorder" })) {
+      expect(handle).toBeEnabled();
+    }
+  });
+}
+
 /** Renders Journeys tabs under the shared map, starting at `route` (the first tab by default). */
-export function renderJourneysTabs(tabs: readonly JourneysTab[], route = tabs[0].path) {
+export function renderJourneysTabs(tabs: readonly JourneysTab[], route = tabs[0].path, queryClient?: QueryClient) {
   return renderWithProviders(
     <Routes>
       <Route element={<JourneysMapShell paths={tabs.map((tab) => tab.path)} />}>
@@ -95,6 +109,6 @@ export function renderJourneysTabs(tabs: readonly JourneysTab[], route = tabs[0]
         ))}
       </Route>
     </Routes>,
-    { route },
+    { route, queryClient },
   );
 }

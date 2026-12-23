@@ -48,7 +48,8 @@ describe("AddJourneyPage — ошибки бэка", () => {
 
     await submitMoscowToLondon(user);
 
-    expect(await screen.findByText("The travel year can't be in the future")).toBeInTheDocument();
+    const yearError = await screen.findByText("The travel year can't be in the future");
+    expect(screen.getByPlaceholderText("Select year")).toHaveAccessibleDescription(yearError.textContent ?? "");
     expect(screen.queryByText("journeys-landing")).not.toBeInTheDocument();
   });
 
