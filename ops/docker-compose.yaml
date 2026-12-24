@@ -126,8 +126,9 @@ services:
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+    # Только loopback, в отличие от портов выше: у Kafka и её UI нет пароля.
     ports:
-      - "9094:9094"
+      - "127.0.0.1:9094:9094"
     volumes:
       - kafka_data:/var/lib/kafka/data
     restart: unless-stopped
@@ -143,7 +144,7 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
       LOGGING_LEVEL_ROOT: warn
     ports:
-      - "8070:8080"
+      - "127.0.0.1:8070:8080"
     mem_limit: 512m
     depends_on:
       kafka:
