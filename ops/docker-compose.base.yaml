@@ -77,3 +77,31 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
+
+  # Один узел: broker и controller в одном процессе. Любая переменная KAFKA_* отключает конфиг образа
+  # целиком, поэтому набор здесь полный: без одной из них брокер не стартует или берёт умолчание для кластера.
+  kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Умолчания рассчитаны на три брокера: на одном служебные топики не создаются, и чтение группой зависает.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG4J_ROOT_LOGLEVEL: WARN
+      # Связан с mem_limit: сверх heap JVM занимает ещё 100–200 МБ, запас нужен, иначе контейнер убивает OOM.
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

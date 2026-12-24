@@ -3,7 +3,7 @@ name: myjourney
 # ─────────────────────────────────────────────────────────────────────────────
 # ПРОД-стек, override поверх docker-compose.base.yaml. Отличия от dev:
 #   • образы pull'ятся из GHCR (build оставлен для локальной сборки/отладки);
-#   • НЕТ проброса портов у внутренних сервисов (postgres/loki/grafana/app/frontend/centrifugo) —
+#   • НЕТ проброса портов у внутренних сервисов (postgres/kafka/loki/grafana/app/frontend/centrifugo) —
 #     наружу торчит только Caddy (80/443). ВАЖНО: docker `ports:` обходит ufw, поэтому
 #     единственная публичная точка входа — Caddy;
 #   • app/worker/frontend на prod-таргете `final` (без volume-mount и --reload).
@@ -112,6 +112,15 @@ services:
       - default
     logging: *default-logging
 
+  kafka:
+    container_name: myjourney_kafka
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    restart: unless-stopped
+    networks:
+      - default
+    logging: *default-logging
+
   myjourney_pg:
     container_name: myjourney_pg
     volumes:
@@ -200,6 +209,7 @@ services:
 
 volumes:
   pg_data:
+  kafka_data:
   pg_backups:
   loki_data:
   alloy_data:

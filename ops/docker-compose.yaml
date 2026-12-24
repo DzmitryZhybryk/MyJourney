@@ -118,6 +118,41 @@ services:
       - default
     logging: *default-logging
 
+  # Второй адрес — для клиентов на хосте: после подключения брокер отправляет клиента на свой
+  # advertised-адрес, а имя kafka резолвится только внутри docker-сети.
+  kafka:
+    container_name: myjourney_kafka
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+    ports:
+      - "9094:9094"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    restart: unless-stopped
+    networks:
+      - default
+    logging: *default-logging
+
+  kafka_ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1@sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
+    container_name: myjourney_kafka_ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: myjourney
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      LOGGING_LEVEL_ROOT: warn
+    ports:
+      - "8070:8080"
+    mem_limit: 512m
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - default
+    logging: *default-logging
+
   myjourney_pg:
     container_name: myjourney_pg
     ports:
@@ -183,6 +218,7 @@ services:
 
 volumes:
   pg_data:
+  kafka_data:
   s3_data:
   loki_data:
   alloy_data:

@@ -63,6 +63,13 @@ procrastinate: у него событие — `procrastinate.<действие>`
 - `client command error` с `error: token expired` — токен протух;
 - `request Origin is not authorized` — страница не из `client.allowed_origins` своего стека.
 
+## Строки Kafka
+
+Контейнер `myjourney_kafka` пишет обычный текст, а не JSON: метки `level` у его строк нет, уровень ищется в тексте.
+Пишутся только `WARN` и выше (`KAFKA_LOG4J_ROOT_LOGLEVEL` в `ops/docker-compose.base.yaml`): на `INFO` один старт даёт
+больше двух тысяч строк. Ещё при каждом старте есть полтора десятка строк от образа и JVM; `[error][cds]` среди них — не
+сбой: JVM сообщает, что загрузит классы без ускорения.
+
 ## Частые запросы (LogQL, Grafana → Explore → Loki)
 
 ```logql
@@ -98,6 +105,9 @@ procrastinate: у него событие — `procrastinate.<действие>`
 
 # Отказы в подключении к Centrifugo (уровень info — в запрос выше не попадают)
 {container="myjourney_centrifugo"} |~ "invalid connection token|token expired|request Origin is not authorized"
+
+# Сбои Kafka
+{container="myjourney_kafka"} |~ " (WARN|ERROR|FATAL) "
 ```
 
 ## Без Grafana
