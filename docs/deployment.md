@@ -21,9 +21,11 @@
   `/connection/websocket`: HTTP API (публикация по ключу `CENTRIFUGO_HTTP_API_KEY`) и `/health` Caddy не проксирует.
 - **Centrifugo** (`ops/centrifugo/config.json`) держит постоянные соединения браузеров. Подключение проверяет сам,
   по access-токену и открытому ключу `JWT_PUBLIC_KEY`, без запроса к бэкенду.
-- **Kafka** работает одним узлом, данные — в томе `kafka_data`. Подключение без пароля, поэтому порт 9092 нельзя
-  публиковать через `ports:`. Топики сами не создаются: запись в несуществующий топик заканчивается ошибкой.
-  В деве есть адрес для программ на хосте (`localhost:9094`) и UI (`http://localhost:8070`), в проде их нет.
+- **Kafka** работает одним узлом, данные — в томе `kafka_data`. Вход по паролю: пользователь `myjourney`, пароль —
+  `KAFKA_PASSWORD` из `.env` (`SASL_PLAINTEXT`, механизм `PLAIN`). Пароль и сообщения идут без шифрования, поэтому
+  порт 9092 нельзя публиковать через `ports:`. Клиент без пароля получает не отказ, а таймаут. Топики сами не
+  создаются: запись в несуществующий топик заканчивается ошибкой. В деве есть адрес для программ на хосте
+  (`localhost:9094`, пароль тот же) и UI (`http://localhost:8070`, без пароля), в проде их нет.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
 - Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
@@ -103,7 +105,7 @@ cp .env.example .env
 make jwt-keys >> .env     # -> JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (пара ES256, сразу в .env)
 openssl rand -base64 32 | tr '+/' '-_'   # -> CHALLENGE_CODE_ENCRYPTION_KEY
 openssl rand -base64 32   # -> POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD
-openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY
+openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY, KAFKA_PASSWORD (каждому свой)
 ```
 
 Обязательно проставь: `ENVIRONMENT=production`, `RELOAD=` (пусто), `POSTGRES_ECHO=false`,

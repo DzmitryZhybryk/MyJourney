@@ -32,8 +32,8 @@ networks:
     name: myjourney-network
     external: true
 
-# Порты публикуются только на 127.0.0.1: без адреса docker открывает порт всей локальной сети, а у Loki, Kafka и
-# её UI нет пароля.
+# Порты публикуются только на 127.0.0.1: без адреса docker открывает порт всей локальной сети, а у Loki и Kafka UI
+# нет пароля.
 services:
 
   myjourney_migrate:
@@ -125,9 +125,12 @@ services:
   kafka:
     container_name: myjourney_kafka
     environment:
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://localhost:9093,HOST://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:SASL_PLAINTEXT
+      KAFKA_LISTENER_NAME_HOST_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        user_myjourney="${KAFKA_PASSWORD:?}";
     ports:
       - "127.0.0.1:9094:9094"
     volumes:
@@ -143,6 +146,11 @@ services:
     environment:
       KAFKA_CLUSTERS_0_NAME: myjourney
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM: PLAIN
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="myjourney" password="${KAFKA_PASSWORD:?}";
       LOGGING_LEVEL_ROOT: warn
     ports:
       - "127.0.0.1:8070:8080"
