@@ -21,9 +21,18 @@
   transaction; only the composition root (`app/composition/events.py`) knows the subscribers.
 - Why: the writer must not know its readers, and the event must commit or roll back with the change.
 - Rejected: a synchronous call in the writer's transaction — the writer would know every reader.
-- Rejected: RabbitMQ — not a tool for projections.
-- Revisit when: #113 is built — Kafka/Redpanda behind the same ports, decided 2026-12-22.
+- Revisit when: events move to Kafka behind the same ports (next entry), decided 2026-12-22.
 - Source: PR #241, 2026-11-23
+
+## The event broker is Apache Kafka, one node
+- Why: it is a log, not a queue. An event stays after it is read, so a new subscriber starts from the
+  beginning of a topic and a projection can be rebuilt by rereading it; compaction keeps the last event per
+  key, and our events carry the full public state. The owner also wants the industry standard.
+- Rejected: Redpanda — same protocol and clients, but the memory it saves is not worth leaving the industry
+  standard, and its licence is not open source.
+- Rejected: RabbitMQ — a queue, and procrastinate already is one, inside the writer's transaction. A new
+  subscriber sees no past messages; RabbitMQ Streams retain by size and age, not the last event per key.
+- Source: PR #322, 2026-12-24
 
 ## An event carries the aggregate's public state, not a bare notification
 - When the source table has a row version, the event carries it; the subscriber then skips a snapshot

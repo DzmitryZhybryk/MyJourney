@@ -11,23 +11,30 @@
                                                   ├─ /connection/websocket ▶ centrifugo:8000 (WebSocket)
                                                   └─ /*     ▶ frontend:8080 (nginx + SPA)
                      app/worker ▶ myjourney_pg (Postgres, НЕ виден снаружи)
+                     kafka:9092 — брокер событий (НЕ виден снаружи; приложение им пока не пользуется)
                      myjourney_pg_backup ▶ pg_dump по расписанию
                      loki/alloy/grafana — логирование (наружу не публикуется)
 ```
 
-- **Наружу открыт только Caddy** (80/443). Postgres/Grafana/Loki/app/frontend/Centrifugo — без проброса портов,
+- **Наружу открыт только Caddy** (80/443). Postgres/Kafka/Grafana/Loki/app/frontend/Centrifugo — без проброса портов,
   доступны лишь внутри docker-сети `myjourney-network`. У Centrifugo снаружи достижима только точка подключения
   `/connection/websocket`: HTTP API (публикация по ключу `CENTRIFUGO_HTTP_API_KEY`) и `/health` Caddy не проксирует.
 - **Centrifugo** (`ops/centrifugo/config.json`) держит постоянные соединения браузеров. Подключение проверяет сам,
   по access-токену и открытому ключу `JWT_PUBLIC_KEY`, без запроса к бэкенду.
+- **Kafka** работает одним узлом, данные — в томе `kafka_data`. Вход по паролю: пользователь `myjourney`, пароль —
+  `KAFKA_PASSWORD` из `.env` (`SASL_PLAINTEXT`, механизм `PLAIN`). Пароль и сообщения идут без шифрования, поэтому
+  порт 9092 нельзя публиковать через `ports:`. Клиент без пароля получает не отказ, а таймаут. Топики сами не
+  создаются: запись в несуществующий топик заканчивается ошибкой. В деве есть адрес для программ на хосте
+  (`localhost:9094`, пароль тот же) и UI (`http://localhost:8070`, без пароля), в проде их нет.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
 - Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
 
 ## Предпосылки
 
-- **VPS** (рекомендуется тариф от 6 GB RAM: postgres + app + worker + frontend + loki + alloy + grafana + caddy +
-  centrifugo; у Centrifugo потолок 256 MiB — `mem_limit` в `ops/docker-compose.base.yaml`).
+- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + frontend + loki + alloy + grafana +
+  caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
+  `ops/docker-compose.base.yaml`).
 - **Домен** с возможностью править DNS.
 - Аккаунт **Resend** для отправки email (верификация домена-отправителя).
 
@@ -72,7 +79,7 @@ sudo ufw enable
 
 > ⚠️ Docker управляет iptables в обход ufw: если пробросить порт через `ports:`, он станет доступен
 > извне **мимо** ufw. Поэтому в `ops/docker-compose.prod.yaml` внутренние сервисы намеренно без
-> `ports:` — наружу торчит только Caddy. Не добавляй `ports:` postgres/grafana на проде.
+> `ports:` — наружу торчит только Caddy. Не добавляй `ports:` postgres/kafka/grafana на проде.
 
 ### 1.4. Docker-сеть
 
@@ -98,7 +105,7 @@ cp .env.example .env
 make jwt-keys >> .env     # -> JWT_PRIVATE_KEY, JWT_PUBLIC_KEY (пара ES256, сразу в .env)
 openssl rand -base64 32 | tr '+/' '-_'   # -> CHALLENGE_CODE_ENCRYPTION_KEY
 openssl rand -base64 32   # -> POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD
-openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY
+openssl rand -hex 32      # -> CENTRIFUGO_HTTP_API_KEY, KAFKA_PASSWORD (каждому свой)
 ```
 
 Обязательно проставь: `ENVIRONMENT=production`, `RELOAD=` (пусто), `POSTGRES_ECHO=false`,
