@@ -27,7 +27,7 @@
   that never happened, a crash after the commit loses the event.
 - Rejected: topics and subscriptions declared in `composition` — they would not leave with their domain.
 - Rejected: a synchronous call in the writer's transaction — the writer would know every reader.
-- Source: PR #241, 2026-11-23; events through Kafka, 2026-12-25
+- Source: PR #241, 2026-11-23; PR #325, 2026-12-25
 
 ## The event broker is Apache Kafka, one node
 - Why: it is a log, not a queue. An event stays after it is read, so a new subscriber starts from the
@@ -49,7 +49,7 @@
   long task would stop the events too.
 - Rejected: separate processes for sending and for reading — a second container and its memory for independent
   restarts; the split is easy to make later.
-- Source: events through Kafka, 2026-12-24
+- Source: PR #325, 2026-12-24
 
 ## Each event has its own topic, named after the event, keyed by the aggregate id and compacted
 - `auth.account_changed`, key `user_id`. The publishing domain declares the topic in `infra/events/`; the event class
@@ -61,7 +61,7 @@
 - Rejected: retention by time (3 or 14 days) for snapshots — a reader that was down longer loses events for good, and
   a new reader or a rebuild needs every source to publish again. The price of compaction: the email stays in Kafka.
 - Rejected: the topic as a field of the event class — the API builds events and does not know Kafka.
-- Source: events through Kafka, 2026-12-25
+- Source: PR #325, 2026-12-25
 
 ## A consumer reacts to a failure by its cause; what it cannot handle waits in the group's own `<group>.dlq`
 - The database is unavailable: retry without limit. The message does not parse: park it at once. Anything else: five
@@ -74,7 +74,7 @@
 - Rejected: the same five attempts for every failure — a Postgres outage longer than a minute parks healthy events, to
   be returned by hand.
 - Rejected: never parking — one broken event stops its whole partition until a fix is deployed.
-- Source: events through Kafka, 2026-12-26
+- Source: PR #325, 2026-12-26
 
 ## An event carries the aggregate's public state, not a bare notification
 - When the source table has a row version, the event carries it; the subscriber then skips a snapshot
@@ -99,7 +99,7 @@
 - Rejected: a mapping function in `services/` — the service keeps a generic insert and can bypass it.
 - Rejected: a port per aggregate or per event — a domain's outgoing events are one boundary, like a client port.
 - Revisit when: one domain publishes events of many aggregates — split its port by aggregate.
-- Source: PR #257, 2026-12-01; events through Kafka, 2026-12-26
+- Source: PR #257, 2026-12-01; PR #325, 2026-12-26
 
 ## A use case sends tasks, events and signals through three separate ports
 - `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>OutboxRepositoryPort`: "this happened",
@@ -114,7 +114,7 @@
   module's task name and wire format, and a publisher would name its subscribers.
 - Rejected: a delivery service or `notifications` sending on behalf of other domains — after the split a gateway
   and a point of failure in front of Centrifugo, with an outbox still needed in every caller.
-- Source: PR #301, 2026-12-22; events through Kafka, 2026-12-24
+- Source: PR #301, 2026-12-22; PR #325, 2026-12-24
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's
