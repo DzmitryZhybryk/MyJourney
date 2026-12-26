@@ -72,9 +72,24 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # Первое зеркало раннера (Azure) бывает живым, но отдаёт десятки КБ/с, а apt переходит к
+      # следующему только при ошибке или тишине — поэтому медленную загрузку обрываем сами.
+      # Под timeout только скачивание: оборванная распаковка оставила бы dpkg под блокировкой.
+      # sudo снаружи timeout: без прав root он не убьёт apt, и тот тоже продолжит держать блокировку.
+      - name: Install Playwright system deps
+        working-directory: frontend
+        run: |
+          echo 'APT::Get::Download-Only "true";' > "$RUNNER_TEMP/apt-download-only.conf"
+          if ! sudo env "PATH=$PATH" "APT_CONFIG=$RUNNER_TEMP/apt-download-only.conf" \
+            timeout --kill-after=10 120 node_modules/.bin/playwright install-deps; then
+            echo "::warning::Пакеты с зеркала Azure не скачались за 2 минуты, докачиваем с archive.ubuntu.com"
+            sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          fi
+          sudo env "PATH=$PATH" node_modules/.bin/playwright install-deps
+
       - name: Install Playwright browsers
         working-directory: frontend
-        run: npx playwright install --with-deps
+        run: npx playwright install
 
       # e2e-стек ждёт корневой .env (env_file: .env в ops/docker-compose.base.yaml). В репозитории
       # .env нет (в .gitignore) — кладём тестовые значения из ops/.env.e2e (не секреты, tmpfs-БД)
