@@ -1,0 +1,115 @@
+# Общая часть стеков dev, e2e и prod: из чего собраны сервисы и в каком порядке стартуют.
+# Не запускается сам по себе — только первым файлом под override стека (корневой Makefile,
+# `-f ops/docker-compose.base.yaml -f ops/docker-compose.<стек>.yaml`).
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  env_file: .env
+
+services:
+
+  myjourney_pg:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command: postgres -c log_min_messages=warning
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Одноразовый прогон перед стартом app/worker; шаги — в backend/bootstrap.sh. Гейт
+  # service_completed_successfully гарантирует, что всё это готово до старта.
+  myjourney_migrate:
+    <<: *backend
+    command: ./bootstrap.sh
+    depends_on:
+      myjourney_pg:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot: грузит газеттир после миграций; уже загруженные версии датасетов пропускает.
+  myjourney_geo_load:
+    <<: *backend
+    command: python -m app.geo.scripts.load_datasets
+    depends_on:
+      myjourney_migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  app:
+    <<: *backend
+    depends_on:
+      myjourney_pg:
+        condition: service_healthy
+      myjourney_migrate:
+        condition: service_completed_successfully
+      myjourney_geo_load:
+        condition: service_completed_successfully
+
+  myjourney_worker:
+    <<: *backend
+    command: python -m app.worker
+    depends_on:
+      myjourney_pg:
+        condition: service_healthy
+      myjourney_migrate:
+        condition: service_completed_successfully
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6.10.6@sha256:dd6be8f36884d40c4e71196881b53afd0c10022133facb0d81acff585c4bc0fc
+    volumes:
+      - ./ops/centrifugo/config.json:/centrifugo/config.json:ro
+    environment:
+      CENTRIFUGO_CLIENT_TOKEN_ECDSA_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
+      CENTRIFUGO_HTTP_API_KEY: ${CENTRIFUGO_HTTP_API_KEY}
+      # Связан с mem_limit: ≈90% от него, иначе Go дорастает до жёсткого лимита и контейнер убивает OOM.
+      GOMEMLIMIT: 230MiB
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8000/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Один узел: broker и controller в одном процессе. Любая переменная KAFKA_* отключает конфиг образа
+  # целиком, поэтому набор здесь полный: без одной из них брокер не стартует или берёт умолчание для кластера.
+  kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Controller — только на localhost контейнера: у него нет пароля, и он нужен одному этому процессу.
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      # username/password — вход самого брокера к себе, user_<имя> — пользователи, которых он пускает.
+      KAFKA_LISTENER_NAME_INTERNAL_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="myjourney" password="${KAFKA_PASSWORD:?}" user_myjourney="${KAFKA_PASSWORD:?}";
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Умолчания рассчитаны на три брокера: на одном служебные топики не создаются, и чтение группой зависает.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG4J_ROOT_LOGLEVEL: WARN
+      # Связан с mem_limit: сверх heap JVM занимает ещё 100–200 МБ, запас нужен, иначе контейнер убивает OOM.
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

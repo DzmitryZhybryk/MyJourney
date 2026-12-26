@@ -1,7 +1,13 @@
-from app.shared.infra.jwt.service import JWTDecodeError, JWTService, get_jwt_service
+from app.shared.infra.jwt.claims import AccessTokenClaims
+from app.shared.infra.jwt.exceptions import InvalidAccessTokenError, JWTDecodeError, PermissionRequiredError
+from app.shared.infra.jwt.permissions import PermissionEnum
+from app.shared.infra.jwt.verifier import get_access_token_verifier
 
 __all__ = [
+    "AccessTokenClaims",
+    "InvalidAccessTokenError",
     "JWTDecodeError",
-    "JWTService",
-    "get_jwt_service",
+    "PermissionEnum",
+    "PermissionRequiredError",
+    "get_access_token_verifier",
 ]

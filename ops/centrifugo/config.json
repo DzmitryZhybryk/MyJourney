@@ -1,0 +1,22 @@
+{
+  "client": {
+    "token": {
+      "issuer": "myjourney-auth",
+      "audience": "myjourney-api"
+    }
+  },
+  "channel": {
+    "namespaces": [
+      {
+        "name": "signals",
+        "allow_user_limited_channels": true
+      }
+    ]
+  },
+  "health": {
+    "enabled": true
+  },
+  "usage_stats": {
+    "disabled": true
+  }
+}

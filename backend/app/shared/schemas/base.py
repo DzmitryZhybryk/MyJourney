@@ -1,18 +1,5 @@
-from collections.abc import Sequence
-from typing import TYPE_CHECKING
-
-from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
-
-if TYPE_CHECKING:
-    from app.shared.infra.di.base import BaseComponent
-    from app.shared.infra.di.registry import ComponentRegistry
-
-
-class BFastAPI(FastAPI):
-    components: Sequence[BaseComponent]
-    registry: ComponentRegistry
 
 
 class CamelModel(BaseModel):

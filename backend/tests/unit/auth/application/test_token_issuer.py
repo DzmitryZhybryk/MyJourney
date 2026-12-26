@@ -1,69 +1,128 @@
 import datetime as dt
-from uuid import uuid4
 
-from app.auth.application.schemas import ClientMetadata
-from app.auth.application.token_issuer import TokenIssuer
-from app.shared.infra.crypto import Sha256DeterministicHasher
-from app.shared.infra.jwt import JWTService
-from tests.builders import make_user_credentials
+import pytest
+
+from app.auth.application.schemas.metadata import ClientMetadata
+from app.auth.application.services.token_issuer import TokenIssuer
+from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
+from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
+from app.shared.infra.jwt import PermissionEnum
+from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
+from tests.builders import make_auth_session, make_user_credentials
 
 
 def test_hash_refresh_secret_is_deterministic(
     token_issuer: TokenIssuer,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """`hash_refresh_secret` детерминирован и равен digest'у используемого hasher'а."""
+    """Хеш секрета детерминирован и равен digest'у hasher'а."""
     secret = "refresh-secret"
 
-    first = token_issuer.hash_refresh_secret(refresh_secret=secret)
-    second = token_issuer.hash_refresh_secret(refresh_secret=secret)
+    first = token_issuer.hash_refresh_secret(secret)
+    second = token_issuer.hash_refresh_secret(secret)
 
     assert first == second
-    assert first == deterministic_hasher.digest(secret=secret)
+    assert first == deterministic_hasher.digest(secret)
 
 
-def test_issue_refresh_token_stores_digest_and_propagates_metadata(
+def test_issue_refresh_token_stores_digest_session_expiry_and_metadata(
     token_issuer: TokenIssuer,
     deterministic_hasher: Sha256DeterministicHasher,
 ) -> None:
-    """`issue_refresh_token`: в БД ложится digest plaintext-секрета, метаданные пробрасываются, expiry в будущем."""
-    user_id = uuid4()
+    """В БД ложится digest секрета; токен в сессии, со сроком сессии и метаданными клиента."""
+    auth_session_entity = make_auth_session(expires_at=dt.datetime(2030, 1, 1, tzinfo=dt.UTC))
     metadata = ClientMetadata(ip_address="10.0.0.1", user_agent="UA/1.0")
 
-    plaintext, refresh_token_entity = token_issuer.issue_refresh_token(user_id=user_id, client_metadata=metadata)
+    plaintext, refresh_token_entity = token_issuer.issue_refresh_token(
+        auth_session_entity=auth_session_entity,
+        client_metadata=metadata,
+    )
 
-    assert refresh_token_entity.token_hash == deterministic_hasher.digest(secret=plaintext)
-    assert refresh_token_entity.user_id == user_id
+    assert refresh_token_entity.token_hash == deterministic_hasher.digest(plaintext)
+    assert refresh_token_entity.session_id == auth_session_entity.session_id
+    assert refresh_token_entity.expires_at == auth_session_entity.expires_at
     assert refresh_token_entity.ip_address == "10.0.0.1"
     assert refresh_token_entity.user_agent == "UA/1.0"
-    assert refresh_token_entity.expires_at > dt.datetime.now(tz=dt.UTC)
 
 
 def test_issue_refresh_token_secret_is_unpredictable(token_issuer: TokenIssuer) -> None:
     """Plaintext-секрет каждый раз новый (high-entropy), а не предсказуемый."""
-    first_secret, _ = token_issuer.issue_refresh_token(user_id=uuid4(), client_metadata=ClientMetadata())
-    second_secret, _ = token_issuer.issue_refresh_token(user_id=uuid4(), client_metadata=ClientMetadata())
+    auth_session_entity = make_auth_session()
+
+    first_secret, _ = token_issuer.issue_refresh_token(
+        auth_session_entity=auth_session_entity,
+        client_metadata=ClientMetadata(),
+    )
+    second_secret, _ = token_issuer.issue_refresh_token(
+        auth_session_entity=auth_session_entity,
+        client_metadata=ClientMetadata(),
+    )
 
     assert first_secret != second_secret
 
 
 def test_build_token_pair_access_token_decodes_back_to_user(
     token_issuer: TokenIssuer,
-    jwt_service: JWTService,
+    access_token_verifier: JWTAccessTokenVerifier,
 ) -> None:
-    """`build_token_pair`: access-token декодируется обратно в user_id, refresh-секрет и expiry пробрасываются."""
+    """Access-токен декодируется обратно в user_id; refresh-секрет пробрасывается, срок cookie — срок сессии."""
     user_credentials_entity = make_user_credentials()
-    refresh_secret, refresh_token_entity = token_issuer.issue_refresh_token(
+    auth_session_entity = make_auth_session(
         user_id=user_credentials_entity.user_id,
-        client_metadata=ClientMetadata(),
+        expires_at=dt.datetime(2030, 1, 1, tzinfo=dt.UTC),
     )
 
     pair = token_issuer.build_token_pair(
         user_credentials_entity=user_credentials_entity,
-        refresh_secret=refresh_secret,
-        refresh_token_entity=refresh_token_entity,
+        refresh_secret="refresh-secret",
+        auth_session_entity=auth_session_entity,
     )
 
-    assert jwt_service.decode_access_token(pair.access_token.get_secret_value()) == user_credentials_entity.user_id
-    assert pair.refresh_token.secret.get_secret_value() == refresh_secret
-    assert pair.refresh_token.expires_at == refresh_token_entity.expires_at
+    claims = access_token_verifier.verify_access_token(pair.access_token.get_secret_value())
+    assert claims.user_id == user_credentials_entity.user_id
+    assert pair.refresh_token.secret.get_secret_value() == "refresh-secret"
+    assert pair.refresh_token.expires_at == auth_session_entity.expires_at
+
+
+@pytest.mark.parametrize(
+    ("role", "plan", "expected_permissions"),
+    [
+        (UserRoleEnum.USER, UserPlanEnum.FREE, frozenset()),
+        (
+            UserRoleEnum.ADMIN,
+            UserPlanEnum.PREMIUM,
+            frozenset(
+                {
+                    PermissionEnum.MEDIA_CONFIG_READ,
+                    PermissionEnum.MEDIA_CONFIG_EDIT,
+                    PermissionEnum.AUTH_ACCOUNTS_READ,
+                    PermissionEnum.AUTH_CONFIG_READ,
+                    PermissionEnum.AUTH_CONFIG_EDIT,
+                    PermissionEnum.AUTH_ROLES_EDIT,
+                    PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
+                },
+            ),
+        ),
+    ],
+)
+def test_build_token_pair_access_token_carries_role_plan_and_expanded_permissions(
+    token_issuer: TokenIssuer,
+    access_token_verifier: JWTAccessTokenVerifier,
+    role: UserRoleEnum,
+    plan: UserPlanEnum,
+    expected_permissions: frozenset[str],
+) -> None:
+    """В access-токене роль, тариф, признак подтверждения email и права, раскрытые из роли и тарифа."""
+    user_credentials_entity = make_user_credentials(role=role, plan=plan, email_verified_at=dt.datetime.now(tz=dt.UTC))
+
+    pair = token_issuer.build_token_pair(
+        user_credentials_entity=user_credentials_entity,
+        refresh_secret="refresh-secret",
+        auth_session_entity=make_auth_session(user_id=user_credentials_entity.user_id),
+    )
+
+    claims = access_token_verifier.verify_access_token(pair.access_token.get_secret_value())
+    assert claims.role == role.value
+    assert claims.plan == plan.value
+    assert claims.permissions == expected_permissions
+    assert claims.email_verified is True

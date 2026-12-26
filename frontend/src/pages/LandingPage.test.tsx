@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { renderWithProviders, screen } from "../test/render";
+import enLanding from "../locales/en/landing.json";
+import { renderWithProviders, screen, within } from "../test/render";
 import { LandingPage } from "./LandingPage";
 
 describe("LandingPage", () => {
   it("рендерит ровно один заголовок первого уровня", () => {
     renderWithProviders(<LandingPage />);
 
-    // Структурный инвариант страницы: h1 один, иначе ломается навигация по заголовкам.
+    // A structural page invariant: there is one h1, otherwise heading navigation breaks.
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
@@ -24,29 +25,30 @@ describe("LandingPage", () => {
   });
 
   it("разворачивает списки из i18n: фичи, шаги, статистика", () => {
-    const { container } = renderWithProviders(<LandingPage />);
+    renderWithProviders(<LandingPage />);
 
-    // Три коллекции приходят массивами из переводов — проверяем, что они дошли до DOM,
-    // а не свернулись в пустоту (именно так падал бы битый ключ до guard'а).
-    expect(container.querySelectorAll(".lp-card").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".lp-step").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".lp-stat").length).toBeGreaterThan(0);
+    // The three collections arrive as arrays from translations: check they reached the DOM and did
+    // not collapse into nothing (which is how a broken key would fail without the guard).
+    expect(screen.getAllByRole("article")).toHaveLength(enLanding.features.items.length);
+    expect(screen.getAllByRole("listitem")).toHaveLength(enLanding.steps.items.length);
+    for (const { label } of enLanding.atlas.stats) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
   });
 
   it("шаги размечены упорядоченным списком, а не набором div", () => {
-    const { container } = renderWithProviders(<LandingPage />);
+    renderWithProviders(<LandingPage />);
 
-    // «Как это работает» — последовательность, и её порядок должен быть виден
-    // вспомогательным технологиям, а не только глазу.
-    const steps = container.querySelector("ol.lp-steps__list");
-    expect(steps).not.toBeNull();
-    expect(steps?.querySelectorAll("li").length).toBeGreaterThan(1);
+    // "How it works" is a sequence, and its order must be visible to assistive technologies, not
+    // only to the eye. The `list` role is the same for `ul`, hence the tag.
+    expect(screen.getByRole("list").tagName).toBe("OL");
   });
 
   it("цитата подана как blockquote с подписью", () => {
-    const { container } = renderWithProviders(<LandingPage />);
+    renderWithProviders(<LandingPage />);
 
-    expect(container.querySelector("blockquote.lp-journal__quote")).not.toBeNull();
-    expect(container.querySelector("figcaption.lp-journal__date")).not.toBeNull();
+    const figure = within(screen.getByRole("figure"));
+    expect(figure.getByRole("blockquote")).toHaveTextContent(enLanding.atlas.journalQuote);
+    expect(figure.getByText(enLanding.atlas.journalDate).tagName).toBe("FIGCAPTION");
   });
 });

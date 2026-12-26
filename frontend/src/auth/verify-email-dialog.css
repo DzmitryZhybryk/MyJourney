@@ -1,0 +1,14 @@
+/* Equal-width digits keep the label from jittering as the countdown ticks. The negative margin puts
+   the label, not the hover backing, on the dialog's left edge shared with the text and the code. */
+.verify-email-resend {
+  margin-inline-start: calc(var(--button-padding-x) * -1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* While the cooldown runs the countdown is information, not a dead action: no grey slab Mantine
+   paints on a disabled button, the muted body colour instead. */
+.verify-email-resend:disabled {
+  background: transparent;
+  color: var(--text-muted);
+  cursor: default;
+}

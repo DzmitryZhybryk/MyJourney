@@ -1,104 +1,145 @@
 import { emit } from "../auth/events";
 import { getAccessToken, setAccessToken } from "../auth/tokenStore";
+import { refreshAcrossTabs, runUnderRefreshLock, type RefreshOutcome } from "./crossTabRefresh";
 import { ApiError, type ApiErrorBody } from "./errors";
+import { zRefreshResponse } from "./generated/zod.gen";
 
-const EMAIL_NOT_VERIFIED_CODE = "auth.email_not_verified";
 const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
+const PERMISSION_REQUIRED_CODE = "permission_required";
 const REFRESH_PATH = "/v1/auth/refresh/";
+const REFRESH_FAILED: RefreshOutcome = { type: "failed" };
+const REFRESH_UNAVAILABLE: RefreshOutcome = { type: "unavailable" };
+// Bounds a request holding the cross-tab refresh lock (refresh, logout). Contract with the backend: its reuse
+// window covers two of these (an aborted request whose rotation committed, then the retry), and its wait for a
+// database connection stays below one, so a starved request fails with a retryable 5xx instead of an abort.
+const SESSION_REQUEST_TIMEOUT_MS = 15_000;
 
-export type ApiFetchInit = Omit<RequestInit, "body"> & {
-  json?: unknown;
-};
+type RefreshAttempt = RefreshOutcome | { readonly type: "retryable" };
 
-let pendingRefresh: Promise<boolean> | null = null;
+const REFRESH_RETRYABLE: RefreshAttempt = { type: "retryable" };
+
+let pendingRefresh: Promise<RefreshOutcome> | null = null;
 
 /**
- * Тонкая обёртка над `fetch` для всех вызовов нашего API:
- * - `credentials: "include"` для refresh-cookie;
- * - авто-вставка `Authorization: Bearer <access_token>` из `tokenStore`;
- * - JSON-сериализация тела через `json`;
- * - маппинг неуспеха в `ApiError`;
- * - single-flight refresh при 401 (кроме invalid_credentials / email_not_verified / самого /refresh/);
- * - перехват 401 `auth.email_not_verified` для JIT-гейта (эмит `verify-required`).
+ * A 403 for a missing permission is retried once too: the access token lives for minutes, so a
+ * permission granted (or revoked) meanwhile reaches the client only with a fresh token.
  */
-export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promise<T> {
-  const response = await sendRequest(path, init);
+function shouldRetryAfterRefresh(status: number, code: string, pathname: string): boolean {
+  if (pathname === REFRESH_PATH) {
+    return false;
+  }
 
+  if (status === 403) {
+    return code === PERMISSION_REQUIRED_CODE;
+  }
+
+  return status === 401 && code !== INVALID_CREDENTIALS_CODE;
+}
+
+/**
+ * Transport of the generated SDK: the only path for every call to our API.
+ *
+ * The SDK parses and validates successful responses; this handles the session and failures:
+ * Bearer from `tokenStore`, refresh cookie, single-flight refresh on 401 with a retry, and the
+ * `auth-required` event. Throws `ApiError` on non-2xx.
+ */
+export async function appFetch(input: URL | RequestInfo, init?: RequestInit): Promise<Response> {
+  const request = new Request(input, init);
+
+  // A request body is a one-shot stream, so clone for the retry before the first send.
+  const retryable = request.clone();
+  const { pathname } = new URL(request.url);
+
+  const response = await sendWithSession(request);
   if (response.ok) {
-    return parseSuccess<T>(response);
+    return response;
   }
 
   const errorBody = await parseErrorBody(response);
 
-  const canRetryAfterRefresh =
-    response.status === 401 &&
-    errorBody.code !== INVALID_CREDENTIALS_CODE &&
-    errorBody.code !== EMAIL_NOT_VERIFIED_CODE &&
-    path !== REFRESH_PATH;
-
-  if (canRetryAfterRefresh) {
+  if (shouldRetryAfterRefresh(response.status, errorBody.code, pathname)) {
     const refreshed = await ensureRefreshed();
     if (refreshed) {
-      const retryResponse = await sendRequest(path, init);
+      const retryResponse = await sendWithSession(retryable);
       if (retryResponse.ok) {
-        return parseSuccess<T>(retryResponse);
+        return retryResponse;
       }
 
       throw new ApiError(retryResponse.status, await parseErrorBody(retryResponse));
     }
 
-    emit("auth-required", undefined);
-  }
-
-  if (response.status === 401 && errorBody.code === EMAIL_NOT_VERIFIED_CODE) {
-    emit("verify-required", undefined);
+    // A 403 came with a valid access token: a failed refresh (a network blip included) is no reason
+    // to end the session. A dead session will surface as the next 401.
+    if (response.status !== 403) {
+      emit("auth-required", undefined);
+    }
   }
 
   throw new ApiError(response.status, errorBody);
 }
 
-async function sendRequest(path: string, init: ApiFetchInit): Promise<Response> {
-  const { json, headers, ...rest } = init;
+function sendWithSession(request: Request): Promise<Response> {
+  const headers = withAuthorization(new Headers(request.headers));
 
-  const finalHeaders = new Headers(headers);
-  if (json !== undefined && !finalHeaders.has("Content-Type")) {
-    finalHeaders.set("Content-Type", "application/json");
-  }
+  return fetch(new Request(request, { credentials: "include", headers }));
+}
 
-  const token = getAccessToken();
-  if (token !== null && !finalHeaders.has("Authorization")) {
-    finalHeaders.set("Authorization", `Bearer ${token}`);
-  }
-
-  return fetch(path, {
-    ...rest,
+/**
+ * Calls `/refresh/` directly: the SDK has no `refresh()` (excluded in `openapi-ts.config.ts`), so it
+ * offers no way to the endpoint around the cross-tab queue of `refreshAccessToken`.
+ *
+ * The path is a string, not a `Request`: outside a browser (jsdom + undici) a relative URL in
+ * the `Request` constructor fails with "Failed to parse URL".
+ */
+function sendRefreshRequest(): Promise<Response> {
+  return fetch(REFRESH_PATH, {
+    method: "POST",
     credentials: "include",
-    headers: finalHeaders,
-    body: json !== undefined ? JSON.stringify(json) : undefined,
+    headers: withAuthorization(new Headers()),
+    signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS),
   });
 }
 
-async function parseSuccess<T>(response: Response): Promise<T> {
-  // Успешный ответ может не иметь тела: 204, либо любой 2xx с пустым телом (напр.
-  // 202 «принято в async-обработку» на send-verification). Читаем тело как текст и
-  // парсим JSON только если оно непустое — иначе `response.json()` бросил бы на
-  // пустом теле. Так фронт устойчив к любым success без контента, не только к 204.
-  const rawBody = await response.text();
-  if (rawBody.length === 0) {
-    return undefined as T;
+async function requestAccessToken(): Promise<RefreshOutcome> {
+  const attempt = await attemptRefresh();
+  if (attempt.type !== "retryable") {
+    return attempt;
   }
 
-  // Тело непустое, но может быть битым JSON (прокси отдал HTML-ошибку под 2xx,
-  // обрезанный ответ и т.п.). Не даём JSON.parse выбросить голый SyntaxError —
-  // заворачиваем в ApiError с машинным кодом, который UI отрендерит через messageForCode.
+  const retry = await attemptRefresh();
+  return retry.type === "retryable" ? REFRESH_UNAVAILABLE : retry;
+}
+
+/**
+ * A thrown request (network, timeout) or a 5xx may come after the backend committed the rotation: the
+ * cookie it set is lost, and only an immediate retry, forgiven by the reuse window, keeps the session.
+ * A readable body of the wrong shape is a broken contract, not a blip: a retry would rotate again for the same body.
+ */
+async function attemptRefresh(): Promise<RefreshAttempt> {
   try {
-    return JSON.parse(rawBody) as T;
+    const response = await sendRefreshRequest();
+    if (response.status >= 500) {
+      return REFRESH_RETRYABLE;
+    }
+
+    if (!response.ok) {
+      return REFRESH_FAILED;
+    }
+
+    const parsed = zRefreshResponse.safeParse(await response.json());
+    return parsed.success ? { type: "refreshed", accessToken: parsed.data.accessToken } : REFRESH_FAILED;
   } catch {
-    throw new ApiError(response.status, {
-      code: "invalid_response",
-      message: "Malformed JSON in a successful response",
-    });
+    return REFRESH_RETRYABLE;
   }
+}
+
+function withAuthorization(headers: Headers): Headers {
+  const token = getAccessToken();
+  if (token !== null && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  return headers;
 }
 
 async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
@@ -107,39 +148,56 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
 }
 
 /**
- * Single-flight refresh: параллельные обращения шерят один pending promise,
- * чтобы не делать N запросов к /v1/auth/refresh/ одновременно. Покрывает оба
- * источника refresh'а — 401-ретраи из `apiFetch` и bootstrap из `AuthContext`
- * (включая двойной запуск эффекта под React StrictMode в dev). Это критично
- * из-за ротации refresh-токена с reuse-detection на бэке: два параллельных
- * /refresh/ с одной cookie привели бы к revoke-all и обрыву сессии. После
- * завершения promise сбрасывается; следующий вызов запустит новый refresh.
+ * The only way to `/refresh/`: single-flight inside the tab, queued across tabs by
+ * `refreshAcrossTabs`. Concurrent callers share one pending promise: 401 retries from `appFetch`,
+ * the `AuthContext` bootstrap (including the double effect run under StrictMode), the email
+ * verification dialog, the realtime connection's token getter. Critical because the backend rotates refresh
+ * tokens with reuse detection: a `/refresh/` with a cookie another call has just rotated ends this browser's
+ * session unless the backend's reuse window forgives it, and an operator may turn that window off.
  *
- * Returns:
- *     `true`, если есть валидная сессия (access-token записан в tokenStore),
- *     иначе `false`.
+ * On `refreshed` the token is already in `tokenStore`. `unavailable` means the backend was not reached, so the
+ * session may still be alive: a caller that can wait retries instead of ending it.
  */
-export function ensureRefreshed(): Promise<boolean> {
+export function refreshAccessToken(): Promise<RefreshOutcome> {
   if (pendingRefresh !== null) {
     return pendingRefresh;
   }
 
   pendingRefresh = (async () => {
     try {
-      const response = await sendRequest(REFRESH_PATH, { method: "POST" });
-      if (!response.ok) {
-        return false;
+      const outcome = await refreshAcrossTabs(requestAccessToken);
+      if (outcome.type === "refreshed") {
+        setAccessToken(outcome.accessToken);
       }
 
-      const body = (await response.json()) as { accessToken: string };
-      setAccessToken(body.accessToken);
-      return true;
+      return outcome;
     } catch {
-      return false;
+      return REFRESH_UNAVAILABLE;
     } finally {
       pendingRefresh = null;
     }
   })();
 
   return pendingRefresh;
+}
+
+/** `refreshAccessToken` for callers that only need to know whether a session exists now. */
+export async function ensureRefreshed(): Promise<boolean> {
+  const outcome = await refreshAccessToken();
+  return outcome.type === "refreshed";
+}
+
+/**
+ * Sends a request that revokes the refresh cookie itself (logout) once no refresh is in flight in any
+ * tab: it presents the cookie the last refresh left behind, and that refresh's token is stored before
+ * the request settles, so it cannot bring back a session the request has ended.
+ */
+export async function runBetweenRefreshes<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  // Awaited before the lock is asked for, never under it: a refresh this tab starts later queues behind
+  // the request, and awaiting that one under the lock would deadlock.
+  if (pendingRefresh !== null) {
+    await pendingRefresh;
+  }
+
+  return runUnderRefreshLock(() => request(AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS)));
 }
