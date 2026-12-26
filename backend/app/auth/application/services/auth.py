@@ -1,4 +1,3 @@
-from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.users_client import CreateUserRequest, UsersClientPort
 from app.auth.application.schemas.commands import LoginCommand, RegisterCommand
@@ -31,14 +30,12 @@ class AuthService:
         salted_hasher: SaltedHasherPort,
         token_issuer: TokenIssuer,
         email_verification_service: EmailVerificationService,
-        event_publisher: AuthEventPublisherPort,
     ) -> None:
         self._uow = uow
         self._users_client = users_client
         self._salted_hasher = salted_hasher
         self._token_issuer = token_issuer
         self._email_verification_service = email_verification_service
-        self._event_publisher = event_publisher
 
     async def register(
         self,
@@ -111,7 +108,7 @@ class AuthService:
                 client_metadata=client_metadata,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
-            await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
+            await self._uow.outbox_repository.insert_account_changed(user_credentials_entity)
             await self._uow.commit()
 
         await self._email_verification_service.send_email_verification(user_credentials_entity.user_id)

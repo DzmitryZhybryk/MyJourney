@@ -1,5 +1,5 @@
 """
-In-memory фейки домена users: репозиторий и UoW.
+In-memory фейки домена users: репозитории и UoW.
 
 Реализуют порты из ``app.users.application.ports.*`` — тот же контракт, что и боевой
 SQLAlchemy-репозиторий/UoW. ``ty`` сверяет обе реализации с портом, поэтому фейк не
@@ -9,14 +9,13 @@ SQLAlchemy-репозиторий/UoW. ``ty`` сверяет обе реализ
 """
 
 import copy
+import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import cast
 from unittest.mock import AsyncMock
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.users.application.ports.outbox_repository import UsersOutboxRepositoryPort
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.ports.user_repository import UserRepositoryPort
 from app.users.domain.entities import UserEntity
@@ -48,24 +47,53 @@ class FakeUserRepository(UserRepositoryPort):
         self.by_user_id[user_entity.user_id] = copy.copy(user_entity)
 
 
+class FakeUsersOutboxRepository(UsersOutboxRepositoryPort):
+    """
+    Фейк outbox: копия профиля на каждое событие, в порядке записи.
+
+    Сессию ставит UoW: событие, записанное в ней без последующего ``commit``, исчезает при ``rollback``.
+    ``sent_moments`` — время отправки уже отправленных событий: для чистки их кладёт сам тест.
+    """
+
+    def __init__(self) -> None:
+        self.changed_profiles: list[UserEntity] = []
+        self.sent_moments: list[dt.datetime] = []
+        self.session: FakeSession | None = None
+
+    async def insert_profile_changed(self, user_entity: UserEntity) -> None:
+        changed_profile = copy.copy(user_entity)
+        self.changed_profiles.append(changed_profile)
+        if self.session is not None:
+            self.session.on_rollback(lambda: self.changed_profiles.remove(changed_profile))
+
+    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        remaining = [sent_at for sent_at in self.sent_moments if sent_at >= moment]
+        deleted_count = len(self.sent_moments) - len(remaining)
+        self.sent_moments = remaining
+        return deleted_count
+
+
 class FakeUserUnitOfWork(UserUnitOfWorkPort):
     """
     In-memory UoW.
 
-    Репозиторий передаётся снаружи (фикстура держит тот же инстанс, чтобы тест мог
-    проверять его состояние), ``commit`` — ``AsyncMock`` (``commit_mock``) для проверки
-    факта фиксации, ``session`` — ``FakeSession``: на выходе из ``transaction`` события,
-    опубликованные в ней после последнего ``commit``, пропадают, как в бою.
+    Репозитории передаются снаружи (фикстуры держат те же инстансы, чтобы тест мог
+    проверять их состояние), ``commit`` — ``AsyncMock`` (``commit_mock``) для проверки
+    факта фиксации. На выходе из ``transaction`` события, записанные в outbox после
+    последнего ``commit``, пропадают, как в бою.
     """
 
-    def __init__(self, user_repository: UserRepositoryPort) -> None:
+    def __init__(
+        self,
+        *,
+        user_repository: UserRepositoryPort,
+        outbox_repository: FakeUsersOutboxRepository,
+    ) -> None:
         self.user_repository = user_repository
         self.commit_mock = AsyncMock()
         self._session = FakeSession()
-
-    @property
-    def session(self) -> AsyncSession:
-        return cast(AsyncSession, self._session)
+        outbox_repository.session = self._session
+        self.outbox_repository = outbox_repository
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[None]:

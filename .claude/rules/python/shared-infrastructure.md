@@ -54,13 +54,21 @@ maps it to text:
 - Deferring a task: outside a transaction `await task_bus.defer(task_name=..., ...)`; inside one
   `task_bus.bind_to(uow.session).defer(task_name=..., ...)` before `await uow.commit()` — one
   commit fixes the writes and the job.
+- A background handler (a procrastinate task, an event handler) is an entry point, like a route: it builds
+  its domain's service on the unit of work and calls one use case
+  (`CleanupService(AuthUnitOfWork(session)).delete_expired_sessions()`), never a repository. Deleting rows
+  that outlived their retention is a method of the domain's `CleanupService`; create the class only in a
+  domain that has none.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
-- An event between modules goes through the domain's `<Domain>EventPublisherPort` before `commit()`:
-  `event_publisher.bind_to(uow.session).publish_<event>(entity)`. Every path that changes a published
-  field publishes it; a missed one leaves the subscriber silently stale. The entity carries `VersionedEntityMixin`: read
-  under a row lock, one `_bump_version()` per domain operation, written through
+- An event between modules is a row in the domain's outbox, written before `commit()`:
+  `uow.outbox_repository.insert_<event>(entity)`; `event_worker.py` carries it through Kafka. Every path that
+  changes a published field writes it; a missed one leaves the subscriber silently stale. The entity carries
+  `VersionedEntityMixin`: read under a row lock, one `_bump_version()` per domain operation, written through
   `_execute_versioned_update`. A subscriber ignores a snapshot not newer than the one it stored.
-- What every module adds to (event subscriptions, task blueprints, schemas outside routes) is one
-  list per kind in `app/composition/`, wired once in `main.py` / `worker.py`: a new module adds a
-  line there, not in the entry points.
+- A topic keeps messages of every past shape: a new event field is read with a default, an incompatible change
+  is a new event name.
+- What every module adds to (event topics and subscriptions, task blueprints, schemas outside routes) is one
+  list per kind in `app/composition/`, wired once in `main.py` / `worker.py` / `event_worker.py`: a new module
+  adds a line there, not in the entry points. A domain keeps its own topics, subscriptions and handlers in
+  `infra/events/`.

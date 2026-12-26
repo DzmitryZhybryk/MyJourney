@@ -17,11 +17,30 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthOutboxRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeRefreshTokenRepository,
 )
+
+
+async def test_delete_sent_events_deletes_events_sent_before_retention(
+    cleanup_service: CleanupService,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+) -> None:
+    """Удаляется событие, отправленное больше недели назад; отправленное позже остаётся, коммит, число в логе."""
+    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
+    sent_within_retention = threshold + THRESHOLD_MARGIN
+    fake_auth_outbox_repository.sent_moments = [threshold - THRESHOLD_MARGIN, sent_within_retention]
+
+    with capture_logs() as logs:
+        await cleanup_service.delete_sent_events()
+
+    assert fake_auth_outbox_repository.sent_moments == [sent_within_retention]
+    fake_auth_uow.commit_mock.assert_awaited_once()
+    assert logs == [{"event": "auth.sent_events.deleted", "count": 1, "log_level": "info"}]
 
 
 async def test_delete_expired_sessions_deletes_tokens_expired_before_retention(

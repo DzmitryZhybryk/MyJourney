@@ -1,6 +1,7 @@
 .PHONY: help hooks check test test-back test-front test-integration test-e2e test-e2e-dev e2e-clean test-infra \
-        run watch stop restart logs ps prod-config prod-pull prod-up prod-down prod-set-admin-role \
-        migrate-create migrate-upgrade migrate-downgrade migrate-history migrate-current geo-load set-admin-role jwt-keys
+        run watch stop restart logs ps prod-config prod-pull prod-up prod-down prod-set-admin-role prod-events-redrive \
+        migrate-create migrate-upgrade migrate-downgrade migrate-history migrate-current geo-load set-admin-role \
+        events-redrive jwt-keys
 
 .DEFAULT_GOAL := help
 
@@ -51,7 +52,7 @@ COMPOSE_BASE := docker compose --project-directory . -f ops/docker-compose.base.
 COMPOSE      := $(COMPOSE_BASE) -f ops/docker-compose.yaml
 COMPOSE_PROD := $(COMPOSE_BASE) -f ops/docker-compose.prod.yaml
 
-run: ## Поднять dev-стек (app+worker+pg+логирование); миграции и газеттир — one-shot'ами до app. Фронт — make fe-dev
+run: ## Поднять dev-стек (app+worker+events+pg+kafka+логирование); миграции и газеттир — one-shot'ами до app. Фронт — make fe-dev
 	$(COMPOSE) up -d --build --remove-orphans
 
 watch: ## Dev-стек в foreground: пересобирает backend при правке pyproject.toml / uv.lock
@@ -101,6 +102,10 @@ set-admin-role: ## Сделать аккаунт первым админом в 
 	@test -n "$(email)" || (echo "usage: make set-admin-role email=<email>" && exit 1)
 	@$(COMPOSE) exec app python -m app.auth.scripts.set_admin_role --email "$(email)"
 
+events-redrive: ## Вернуть отложенные события группы в обработку в дев-стеке: make events-redrive group=<group>
+	@test -n "$(group)" || (echo "usage: make events-redrive group=<group>" && exit 1)
+	@$(COMPOSE) exec myjourney_events python -m app.event_redrive --group "$(group)"
+
 # Пустая строка первой: дописывание в .env без перевода строки в конце не склеит его последнюю строку с ключом.
 # named_curve: LibreSSL (/usr/bin/openssl на macOS) иначе пишет явные параметры кривой, их не разбирает Go (Centrifugo).
 jwt-keys: ## Пара ключей ES256 для access-токенов строками .env: make jwt-keys >> .env
@@ -126,6 +131,10 @@ prod-down: ## Остановить прод-стек (тома/данные со
 prod-set-admin-role: ## Сделать аккаунт первым админом на проде: make prod-set-admin-role email=<email>
 	@test -n "$(email)" || (echo "usage: make prod-set-admin-role email=<email>" && exit 1)
 	@$(COMPOSE_PROD) exec app python -m app.auth.scripts.set_admin_role --email "$(email)"
+
+prod-events-redrive: ## Вернуть отложенные события группы в обработку на проде: make prod-events-redrive group=<group>
+	@test -n "$(group)" || (echo "usage: make prod-events-redrive group=<group>" && exit 1)
+	@$(COMPOSE_PROD) exec myjourney_events python -m app.event_redrive --group "$(group)"
 
 # --- Git hooks: мерж-гейт покрытия без CI ---
 # Разовая активация pre-commit hook'а (.githooks/pre-commit): блокирует commit при покрытии < 90%.
@@ -167,18 +176,18 @@ test-integration: ## Backend integration (testcontainers → Docker-демон)
 # Поднимает одноразовый e2e-стек (tmpfs-Postgres, дев-база не трогается), гоняет Playwright и сносит
 # всё начисто. Защитный `down` ПЕРЕД `up` подчищает хвосты прерванного прошлого прогона (Ctrl-C до
 # teardown'а). Финальный `down` выполняется всегда (даже при падении тестов), exit-код — от тестов.
-# `--wait frontend myjourney_worker` (а не голый `--wait`) ждёт healthcheck фронта по цепочке и не
-# спотыкается о штатный выход one-shot'а migrate. worker назван явно: от него никто не зависит, по
-# цепочке он не поднимется.
+# `--wait frontend myjourney_worker myjourney_events` (а не голый `--wait`) ждёт healthcheck фронта по
+# цепочке и не спотыкается о штатный выход one-shot'а migrate. worker и events названы явно: от них никто
+# не зависит, по цепочке они не поднимутся.
 test-e2e: ## Frontend e2e (Playwright; сам собирает образы, поднимает одноразовый стек и полностью сносит его после — docker compose up НЕ нужен)
 	@echo "${GREEN}INFO :  ${AZURE}Up ephemeral e2e stack (${PURPLE}ops/docker-compose.e2e.yaml${AZURE})${RESET}"
 	@$(COMPOSE_E2E) down -v --remove-orphans 2>/dev/null || true
-	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_worker && \
+	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_worker myjourney_events && \
 	   E2E_BASE_URL=http://localhost:5273 E2E_HAS_ADMIN=1 $(MAKE) -C frontend test-e2e; }; \
 	status=$$?; \
 	if [ $$status -ne 0 ]; then \
 		echo "${GREEN}INFO :  ${AZURE}e2e failed (exit $$status) — tail логов сервисов перед сносом${RESET}"; \
-		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_worker app centrifugo frontend 2>/dev/null || true; \
+		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_worker kafka myjourney_events app centrifugo frontend 2>/dev/null || true; \
 	fi; \
 	echo "${GREEN}INFO :  ${AZURE}Tearing down ephemeral e2e stack (containers + network + volumes)${RESET}"; \
 	$(COMPOSE_E2E) down -v --remove-orphans; \

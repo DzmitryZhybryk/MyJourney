@@ -20,4 +20,4 @@ make typecheck          # ty: тайпчек
 uv run pytest           # тесты (asyncio_mode=auto)
 ```
 
-Дев-стек (app + worker + postgres + логирование) поднимается из **корня** репозитория командой `make run`; фронт к нему — `make fe-dev` на хосте.
+Дев-стек (app + worker + процесс событий + postgres + kafka + логирование) поднимается из **корня** репозитория командой `make run`; фронт к нему — `make fe-dev` на хосте.

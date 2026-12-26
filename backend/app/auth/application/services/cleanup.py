@@ -65,3 +65,20 @@ class CleanupService:
             await self._uow.commit()
 
         logger.info("auth.challenges.deleted", count=deleted_count)
+
+    async def delete_sent_events(self) -> None:
+        """
+        Удаляет из outbox события, отправленные раньше, чем срок хранения назад.
+
+        Отправленная строка держится ещё срок хранения для отладки: по ней видно, что и когда ушло.
+        Неотправленная не удаляется, даже если она старая: её событие никто не получил.
+
+        Scenarios:
+            - чистка outbox
+        """
+        async with self._uow.transaction():
+            moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
+            deleted_count = await self._uow.outbox_repository.delete_events_sent_before(moment)
+            await self._uow.commit()
+
+        logger.info("auth.sent_events.deleted", count=deleted_count)

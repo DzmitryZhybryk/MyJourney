@@ -30,7 +30,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 ```bash
 docker network create myjourney-network   # один раз, перед первым up
-make run                                  # dev-стек: сборка + миграции и газеттир one-shot'ами + app, worker, logging
+make run                                  # dev-стек: сборка + миграции и газеттир one-shot'ами + app, worker, events (Kafka), logging
 make fe-dev                               # Vite на хосте; стек = run + fe-dev фоном
 make migrate-upgrade | migrate-create msg="…" | geo-load   # дев-база; подробности — skill dev-database
 make be-<target>                          # любой backend-таргет (make be-lint, be-format)

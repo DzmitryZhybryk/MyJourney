@@ -1,7 +1,6 @@
 from types import MappingProxyType
 from uuid import UUID
 
-from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import GetAccountsByIdsCommand, UpdateAccountRoleCommand
 from app.auth.application.schemas.results import (
@@ -32,11 +31,9 @@ class AccountService:
         self,
         *,
         uow: AuthUnitOfWorkPort,
-        event_publisher: AuthEventPublisherPort,
         browser_channel_publisher: BrowserChannelPublisherPort,
     ) -> None:
         self._uow = uow
-        self._event_publisher = event_publisher
         self._browser_channel_publisher = browser_channel_publisher
 
     async def get_current_account(self, user_id: UUID) -> GetCurrentAccountResult:
@@ -204,9 +201,7 @@ class AccountService:
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(
                 target_account_credentials_entity,
             )
-            await self._event_publisher.bind_to(self._uow.session).publish_account_changed(
-                target_account_credentials_entity,
-            )
+            await self._uow.outbox_repository.insert_account_changed(target_account_credentials_entity)
             await self._browser_channel_publisher.bind_to(self._uow.session).publish(
                 PersonalSignal(user_id=account_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
             )

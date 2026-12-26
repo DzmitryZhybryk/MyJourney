@@ -16,13 +16,18 @@
 - Rejected: a PUT returning the saved resource.
 - Source: #51, 2026-11-21
 
-## A domain tells others about a change by an event on the task bus
-- The publisher is a facade over `TaskBusPort` and enqueues one task per subscriber in the writer's
-  transaction; only the composition root (`app/composition/events.py`) knows the subscribers.
+## A domain tells others about a change by an event: a row in its own outbox table, carried to the readers by Kafka
+- The use case writes the row in its transaction; the events process sends it and calls the readers' handlers.
+  A domain declares its topics and subscriptions itself (`infra/events/`); `app/composition/events.py` only lists
+  the domains.
 - Why: the writer must not know its readers, and the event must commit or roll back with the change.
+- Rejected: one procrastinate task per subscriber (until 2026-12-24) — the queue doubled as a broker: the
+  composition root mapped every event to its readers' tasks, and a new reader saw no past events.
+- Rejected: sending to Kafka from the use case, before or after `commit()` — a rollback leaves an event of a change
+  that never happened, a crash after the commit loses the event.
+- Rejected: topics and subscriptions declared in `composition` — they would not leave with their domain.
 - Rejected: a synchronous call in the writer's transaction — the writer would know every reader.
-- Revisit when: events move to Kafka behind the same ports (next entry), decided 2026-12-22.
-- Source: PR #241, 2026-11-23
+- Source: PR #241, 2026-11-23; events through Kafka, 2026-12-25
 
 ## The event broker is Apache Kafka, one node
 - Why: it is a log, not a queue. An event stays after it is read, so a new subscriber starts from the
@@ -34,6 +39,43 @@
   subscriber sees no past messages; RabbitMQ Streams retain by size and age, not the last event per key.
 - Source: PR #322, 2026-12-24
 
+## Only the events process (`app/event_worker.py`) connects to Kafka; the API and the procrastinate worker never do
+- One process sends from every outbox and runs every consumer group. A failure of any of them stops it, and Docker
+  restarts it.
+- Why: with Kafka down registration and role changes still work, and events wait in the outbox.
+- Rejected: consumers inside the API process, as in an earlier project — reading shares the CPU with user requests,
+  and every API restart disconnects the consumers and reassigns the partitions.
+- Rejected: consumers in the procrastinate worker — photo processing will run there, and running out of memory or a
+  long task would stop the events too.
+- Rejected: separate processes for sending and for reading — a second container and its memory for independent
+  restarts; the split is easy to make later.
+- Source: events through Kafka, 2026-12-24
+
+## Each event has its own topic, named after the event, keyed by the aggregate id and compacted
+- `auth.account_changed`, key `user_id`. The publishing domain declares the topic in `infra/events/`; the event class
+  has a `name` and a `key` and knows nothing about Kafka. The events process creates the topics on start.
+- Why: a topic belongs to one publisher, and the last snapshot per key is all a new reader needs.
+- Compaction fits snapshots. A topic of facts ("account registered") chooses its own retention.
+- Rejected: one topic for all events — the events have different owners and need no order between them, and compaction
+  by `user_id` would let one event erase another.
+- Rejected: retention by time (3 or 14 days) for snapshots — a reader that was down longer loses events for good, and
+  a new reader or a rebuild needs every source to publish again. The price of compaction: the email stays in Kafka.
+- Rejected: the topic as a field of the event class — the API builds events and does not know Kafka.
+- Source: events through Kafka, 2026-12-25
+
+## A consumer reacts to a failure by its cause; what it cannot handle waits in the group's own `<group>.dlq`
+- The database is unavailable: retry without limit. The message does not parse: park it at once. Anything else: five
+  attempts, then park. Reading goes on after a parked message.
+- `make events-redrive group=<group>` runs the group's handler on parked messages. A handler must survive a repeat and
+  a stale snapshot, for a parked message is applied after newer ones.
+- Why: a database outage is not the message's fault, and must not fill the DLQ; one bad message must not stop the rest.
+- Rejected: redrive back into the source topic — an old snapshot becomes the last one of its key, and compaction
+  deletes the newer one.
+- Rejected: the same five attempts for every failure — a Postgres outage longer than a minute parks healthy events, to
+  be returned by hand.
+- Rejected: never parking — one broken event stops its whole partition until a fix is deployed.
+- Source: events through Kafka, 2026-12-26
+
 ## An event carries the aggregate's public state, not a bare notification
 - When the source table has a row version, the event carries it; the subscriber then skips a snapshot
   not newer than the one it holds, so events may arrive late, twice or out of order. Not every table
@@ -42,23 +84,29 @@
 - Rejected: a thin "account X changed" notification — every subscriber would call the source.
 - Source: PR #241, 2026-11-23
 
-## A domain publishes only through its own `<Domain>EventPublisherPort`; its `infra` builds the event from the entity
-- One port per domain, one method per event taking the entity (`publish_account_changed`). A use case never
-  builds an event or holds the shared `EventPublisherPort`.
+## An event is written only through the outbox repository of the domain's unit of work, which builds it from the entity
+- One `<Domain>OutboxRepositoryPort` per domain, one method per event taking the entity
+  (`uow.outbox_repository.insert_account_changed`). A use case never builds an event; `application` and `domain`
+  do not import `app.shared.events`.
 - Why: every path that changes an aggregate publishes the same snapshot. Copies built in each use case drift: a
   field with a default added to one copy, the other publishes the default under a newer version and the
   subscriber overwrites the right value. The contract also stays out of `application`.
+- Rejected: a `<Domain>EventPublisherPort` beside the unit of work (until 2026-12-24) — over an outbox table it is
+  a repository that has to be handed the session by hand.
+- Rejected: a shared outbox port that the domains inherit — a domain gets methods it does not need (cleanup), and a
+  generic `insert` lets a use case build the event.
 - Rejected: `to_<event>()` on the entity — the domain would know a cross-module contract.
-- Rejected: a mapping function in `services/` — the service keeps the generic `publish` and can bypass it.
+- Rejected: a mapping function in `services/` — the service keeps a generic insert and can bypass it.
 - Rejected: a port per aggregate or per event — a domain's outgoing events are one boundary, like a client port.
 - Revisit when: one domain publishes events of many aggregates — split its port by aggregate.
-- Source: PR #257, 2026-12-01
+- Source: PR #257, 2026-12-01; events through Kafka, 2026-12-26
 
 ## A use case sends tasks, events and signals through three separate ports
-- `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>EventPublisherPort`: "this happened",
-  for other domains, recipients chosen in `app/composition/events.py`. `BrowserChannelPublisherPort`:
-  "refresh", for the browser tabs of a user the use case names (`realtime.md`).
-- All three defer procrastinate jobs in the use case's transaction.
+- `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>OutboxRepositoryPort`: "this happened",
+  for other domains, which subscribe themselves. `BrowserChannelPublisherPort`: "refresh", for the browser tabs of
+  a user the use case names (`realtime.md`).
+- All three commit with the use case's transaction: tasks and signals as procrastinate jobs, an event as an outbox
+  row.
 - Why: a letter, an event and a signal change for different reasons, and a test replaces each port on its own.
 - Rejected: one outbox per domain (`AuthOutbox`) over all three — tried in code and rolled back: unrelated
   messages pile up in one class.
@@ -66,8 +114,7 @@
   module's task name and wire format, and a publisher would name its subscribers.
 - Rejected: a delivery service or `notifications` sending on behalf of other domains — after the split a gateway
   and a point of failure in front of Centrifugo, with an outbox still needed in every caller.
-- Revisit when: events move to a message broker.
-- Source: PR #301, 2026-12-22
+- Source: PR #301, 2026-12-22; events through Kafka, 2026-12-24
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's

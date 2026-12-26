@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.auth_session_repository import AuthSessionRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
+from app.auth.application.ports.outbox_repository import AuthOutboxRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
@@ -206,6 +207,32 @@ class FakeAuthConfigRepository(AuthConfigRepositoryPort):
         self.versions[auth_config_entity.version] = auth_config_entity
 
 
+class FakeAuthOutboxRepository(AuthOutboxRepositoryPort):
+    """
+    Фейк outbox: копия учётной записи на каждое событие, в порядке записи.
+
+    Сессию ставит UoW: событие, записанное в ней без последующего ``commit``, исчезает при ``rollback``.
+    ``sent_moments`` — время отправки уже отправленных событий: для чистки их кладёт сам тест.
+    """
+
+    def __init__(self) -> None:
+        self.changed_accounts: list[UserCredentialsEntity] = []
+        self.sent_moments: list[dt.datetime] = []
+        self.session: FakeSession | None = None
+
+    async def insert_account_changed(self, user_credentials_entity: UserCredentialsEntity) -> None:
+        changed_account = copy.copy(user_credentials_entity)
+        self.changed_accounts.append(changed_account)
+        if self.session is not None:
+            self.session.on_rollback(lambda: self.changed_accounts.remove(changed_account))
+
+    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        remaining = [sent_at for sent_at in self.sent_moments if sent_at >= moment]
+        deleted_count = len(self.sent_moments) - len(remaining)
+        self.sent_moments = remaining
+        return deleted_count
+
+
 class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     """
     In-memory UoW.
@@ -214,7 +241,7 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     мог проверять их состояние), ``commit``/``flush`` — ``AsyncMock``
     (``commit_mock``/``flush_mock``) для проверки факта фиксации/сброса,
     ``session`` — ``FakeSession``: на выходе из ``transaction`` задачи и события, поставленные
-    в ней после последнего ``commit``, пропадают, как в бою. Записи репозиториев не откатываются:
+    в ней после последнего ``commit``, пропадают, как в бою. Записи остальных репозиториев не откатываются:
     rollback реальной сессии проверяется в integration. Порядок INSERT'ов на
     ``flush`` (FK-зависимости) виден только на реальном стеке: e2e входа и регистрации.
     """
@@ -227,6 +254,7 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         refresh_token_repository: RefreshTokenRepositoryPort,
         challenge_repository: ChallengeRepositoryPort,
         auth_config_repository: AuthConfigRepositoryPort,
+        outbox_repository: FakeAuthOutboxRepository,
     ) -> None:
         self.user_credentials_repository = user_credentials_repository
         self.auth_session_repository = auth_session_repository
@@ -236,6 +264,8 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         self.commit_mock = AsyncMock()
         self.flush_mock = AsyncMock()
         self._session = FakeSession()
+        outbox_repository.session = self._session
+        self.outbox_repository = outbox_repository
 
     @property
     def session(self) -> AsyncSession:

@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from app.auth.presentation.admin.routes import auth_admin_router
 from app.auth.presentation.routes import auth_router
 from app.backoffice.presentation.admin.routes import backoffice_admin_router
-from app.composition.events import EVENT_SUBSCRIPTIONS
 from app.composition.schemas import EXTRA_SCHEMAS
 from app.composition.tasks import TASK_BLUEPRINTS
 from app.geo.presentation.routes import geo_router
@@ -19,7 +18,6 @@ from app.media.infra.component import MediaStorageComponent
 from app.media.presentation.admin.routes import media_admin_router
 from app.media.presentation.routes import media_router
 from app.shared.enums import AppEnvEnum
-from app.shared.events.component import EventPublisherComponent
 from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.db.postgres.component import SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
@@ -133,7 +131,6 @@ def create_app() -> BFastAPI:
             MediaStorageComponent(settings),
             ProcrastinateComponent(settings=settings, blueprints=TASK_BLUEPRINTS),
             TaskBusComponent(),
-            EventPublisherComponent(EVENT_SUBSCRIPTIONS),
         ],
         extra_schemas=EXTRA_SCHEMAS,
         **docs_kwargs,

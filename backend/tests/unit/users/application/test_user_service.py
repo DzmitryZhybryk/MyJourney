@@ -3,13 +3,12 @@ from uuid import uuid4
 
 import pytest
 
-from app.shared.events import ProfileChangedEvent
 from app.users.application.schemas.commands import CreateUserCommand, UpdateCurrentUserCommand
 from app.users.application.schemas.results import GetCurrentUserResult, UpdateCurrentUserResult
 from app.users.application.services.user import UserService
 from app.users.exceptions import UserDeletedError, UserNotFoundError
 from tests.builders import make_user_entity
-from tests.fakes import FakeEventPublisher, FakeUserRepository, FakeUserUnitOfWork
+from tests.fakes import FakeUserRepository, FakeUsersOutboxRepository, FakeUserUnitOfWork
 
 
 async def test_create_user_inserts_mapped_entity(
@@ -49,12 +48,11 @@ async def test_create_user_does_not_commit(
     fake_user_uow.commit_mock.assert_not_awaited()
 
 
-async def test_create_user_publishes_profile_changed_with_first_version(
+async def test_create_user_records_profile_changed_with_first_version(
     user_service: UserService,
-    fake_user_uow: FakeUserUnitOfWork,
-    fake_event_publisher: FakeEventPublisher,
+    fake_users_outbox_repository: FakeUsersOutboxRepository,
 ) -> None:
-    """В сессии UoW публикуется снимок нового профиля с версией 1."""
+    """В outbox записан новый профиль с версией 1."""
     command = CreateUserCommand(
         user_id=uuid4(),
         display_name="alice",
@@ -64,16 +62,10 @@ async def test_create_user_publishes_profile_changed_with_first_version(
 
     await user_service.create_user(command)
 
-    assert fake_event_publisher.bound_session is fake_user_uow.session
-    assert fake_event_publisher.bound.published == [
-        ProfileChangedEvent(
-            user_id=command.user_id,
-            display_name="alice",
-            marketing_emails_consent=True,
-            terms_accepted_at=command.terms_accepted_at,
-            version=1,
-        ),
-    ]
+    assert [
+        (profile.user_id, profile.display_name, profile.version)
+        for profile in fake_users_outbox_repository.changed_profiles
+    ] == [(command.user_id, "alice", 1)]
 
 
 async def test_get_current_user_returns_profile(
@@ -142,13 +134,12 @@ async def test_update_current_user_writes_commits_and_returns_profile(
     fake_user_uow.commit_mock.assert_awaited_once()
 
 
-async def test_update_current_user_publishes_profile_changed_with_next_version(
+async def test_update_current_user_records_profile_changed_with_next_version(
     user_service: UserService,
     fake_user_repository: FakeUserRepository,
-    fake_user_uow: FakeUserUnitOfWork,
-    fake_event_publisher: FakeEventPublisher,
+    fake_users_outbox_repository: FakeUsersOutboxRepository,
 ) -> None:
-    """В сессии UoW публикуется снимок нового профиля с версией на единицу выше."""
+    """В outbox записан новый профиль с версией на единицу выше; запись закреплена коммитом."""
     user_entity = make_user_entity(display_name="alice", marketing_emails_consent=True, version=2)
     fake_user_repository.by_user_id[user_entity.user_id] = user_entity
 
@@ -157,16 +148,10 @@ async def test_update_current_user_publishes_profile_changed_with_next_version(
         command=UpdateCurrentUserCommand(display_name="Alice D.", marketing_emails_consent=False),
     )
 
-    assert fake_event_publisher.bound_session is fake_user_uow.session
-    assert fake_event_publisher.bound.published == [
-        ProfileChangedEvent(
-            user_id=user_entity.user_id,
-            display_name="Alice D.",
-            marketing_emails_consent=False,
-            terms_accepted_at=user_entity.terms_accepted_at,
-            version=3,
-        ),
-    ]
+    assert [
+        (profile.user_id, profile.display_name, profile.marketing_emails_consent, profile.version)
+        for profile in fake_users_outbox_repository.changed_profiles
+    ] == [(user_entity.user_id, "Alice D.", False, 3)]
 
 
 async def test_update_current_user_keeps_fields_not_in_command(
@@ -205,7 +190,7 @@ async def test_update_current_user_soft_deleted_raises_gone_and_changes_nothing(
     user_service: UserService,
     fake_user_repository: FakeUserRepository,
     fake_user_uow: FakeUserUnitOfWork,
-    fake_event_publisher: FakeEventPublisher,
+    fake_users_outbox_repository: FakeUsersOutboxRepository,
 ) -> None:
     """Пользователь soft-deleted → ``UserDeletedError``; поля прежние, ни записи, ни события, ни коммита."""
     updated_at = dt.datetime(2026, 1, 2, tzinfo=dt.UTC)
@@ -224,5 +209,5 @@ async def test_update_current_user_soft_deleted_raises_gone_and_changes_nothing(
 
     stored = fake_user_repository.by_user_id[user_entity.user_id]
     assert (stored.display_name, stored.updated_at) == ("alice", updated_at)
-    assert fake_event_publisher.bound.published == []
+    assert fake_users_outbox_repository.changed_profiles == []
     fake_user_uow.commit_mock.assert_not_awaited()

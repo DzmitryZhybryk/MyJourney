@@ -1,15 +1,26 @@
+from app.composition.events import OUTBOX_MODELS
 from app.composition.tasks import TASK_BLUEPRINTS
 
 
-def test_task_blueprints_schedule_auth_cleanup_daily() -> None:
-    """Чистка истёкших refresh-токенов и кодов стоит в расписании воркера раз в сутки, в 03:00."""
-    scheduled_tasks = {
+def _scheduled_tasks() -> set[tuple[str, str]]:
+    return {
         (periodic_task.task.name, periodic_task.cron)
         for blueprint in TASK_BLUEPRINTS
         for periodic_task in blueprint.periodic_registry.periodic_tasks.values()
     }
 
+
+def test_task_blueprints_schedule_auth_cleanup_daily() -> None:
+    """Чистка истёкших refresh-токенов и кодов стоит в расписании воркера раз в сутки, в 03:00."""
     assert {
         ("auth.delete_expired_sessions", "0 3 * * *"),
         ("auth.delete_expired_challenges", "0 3 * * *"),
-    } <= scheduled_tasks
+    } <= _scheduled_tasks()
+
+
+def test_task_blueprints_schedule_cleanup_of_every_outbox() -> None:
+    """У каждой таблицы outbox есть своя чистка в расписании воркера: без неё таблица росла бы вечно."""
+    expected_tasks = {(f"{model.metadata.schema}.delete_sent_events", "0 3 * * *") for model in OUTBOX_MODELS}
+
+    assert expected_tasks
+    assert expected_tasks <= _scheduled_tasks()
