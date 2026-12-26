@@ -1,6 +1,6 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
-а точка входа воркера и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
+а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
 импортируют и пакет межмодульных событий.
 
 tach ни того, ни другого не видит: ``app.shared`` для него один модуль, и слою, которому разрешён
@@ -106,9 +106,10 @@ def test_application_and_domain_import_no_cross_module_events() -> None:
 # Чистый интерпретатор грузит воркер целиком, SQLAlchemy и aiobotocore включительно: ~0,8 с, а в первом прогоне
 # на свежем venv, пока у библиотек нет .pyc, — до 3,7 с.
 @pytest.mark.timeout(5)
-def test_worker_imports_without_web_frameworks(tmp_path: Path) -> None:
-    """Импорт точки входа воркера в чистом интерпретаторе не грузит FastAPI и Starlette."""
-    assert _frameworks_loaded_by(["app.worker"], _WEB_FRAMEWORKS, tmp_path) == []
+@pytest.mark.parametrize("module_name", ["app.worker", "app.event_worker", "app.event_redrive"])
+def test_background_entry_point_imports_without_web_frameworks(module_name: str, tmp_path: Path) -> None:
+    """Импорт точки входа фонового процесса в чистом интерпретаторе не грузит FastAPI и Starlette."""
+    assert _frameworks_loaded_by([module_name], _WEB_FRAMEWORKS, tmp_path) == []
 
 
 def test_schemas_base_imports_without_web_frameworks(tmp_path: Path) -> None:

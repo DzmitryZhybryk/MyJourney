@@ -1,7 +1,7 @@
 """
-Migration name: initial schema — one Postgres schema per domain: users, auth (user_credentials, auth_sessions,
-refresh_tokens, challenges, auth_config), geo (geo_cities, geo_places, geo_dataset_loads), journeys,
-media (media_config), backoffice (accounts)
+Migration name: initial schema — one Postgres schema per domain: users (users, outbox), auth (user_credentials,
+auth_sessions, refresh_tokens, challenges, auth_config, outbox), geo (geo_cities, geo_places, geo_dataset_loads),
+journeys, media (media_config), backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -36,6 +36,24 @@ def upgrade() -> None:
         sa.Column("version", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         schema="users",
+    )
+    op.create_table(
+        "outbox",
+        sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
+        sa.Column("event_name", sa.Text(), nullable=False),
+        sa.Column("event_key", sa.Text(), nullable=False),
+        sa.Column("payload", postgresql.JSONB(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("sent_at", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("id"),
+        schema="users",
+    )
+    op.create_index(
+        "ix_outbox_unsent",
+        "outbox",
+        ["id"],
+        schema="users",
+        postgresql_where=sa.text("sent_at IS NULL"),
     )
     op.execute("CREATE SCHEMA auth")
     op.create_table(
@@ -135,6 +153,24 @@ def upgrade() -> None:
         sa.Column("config", postgresql.JSONB(none_as_null=True), nullable=False),
         sa.PrimaryKeyConstraint("version"),
         schema="auth",
+    )
+    op.create_table(
+        "outbox",
+        sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
+        sa.Column("event_name", sa.Text(), nullable=False),
+        sa.Column("event_key", sa.Text(), nullable=False),
+        sa.Column("payload", postgresql.JSONB(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("sent_at", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("id"),
+        schema="auth",
+    )
+    op.create_index(
+        "ix_outbox_unsent",
+        "outbox",
+        ["id"],
+        schema="auth",
+        postgresql_where=sa.text("sent_at IS NULL"),
     )
 
     # Газеттир городов: id выводит из external_id загрузчик датасетов (uuid5), база его не генерирует.
@@ -328,6 +364,13 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION geo.f_unaccent(text)")
     op.execute("DROP EXTENSION unaccent")
     op.execute("DROP SCHEMA geo")
+    op.drop_index(
+        "ix_outbox_unsent",
+        table_name="outbox",
+        schema="auth",
+        postgresql_where=sa.text("sent_at IS NULL"),
+    )
+    op.drop_table("outbox", schema="auth")
     op.drop_table("auth_config", schema="auth")
     op.drop_index(
         "ix_challenges_active_user_id_type",
@@ -346,5 +389,12 @@ def downgrade() -> None:
     op.drop_index("ix_user_credentials_email_lower", table_name="user_credentials", schema="auth")
     op.drop_table("user_credentials", schema="auth")
     op.execute("DROP SCHEMA auth")
+    op.drop_index(
+        "ix_outbox_unsent",
+        table_name="outbox",
+        schema="users",
+        postgresql_where=sa.text("sent_at IS NULL"),
+    )
+    op.drop_table("outbox", schema="users")
     op.drop_table("users", schema="users")
     op.execute("DROP SCHEMA users")

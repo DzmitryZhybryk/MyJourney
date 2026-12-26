@@ -5,7 +5,7 @@ Worker entrypoint для procrastinate-задач.
 ``SqlAlchemyComponent`` (даёт ``SessionMaker`` задачам, которые пишут в БД),
 ``ResendComponent`` (даёт ``EmailTransportPort``), ``CentrifugoComponent``
 (даёт ``BrowserChannelTransportPort``), ``MediaStorageComponent`` (хранилища бакетов media) и ``ProcrastinateComponent``
-(App + подключённые blueprint'ы доменов). Издателя событий нет: задачи воркера событий не публикуют.
+(App + подключённые blueprint'ы доменов).
 
 Таски получают зависимости из реестра компонентов: он целиком лежит в
 ``additional_context`` под ``WORKER_REGISTRY_KEY``.

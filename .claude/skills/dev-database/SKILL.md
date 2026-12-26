@@ -70,8 +70,11 @@ already downloaded.
 From the repo root:
 
 ```bash
-make stop && docker volume rm myjourney_pg_data && make run
+make stop && docker volume rm myjourney_pg_data myjourney_kafka_data && make run
 ```
+
+The Kafka volume goes with the database: it still holds the events of the deleted accounts, and a new
+consumer group reads a topic from the beginning.
 
 `make run` migrates and loads the gazetteer before app starts; the first load downloads the
 datasets unless `backend/.geo-cache` already holds them.

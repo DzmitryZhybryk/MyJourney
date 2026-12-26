@@ -1,22 +1,21 @@
 import datetime as dt
 from uuid import UUID
 
-from procrastinate import JobContext
-
 from app.backoffice.application.ports.account_repository import AccountListItem
+from app.backoffice.infra.events.handlers import apply_account_changed, apply_profile_changed
 from app.backoffice.infra.repositories import AccountRepository
-from app.backoffice.infra.tasks import apply_account_changed, apply_profile_changed
 from app.shared.enums import SortDirectionEnum
 from app.shared.events import AccountChangedEvent, ProfileChangedEvent
+from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.pagination.offset import OffsetPageQuery
 from tests.builders import make_account_filters
 
 
-async def test_apply_tasks_write_both_event_snapshots_into_one_row(
-    job_context: JobContext,
+async def test_apply_handlers_write_both_event_snapshots_into_one_row(
+    component_registry: ComponentRegistry,
     account_repository: AccountRepository,
 ) -> None:
-    """Таски учётной записи и профиля переносят каждое поле события в общую строку аккаунта."""
+    """Обработчики учётной записи и профиля переносят каждое поле события в общую строку аккаунта."""
     user_id = UUID(int=1)
     account_changed_event = AccountChangedEvent(
         user_id=user_id,
@@ -37,8 +36,8 @@ async def test_apply_tasks_write_both_event_snapshots_into_one_row(
         version=1,
     )
 
-    await apply_account_changed(job_context, event=account_changed_event.model_dump(mode="json"))
-    await apply_profile_changed(job_context, event=profile_changed_event.model_dump(mode="json"))
+    await apply_account_changed(account_changed_event, component_registry)
+    await apply_profile_changed(profile_changed_event, component_registry)
     page = await account_repository.find_accounts_page(
         page=OffsetPageQuery(page=1, limit=20),
         filters=make_account_filters(include_deleted=True),

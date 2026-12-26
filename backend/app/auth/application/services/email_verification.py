@@ -1,7 +1,6 @@
 import hmac
 from uuid import UUID
 
-from app.auth.application.ports.event_publisher import AuthEventPublisherPort
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.schemas.commands import VerifyEmailCommand
@@ -27,13 +26,11 @@ class EmailVerificationService:
         uow: AuthUnitOfWorkPort,
         secret_cipher: SecretCipherPort,
         task_bus: TaskBusPort,
-        event_publisher: AuthEventPublisherPort,
         browser_channel_publisher: BrowserChannelPublisherPort,
     ) -> None:
         self._uow = uow
         self._secret_cipher = secret_cipher
         self._task_bus = task_bus
-        self._event_publisher = event_publisher
         self._browser_channel_publisher = browser_channel_publisher
 
     async def send_email_verification(self, user_id: UUID) -> SendEmailVerificationResult:
@@ -180,7 +177,7 @@ class EmailVerificationService:
             user_credentials_entity.mark_email_verified()
             await self._uow.challenge_repository.update_challenge_by_id(challenge_entity)
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(user_credentials_entity)
-            await self._event_publisher.bind_to(self._uow.session).publish_account_changed(user_credentials_entity)
+            await self._uow.outbox_repository.insert_account_changed(user_credentials_entity)
             await self._browser_channel_publisher.bind_to(self._uow.session).publish(
                 PersonalSignal(user_id=user_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
             )

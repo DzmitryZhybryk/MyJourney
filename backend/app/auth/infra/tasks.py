@@ -140,3 +140,29 @@ async def delete_expired_challenges(context: JobContext, *, timestamp: int) -> N
     async with registry.get(SessionMaker)() as session:
         cleanup_service = CleanupService(AuthUnitOfWork(session))
         await cleanup_service.delete_expired_challenges()
+
+
+@auth_blueprint.periodic(cron="0 3 * * *")
+@auth_blueprint.task(
+    name="auth.delete_sent_events",
+    pass_context=True,
+    retry=RetryStrategy(max_attempts=3, wait=10, exponential_wait=2),
+)
+async def delete_sent_events(context: JobContext, *, timestamp: int) -> None:
+    """
+    Удаляет из outbox события, отправленные раньше срока хранения.
+
+    Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
+    удалённое не удаляется второй раз.
+
+    Scenarios:
+        - чистка outbox
+
+    Args:
+        context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
+        timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
+    """
+    registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
+    async with registry.get(SessionMaker)() as session:
+        cleanup_service = CleanupService(AuthUnitOfWork(session))
+        await cleanup_service.delete_sent_events()

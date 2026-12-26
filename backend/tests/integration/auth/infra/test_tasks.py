@@ -7,16 +7,41 @@ from procrastinate import JobContext
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.domain.entities import AuthSessionEntity
-from app.auth.infra.models import AuthSession, Challenge, RefreshToken
+from app.auth.infra.models import AuthOutboxEvent, AuthSession, Challenge, RefreshToken
 from app.auth.infra.repositories import AuthConfigRepository, ChallengeRepository, RefreshTokenRepository
-from app.auth.infra.tasks import delete_expired_challenges, delete_expired_sessions
+from app.auth.infra.tasks import delete_expired_challenges, delete_expired_sessions, delete_sent_events
 from tests.builders import (
     THRESHOLD_MARGIN,
     make_auth_config_entity,
     make_auth_config_snapshot,
     make_challenge,
+    make_outbox_event,
     make_refresh_token,
 )
+
+
+async def test_delete_sent_events_deletes_only_events_sent_before_retention(
+    job_context: JobContext,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Удалено отправленное больше недели назад; недавно отправленное и неотправленное остались."""
+    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
+    async with session_factory() as writer:
+        for event_key, sent_at in (
+            ("past-retention", threshold - THRESHOLD_MARGIN),
+            ("within-retention", threshold + THRESHOLD_MARGIN),
+            ("unsent", None),
+        ):
+            writer.add(make_outbox_event(model=AuthOutboxEvent, event_key=event_key, sent_at=sent_at))
+
+        await writer.commit()
+
+    await delete_sent_events(job_context, timestamp=0)
+
+    async with session_factory() as reader:
+        remaining_keys = set(await reader.scalars(sa.select(AuthOutboxEvent.event_key)))
+
+    assert remaining_keys == {"within-retention", "unsent"}
 
 
 async def test_delete_expired_sessions_deletes_sessions_and_tokens_past_stored_retention(

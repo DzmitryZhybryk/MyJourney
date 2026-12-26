@@ -17,7 +17,7 @@ class SessionMaker(async_sessionmaker[AsyncSession]):
 
 class SqlAlchemyComponent(BaseComponent):
     def __init__(self, settings: PostgresSettings) -> None:
-        self._engine = create_async_engine(settings.postgres_dsn, **settings.engine_kwargs)
+        self._engine = create_async_engine(settings.postgres_dsn, **settings.engine_kwargs, hide_parameters=True)
         self._session_maker = SessionMaker(self._engine, **settings.sessionmaker_kwargs)
 
     async def startup(self, registry: ComponentRegistry) -> None:

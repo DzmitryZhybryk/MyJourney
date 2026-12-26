@@ -40,6 +40,7 @@ _TEST_ENV_DEFAULTS: Final[dict[str, str]] = {
     "RESEND_API_KEY": "test-resend-key",
     "RESEND_FROM_EMAIL": "test@example.com",
     "CENTRIFUGO_HTTP_API_KEY": "test-centrifugo-key",
+    "KAFKA_PASSWORD": "test-kafka-password",
     "MEDIA_S3_ENDPOINT_URL": "http://s3.localhost:9050",
     "MEDIA_S3_ACCESS_KEY_ID": "test-access-key",
     "MEDIA_S3_SECRET_ACCESS_KEY": "test-secret-key",
@@ -65,13 +66,13 @@ from tests.builders import (  # noqa: E402
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
     FakeAuthConfigRepository,
+    FakeAuthOutboxRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeBackofficeUnitOfWork,
     FakeChallengeRepository,
     FakeCitiesClient,
     FakeCityRepository,
-    FakeEventPublisher,
     FakeGeoUnitOfWork,
     FakeJourneyRepository,
     FakeJourneyUnitOfWork,
@@ -83,6 +84,7 @@ from tests.fakes import (  # noqa: E402
     FakeUserCredentialsRepository,
     FakeUserRepository,
     FakeUsersClient,
+    FakeUsersOutboxRepository,
     FakeUserUnitOfWork,
 )
 
@@ -188,12 +190,18 @@ def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> Fak
 
 
 @pytest.fixture
+def fake_auth_outbox_repository() -> FakeAuthOutboxRepository:
+    return FakeAuthOutboxRepository()
+
+
+@pytest.fixture
 def fake_auth_uow(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
 ) -> FakeAuthUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
@@ -203,6 +211,7 @@ def fake_auth_uow(
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=fake_auth_config_repository,
+        outbox_repository=fake_auth_outbox_repository,
     )
 
 
@@ -217,10 +226,21 @@ def fake_user_repository() -> FakeUserRepository:
 
 
 @pytest.fixture
-def fake_user_uow(fake_user_repository: FakeUserRepository) -> FakeUserUnitOfWork:
-    # Репозиторий — отдельная фикстура того же инстанса: тест сидит/ассертит его состояние
-    # по конкретному типу (на uow он под port-типом, без .by_user_id).
-    return FakeUserUnitOfWork(fake_user_repository)
+def fake_users_outbox_repository() -> FakeUsersOutboxRepository:
+    return FakeUsersOutboxRepository()
+
+
+@pytest.fixture
+def fake_user_uow(
+    fake_user_repository: FakeUserRepository,
+    fake_users_outbox_repository: FakeUsersOutboxRepository,
+) -> FakeUserUnitOfWork:
+    # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
+    # по конкретному типу (на uow они под port-типом, без .by_user_id).
+    return FakeUserUnitOfWork(
+        user_repository=fake_user_repository,
+        outbox_repository=fake_users_outbox_repository,
+    )
 
 
 @pytest.fixture
@@ -237,11 +257,6 @@ def secret_cipher() -> FernetSecretCipher:
 @pytest.fixture
 def fake_task_bus() -> FakeTaskBus:
     return FakeTaskBus()
-
-
-@pytest.fixture
-def fake_event_publisher() -> FakeEventPublisher:
-    return FakeEventPublisher()
 
 
 @pytest.fixture

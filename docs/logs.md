@@ -2,8 +2,8 @@
 
 ## Откуда берутся
 
-Каждый контейнер пишет логи в stdout. Бэкенд (API, воркер, CLI-шаги) пишет **одну JSON-строку на запись** — и
-свои строки, и строки библиотек (uvicorn, procrastinate).
+Каждый контейнер пишет логи в stdout. Бэкенд (API, воркер, процесс событий, CLI-шаги) пишет **одну JSON-строку на
+запись** — и свои строки, и строки библиотек (uvicorn, procrastinate, aiokafka).
 
 ```
 контейнеры myjourney* ──stdout──▶ Alloy (ops/alloy-config.alloy) ──▶ Loki (ops/loki.yaml, 7 дней) ──▶ Grafana
@@ -21,7 +21,7 @@
 | Метка | Значение |
 |---|---|
 | `app` | всегда `myjourney` |
-| `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, … |
+| `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, `myjourney_events`, … |
 | `stream` | `stdout` или `stderr` |
 | `level` | бэкенд: `debug`, `info`, `warning`, `error`, `critical`; Centrifugo: `debug`, `info`, `warn`, `error`, `fatal` — только у JSON-строк |
 | `logger` | имя логгера: `app.shared.logging.middleware`, `procrastinate.worker`, `uvicorn.error`, … |
@@ -51,6 +51,25 @@
 procrastinate: у него событие — `procrastinate.<действие>` (`start_job`, `job_success`, `job_error`,
 `jobs_deferred`, …), а аргументы задач из строки убраны — среди них бывают секреты. Id задачи, имя и очередь
 остаются в полях `job` и `jobs`, длительность выполненной задачи — в поле `duration`.
+
+## Строки процесса событий
+
+Контейнер `myjourney_events` отправляет события доменов в Kafka и читает их. Содержимого сообщений в строках нет: в
+нём email. Сообщение находится по `topic`, `partition` и `offset`.
+
+| `event` | Уровень | Что значит |
+|---|---|---|
+| `outbox.events_sent` | `info` | события домена `domain` ушли в Kafka, `count` штук |
+| `outbox.send_failed` | `warning` | Kafka или база не ответила; повтор через `retry_in_seconds` |
+| `kafka.message.read` | `info` | сообщение прочитано: обработано, отложено или пустое (`is_empty`) |
+| `kafka.message.handle_failed` | `warning` | обработчик упал; повтор через `retry_in_seconds` |
+| `kafka.message.parked` | `error` | сообщение отложено в `<группа>.dlq`, причина — в `exception` |
+| `kafka.dead_letters.counted` | `info` / `warning` | сколько отложено; пишется при старте процесса и после возврата |
+| `kafka.message.redriven` | `info` | отложенное сообщение обработано командой возврата |
+| `event_worker.failed` | `error` | процесс остановился, Docker его перезапустит |
+
+Пока Kafka лежит, библиотека aiokafka пишет ещё одну-две строки `error` в секунду. Не вернулась за пять минут —
+процесс падает с `event_worker.failed`, и Docker перезапускает его, пока она не поднимется.
 
 ## Строки Centrifugo
 
@@ -99,6 +118,12 @@ procrastinate: у него событие — `procrastinate.<действие>`
 
 # Упавшие фоновые задачи
 {container="myjourney_worker"} | json | event=~"procrastinate.job_error.*"
+
+# Отложенные события: не обработаны, ждут возврата
+{container="myjourney_events"} | json | event="kafka.message.parked"
+
+# Почему список аккаунтов отстаёт: повторы отправки и обработки
+{container="myjourney_events", level="warning"}
 
 # Сбои Centrifugo
 {container="myjourney_centrifugo", level=~"warn|error|fatal"}
