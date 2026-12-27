@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select, update
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.db.postgres.repository import BaseDBRepository
@@ -30,7 +30,9 @@ class UserRepository(BaseDBRepository[User], UserRepositoryPort):
         values = self._to_columns(user_entity)
         del values["id"]
         query = (
-            update(User).where(User.id == user_entity.user_id, User.version == user_entity.version - 1).values(**values)
+            sa.update(User)
+            .where(User.id == user_entity.user_id, User.version == user_entity.version - 1)
+            .values(**values)
         )
         await self._execute_versioned_update(query)
 
@@ -46,7 +48,7 @@ class UserRepository(BaseDBRepository[User], UserRepositoryPort):
         Returns:
             Доменная сущность пользователя либо ``None``, если запись не найдена
         """
-        query = select(User).where(User.id == user_id).with_for_update()
+        query = sa.select(User).where(User.id == user_id).with_for_update()
         user_model = await self._fetch_one(query)
         return self._to_entity(user_model) if user_model else None
 
@@ -63,7 +65,7 @@ class UserRepository(BaseDBRepository[User], UserRepositoryPort):
         Returns:
             Доменная сущность пользователя либо ``None``, если запись не найдена
         """
-        query = select(User).where(User.id == user_id)
+        query = sa.select(User).where(User.id == user_id)
         user_model = await self._fetch_one(query)
         return self._to_entity(user_model) if user_model else None
 

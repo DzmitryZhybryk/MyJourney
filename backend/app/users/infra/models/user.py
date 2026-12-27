@@ -1,7 +1,7 @@
 import datetime as dt
 import uuid
 
-from sqlalchemy import DateTime, String
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infra.db.postgres.models import DateTimeMixin
@@ -12,7 +12,7 @@ class User(DateTimeMixin, UsersBaseDBModel):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    display_name: Mapped[str] = mapped_column(String(50))
-    terms_accepted_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    display_name: Mapped[str] = mapped_column(sa.String(50))
+    terms_accepted_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(timezone=True))
     marketing_emails_consent: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int]

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, or_, select
+import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +37,7 @@ class AccountRepository(BaseDBRepository[Account], AccountRepositoryPort):
         query = query.on_conflict_do_update(
             index_elements=[Account.user_id],
             set_={column_name: query.excluded[column_name] for column_name in auth_columns},
-            where=or_(Account.auth_version.is_(None), Account.auth_version < query.excluded.auth_version),
+            where=sa.or_(Account.auth_version.is_(None), Account.auth_version < query.excluded.auth_version),
         )
         await self._session.execute(query)
 
@@ -52,7 +52,7 @@ class AccountRepository(BaseDBRepository[Account], AccountRepositoryPort):
         query = query.on_conflict_do_update(
             index_elements=[Account.user_id],
             set_={column_name: query.excluded[column_name] for column_name in profile_columns},
-            where=or_(Account.users_version.is_(None), Account.users_version < query.excluded.users_version),
+            where=sa.or_(Account.users_version.is_(None), Account.users_version < query.excluded.users_version),
         )
         await self._session.execute(query)
 
@@ -77,7 +77,7 @@ class AccountRepository(BaseDBRepository[Account], AccountRepositoryPort):
         Returns:
             Аккаунты страницы и их общее число под фильтром
         """
-        conditions: list[ColumnElement[bool]] = []
+        conditions: list[sa.ColumnElement[bool]] = []
         if not filters.include_deleted:
             conditions.append(Account.deleted_at.is_(None))
 
@@ -94,7 +94,7 @@ class AccountRepository(BaseDBRepository[Account], AccountRepositoryPort):
             conditions.append(Account.marketing_emails_consent == filters.marketing_emails_consent)
 
         query = (
-            select(Account)
+            sa.select(Account)
             .where(*conditions)
             .order_by(
                 directed_order(column=Account.registered_at, direction=sort_direction).nulls_last(),

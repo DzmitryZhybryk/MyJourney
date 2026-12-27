@@ -11,6 +11,12 @@
 
 CHANGELOG остаётся один. Новые записи группируются по дате, внутри — под-секции `### Backend X.Y.Z` / `### Frontend X.Y.Z` (а для repo-уровневых изменений — `### Project` без номера версии). Исторические записи ниже — общая продуктовая нумерация до разделения, помеченная областью (`· Backend` / `· Frontend` / `· Project`).
 
+## 2026-12-27
+
+### Project
+
+- Без изменения поведения: бэкенд обращается к SQLAlchemy одним способом — `import sqlalchemy as sa` и дальше `sa.select`, `sa.String`. Раньше половина файлов импортировала имена напрямую. За этим следит ruff (`ICN003`): `from sqlalchemy import …` не проходит `make check`. Подмодули (`sqlalchemy.orm`, `sqlalchemy.ext.asyncio`, `sqlalchemy.dialects`) импортируются как прежде
+
 ## 2026-12-26
 
 ### Backend 8.1.2

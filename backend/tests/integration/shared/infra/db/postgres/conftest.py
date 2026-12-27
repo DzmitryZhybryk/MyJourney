@@ -1,6 +1,5 @@
 import pytest
 import sqlalchemy as sa
-from sqlalchemy import create_engine
 from testcontainers.community.postgres import PostgresContainer
 
 
@@ -14,7 +13,7 @@ def uow_probe_table(_postgres_container: PostgresContainer) -> sa.Table:
     """
     metadata = sa.MetaData()
     table = sa.Table("uow_probe", metadata, sa.Column("id", sa.Uuid, primary_key=True))
-    sync_engine = create_engine(_postgres_container.get_connection_url())
+    sync_engine = sa.create_engine(_postgres_container.get_connection_url())
     try:
         metadata.create_all(sync_engine)
     finally:

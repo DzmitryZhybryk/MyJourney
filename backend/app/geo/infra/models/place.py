@@ -1,7 +1,7 @@
 import uuid
 from typing import Final
 
-from sqlalchemy import ARRAY, REAL, CheckConstraint, Index, Integer, String, Uuid, column
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.geo.infra.models.base import GeoBaseDBModel
@@ -34,25 +34,25 @@ class GeoPlace(GeoBaseDBModel):
     NAME_EN_PREFIX_INDEX_NAME: Final[str] = "ix_geo_places_name_en_prefix"
     NAME_RU_PREFIX_INDEX_NAME: Final[str] = "ix_geo_places_name_ru_prefix"
     __table_args__ = (
-        CheckConstraint("cardinality(country_codes) >= 1", name=COUNTRY_CODES_NOT_EMPTY_CHECK_NAME),
-        Index(
+        sa.CheckConstraint("cardinality(country_codes) >= 1", name=COUNTRY_CODES_NOT_EMPTY_CHECK_NAME),
+        sa.Index(
             NAME_EN_PREFIX_INDEX_NAME,
-            name_search_key(column("name_en")).label("name_en_search_key"),
+            name_search_key(sa.column("name_en")).label("name_en_search_key"),
             postgresql_ops={"name_en_search_key": "text_pattern_ops"},
         ),
-        Index(
+        sa.Index(
             NAME_RU_PREFIX_INDEX_NAME,
-            name_search_key(column("name_ru")).label("name_ru_search_key"),
+            name_search_key(sa.column("name_ru")).label("name_ru_search_key"),
             postgresql_ops={"name_ru_search_key": "text_pattern_ops"},
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
-    external_id: Mapped[str] = mapped_column(String(255), unique=True)
-    kind: Mapped[str] = mapped_column(String(30))
-    name_en: Mapped[str] = mapped_column(String(200))
-    name_ru: Mapped[str | None] = mapped_column(String(200))
-    country_codes: Mapped[list[str]] = mapped_column(ARRAY(String(2)))
-    latitude: Mapped[float] = mapped_column(REAL)
-    longitude: Mapped[float] = mapped_column(REAL)
-    notability: Mapped[int] = mapped_column(Integer)
+    id: Mapped[uuid.UUID] = mapped_column(sa.Uuid, primary_key=True)
+    external_id: Mapped[str] = mapped_column(sa.String(255), unique=True)
+    kind: Mapped[str] = mapped_column(sa.String(30))
+    name_en: Mapped[str] = mapped_column(sa.String(200))
+    name_ru: Mapped[str | None] = mapped_column(sa.String(200))
+    country_codes: Mapped[list[str]] = mapped_column(sa.ARRAY(sa.String(2)))
+    latitude: Mapped[float] = mapped_column(sa.REAL)
+    longitude: Mapped[float] = mapped_column(sa.REAL)
+    notability: Mapped[int] = mapped_column(sa.Integer)

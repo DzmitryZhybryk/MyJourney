@@ -1,7 +1,7 @@
 from collections.abc import Collection, Sequence
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Subquery, func, or_, select, union_all, update
+import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +39,7 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
         """
         values = self._to_columns(journey_entity)
         del values["id"]  # PK не входит в SET
-        query = update(Journey).where(Journey.id == journey_entity.journey_id).values(**values)
+        query = sa.update(Journey).where(Journey.id == journey_entity.journey_id).values(**values)
         await self._session.execute(query)
 
     async def find_journey_by_id_and_user_id_for_update(
@@ -60,7 +60,7 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
         Returns:
             Поездка; ``None``, если у пользователя такой нет
         """
-        query = select(Journey).where(Journey.id == journey_id, Journey.user_id == user_id).with_for_update()
+        query = sa.select(Journey).where(Journey.id == journey_id, Journey.user_id == user_id).with_for_update()
         journey_model = await self._fetch_one(query)
         return self._to_entity(journey_model) if journey_model else None
 
@@ -77,11 +77,11 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
         Returns:
             Поездка; ``None``, если у пользователя такой нет
         """
-        query = select(Journey).where(Journey.id == journey_id, Journey.user_id == user_id)
+        query = sa.select(Journey).where(Journey.id == journey_id, Journey.user_id == user_id)
         journey_model = await self._fetch_one(query)
         return self._to_entity(journey_model) if journey_model else None
 
-    def _sort_key_scope(self, scope: JourneyOrderScope) -> Sequence[ColumnElement[bool]]:
+    def _sort_key_scope(self, scope: JourneyOrderScope) -> Sequence[sa.ColumnElement[bool]]:
         return (
             Journey.user_id == scope.user_id,
             Journey.traveled_year == scope.traveled_year,
@@ -106,21 +106,21 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
         # Поездки копируют страну и координаты города из справочника, копии одного города могут
         # слегка разойтись после его обновления — берём одну копию целиком, первую попавшуюся.
         city_copies = (
-            select(visits.c.city_id, visits.c.country_code, visits.c.latitude, visits.c.longitude)
+            sa.select(visits.c.city_id, visits.c.country_code, visits.c.latitude, visits.c.longitude)
             .ext(distinct_on(visits.c.city_id))
             .order_by(visits.c.city_id, visits.c.latitude, visits.c.longitude)
             .subquery("city_copies")
         )
         city_years = (
-            select(
+            sa.select(
                 visits.c.city_id,
-                func.array_agg(aggregate_order_by(visit_year.distinct(), visit_year)).label("years"),
+                sa.func.array_agg(aggregate_order_by(visit_year.distinct(), visit_year)).label("years"),
             )
             .group_by(visits.c.city_id)
             .subquery("city_years")
         )
         query = (
-            select(
+            sa.select(
                 city_copies.c.city_id,
                 city_copies.c.country_code,
                 city_copies.c.latitude,
@@ -171,16 +171,16 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
             filters.append(Journey.transport_type.in_(transport_types))
 
         query = (
-            select(
+            sa.select(
                 Journey.origin_city_id,
-                func.min(Journey.origin_country_code).label("origin_country_code"),
-                func.min(Journey.origin_latitude).label("origin_latitude"),
-                func.min(Journey.origin_longitude).label("origin_longitude"),
+                sa.func.min(Journey.origin_country_code).label("origin_country_code"),
+                sa.func.min(Journey.origin_latitude).label("origin_latitude"),
+                sa.func.min(Journey.origin_longitude).label("origin_longitude"),
                 Journey.destination_city_id,
-                func.min(Journey.destination_country_code).label("destination_country_code"),
-                func.min(Journey.destination_latitude).label("destination_latitude"),
-                func.min(Journey.destination_longitude).label("destination_longitude"),
-                func.array_agg(aggregate_order_by(traveled_year.distinct(), traveled_year)).label("years"),
+                sa.func.min(Journey.destination_country_code).label("destination_country_code"),
+                sa.func.min(Journey.destination_latitude).label("destination_latitude"),
+                sa.func.min(Journey.destination_longitude).label("destination_longitude"),
+                sa.func.array_agg(aggregate_order_by(traveled_year.distinct(), traveled_year)).label("years"),
             )
             .where(*filters)
             .group_by(Journey.origin_city_id, Journey.destination_city_id)
@@ -245,10 +245,10 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
             # Граница по году отдельным условием: по ней индекс начинает сразу с нужного года,
             # а одно OR планировщик может применить фильтром ко всем поездкам пользователя.
             conditions.append(Journey.traveled_year <= cursor_year)
-            conditions.append(or_(Journey.traveled_year < cursor_year, Journey.sort_key > cursor_sort_key))
+            conditions.append(sa.or_(Journey.traveled_year < cursor_year, Journey.sort_key > cursor_sort_key))
 
         query = (
-            select(Journey)
+            sa.select(Journey)
             .where(*conditions)
             .order_by(Journey.traveled_year.desc(), Journey.sort_key)
             .limit(page.limit + 1)
@@ -273,7 +273,7 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
             Годы поездок; пусто, если поездок нет
         """
         query = (
-            select(Journey.traveled_year)
+            sa.select(Journey.traveled_year)
             .where(Journey.user_id == user_id, Journey.deleted_at.is_(None))
             .distinct()
             .order_by(Journey.traveled_year)
@@ -282,7 +282,7 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
         return tuple(result)
 
     @staticmethod
-    def _city_visits(user_id: UUID) -> Subquery:
+    def _city_visits(user_id: UUID) -> sa.Subquery:
         """
         Визиты городов: каждая неудалённая поездка пользователя даёт два — отправление и назначение.
 
@@ -291,21 +291,21 @@ class JourneyRepository(BaseSortKeyRepository[Journey, JourneyOrderScope], Journ
             - глобус на главной и в форме добавления поездки
         """
         is_user_journey = (Journey.user_id == user_id, Journey.deleted_at.is_(None))
-        origins = select(
+        origins = sa.select(
             Journey.origin_city_id.label("city_id"),
             Journey.origin_country_code.label("country_code"),
             Journey.origin_latitude.label("latitude"),
             Journey.origin_longitude.label("longitude"),
             Journey.traveled_year,
         ).where(*is_user_journey)
-        destinations = select(
+        destinations = sa.select(
             Journey.destination_city_id,
             Journey.destination_country_code,
             Journey.destination_latitude,
             Journey.destination_longitude,
             Journey.traveled_year,
         ).where(*is_user_journey)
-        return union_all(origins, destinations).subquery("visits")
+        return sa.union_all(origins, destinations).subquery("visits")
 
     def _to_entity(self, journey_model: Journey) -> JourneyEntity:
         """

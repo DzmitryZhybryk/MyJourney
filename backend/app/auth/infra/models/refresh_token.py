@@ -1,7 +1,7 @@
 import datetime as dt
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, String
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.auth.infra.models.base import AuthBaseDBModel
@@ -32,13 +32,13 @@ class RefreshToken(AuthBaseDBModel):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     session_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("auth_sessions.id", ondelete="CASCADE"),
+        sa.ForeignKey("auth_sessions.id", ondelete="CASCADE"),
         index=True,
     )
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
-    used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
-    used_user_agent: Mapped[str | None] = mapped_column(String(512), default=None)
-    ip_address: Mapped[str | None] = mapped_column(String(45), default=None)
-    user_agent: Mapped[str | None] = mapped_column(String(512), default=None)
+    token_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
+    created_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(timezone=True))
+    expires_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(timezone=True), index=True)
+    used_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True), default=None)
+    used_user_agent: Mapped[str | None] = mapped_column(sa.String(512), default=None)
+    ip_address: Mapped[str | None] = mapped_column(sa.String(45), default=None)
+    user_agent: Mapped[str | None] = mapped_column(sa.String(512), default=None)

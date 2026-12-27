@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import Select, func, literal, or_, select
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.geo.application.ports.city_repository import CityRepositoryPort
@@ -26,11 +26,11 @@ class CityRepository(BaseDBRepository[GeoCity], CityRepositoryPort):
         return tuple(self._to_entity(city_model) for city_model in result.scalars())
 
     async def find_cities_by_ids(self, city_ids: Collection[UUID]) -> frozenset[CityEntity]:
-        query = select(GeoCity).where(GeoCity.id.in_(city_ids))
+        query = sa.select(GeoCity).where(GeoCity.id.in_(city_ids))
         result = await self._session.execute(query)
         return frozenset(self._to_entity(city_model) for city_model in result.scalars())
 
-    def _prefix_query(self, search_text: str) -> Select[GeoCity]:
+    def _prefix_query(self, search_text: str) -> sa.Select[GeoCity]:
         """
         Префиксный матч по ``name_en``/``name_ru`` без учёта регистра и диакритики.
 
@@ -42,11 +42,11 @@ class CityRepository(BaseDBRepository[GeoCity], CityRepositoryPort):
         Scenarios:
             - автокомплит города в полях маршрута
         """
-        search_key = name_search_key(literal(search_text))
-        return select(GeoCity).where(
-            or_(
-                func.starts_with(name_search_key(GeoCity.name_en), search_key),
-                func.starts_with(name_search_key(GeoCity.name_ru), search_key),
+        search_key = name_search_key(sa.literal(search_text))
+        return sa.select(GeoCity).where(
+            sa.or_(
+                sa.func.starts_with(name_search_key(GeoCity.name_en), search_key),
+                sa.func.starts_with(name_search_key(GeoCity.name_ru), search_key),
             ),
         )
 

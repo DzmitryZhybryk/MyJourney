@@ -30,7 +30,6 @@ import pytest
 import sqlalchemy as sa
 from procrastinate import JobContext
 from pydantic import SecretStr
-from sqlalchemy import MetaData
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -60,7 +59,7 @@ from tests.builders import make_auth_session, make_job_context, make_user_creden
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 _OPS_DIR: Final[Path] = _BACKEND_DIR.parent / "ops"
 _CONTENDER_LOCK_TIMEOUT: Final[str] = "200ms"
-_DOMAIN_METADATA: Final[tuple[MetaData, ...]] = collect_domain_metadata()
+_DOMAIN_METADATA: Final[tuple[sa.MetaData, ...]] = collect_domain_metadata()
 _ALL_TABLES: Final[tuple[str, ...]] = tuple(
     table.fullname for metadata in _DOMAIN_METADATA for table in metadata.sorted_tables
 )

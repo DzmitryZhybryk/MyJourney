@@ -24,13 +24,13 @@ Alembic оформляет изменённый индекс: ``drop_index`` + `
 Индекс в модели должен быть объявлен так, чтобы класс можно было привязать к ключу: выражение
 с меткой и ``postgresql_ops`` по этой метке::
 
-    Index(
+    sa.Index(
         "ix_name_prefix",
-        func.lower(Model.name).label("name_lower"),
+        sa.func.lower(Model.name).label("name_lower"),
         postgresql_ops={"name_lower": "text_pattern_ops"},
     )
 
-Если положить класс внутрь ``text("lower(name) text_pattern_ops")``, Alembic не сможет разобрать
+Если положить класс внутрь ``sa.text("lower(name) text_pattern_ops")``, Alembic не сможет разобрать
 выражение, выдаст ``UserWarning`` и пропустит индекс, а плагин не сможет привязать класс к ключу
 и сочтёт его не заданным (то есть «по умолчанию») — такая запись не поддерживается.
 Подключение — в ``migrations/env.py`` (``autogenerate_plugins``).
@@ -38,12 +38,12 @@ Alembic оформляет изменённый индекс: ``drop_index`` + `
 
 import logging
 
+import sqlalchemy as sa
 from alembic.autogenerate.api import AutogenContext
 from alembic.operations import ops
 from alembic.operations.ops import ModifyTableOps
 from alembic.runtime.plugins import Plugin
 from alembic.util import PriorityDispatchResult
-from sqlalchemy import Index, Table, text
 from sqlalchemy.sql.elements import quoted_name
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 PLUGIN_NAME = "app.autogenerate.pg_opclass"
 
 # Фактические классы по позициям ключа индекса и признак «класс по умолчанию для типа».
-_ACTUAL_OPCLASSES_SQL = text(
+_ACTUAL_OPCLASSES_SQL = sa.text(
     """
     SELECT idx.relname AS index_name, k.position, opc.opcname, opc.opcdefault
     FROM pg_index AS i
@@ -66,13 +66,13 @@ _ACTUAL_OPCLASSES_SQL = text(
 )
 
 
-def _expected_opclasses(index: Index) -> list[str | None]:
+def _expected_opclasses(index: sa.Index) -> list[str | None]:
     """Класс оператора, заявленный в модели, по каждой позиции ключа; ``None`` — по умолчанию."""
     declared = index.dialect_options["postgresql"]["ops"] or {}
     return [declared.get(getattr(expression, "key", None)) for expression in index.expressions]
 
 
-def _drop_op_restoring_actual_opclasses(index: Index, found: list[tuple[str, bool]]) -> ops.DropIndexOp:
+def _drop_op_restoring_actual_opclasses(index: sa.Index, found: list[tuple[str, bool]]) -> ops.DropIndexOp:
     """
     ``drop_index`` для индекса из модели, чей откат (``downgrade``) вернёт классы из базы.
 
@@ -102,8 +102,8 @@ def _compare_index_opclasses(
     modify_ops: ModifyTableOps,
     schema: str | None,
     tname: quoted_name | str,
-    conn_table: Table | None,
-    metadata_table: Table | None,
+    conn_table: sa.Table | None,
+    metadata_table: sa.Table | None,
 ) -> PriorityDispatchResult:
     connection = autogen_context.connection
     if conn_table is None or metadata_table is None or connection is None:
