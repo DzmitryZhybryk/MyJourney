@@ -1,10 +1,11 @@
 import asyncio
 import contextlib
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any, NoReturn
 
-from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, ConsumerRecord, TopicPartition
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, ConsumerRebalanceListener, ConsumerRecord, TopicPartition
+from aiokafka.errors import CommitFailedError
 
 from app.shared.infra.db.postgres.failures import is_database_unavailable
 from app.shared.infra.di.registry import ComponentRegistry
@@ -17,12 +18,15 @@ from app.shared.settings import KafkaSettings
 logger = get_logger(__name__)
 
 
-class KafkaGroupConsumer:
+class KafkaGroupConsumer(ConsumerRebalanceListener):
     """
     Читает топики одной группы: сообщения партиции — по порядку, разные партиции — независимо друг от друга.
 
-    Сообщение отмечается прочитанным после обработки и приходит повторно, если процесс остановился между ними:
-    обработчик обязан пережить повтор.
+    Партиции между процессами группы делит Kafka. Получив партицию, процесс запускает для неё корутину; отдавая,
+    отменяет корутину вместе с обработчиком, и прерванное сообщение достаётся новому владельцу.
+
+    Сообщение отмечается прочитанным после обработки и приходит повторно, если до отметки не дошло: обработчик
+    обязан пережить повтор.
     """
 
     def __init__(
@@ -37,13 +41,14 @@ class KafkaGroupConsumer:
         stalled_after_seconds: float = 300,
     ) -> None:
         self._group = group
-        self._subscriptions = subscriptions
+        self._subscription_by_topic = {subscription.topic: subscription for subscription in subscriptions}
         self._registry = registry
         self._producer = producer
         self._retry_pauses_seconds = retry_pauses_seconds
         self._stalled_after_seconds = stalled_after_seconds
+        self._task_group = asyncio.TaskGroup()
+        self._reader_by_partition: dict[TopicPartition, asyncio.Task[NoReturn]] = {}
         self._consumer = AIOKafkaConsumer(
-            *(subscription.topic for subscription in subscriptions),
             **settings.kafka_connection_kwargs,
             group_id=group,
             auto_offset_reset="earliest",
@@ -60,57 +65,94 @@ class KafkaGroupConsumer:
             - работа процесса событий
 
         Raises:
-            KafkaError: Kafka недоступна при подключении
-            ExceptionGroup: Kafka не приняла отложенное сообщение или отметку о прочтении либо давно не отвечает
+            ExceptionGroup: Kafka недоступна при подключении, отказала группе, не приняла отложенное сообщение или
+                отметку о прочтении либо давно не отвечает
         """
+        self._consumer.subscribe(topics=tuple(self._subscription_by_topic), listener=self)
         try:
-            await self._consumer.start()
-            async with asyncio.TaskGroup() as task_group:
-                for subscription in self._subscriptions:
-                    for partition in self._consumer.partitions_for_topic(subscription.topic):
-                        task_group.create_task(
-                            self._read_partition(
-                                subscription=subscription,
-                                topic_partition=TopicPartition(subscription.topic, partition),
-                            ),
-                        )
+            async with self._task_group:
+                await self._consumer.start()
+                # О сбое группы aiokafka сообщает только тем, кто ждёт сообщение. Пока партиций нет, читателей нет
+                # тоже, и без этого ожидания процесс молча завис бы. Такой партиции не бывает: сообщений оно не заберёт.
+                await self._consumer.getone(TopicPartition(topic="", partition=-1))
         finally:
             # При недоступной Kafka stop() бросает CancelledError своей внутренней задачи. Он заслонил бы исходный
             # сбой, и для TaskGroup упавший читатель выглядел бы отменённым.
             with contextlib.suppress(asyncio.CancelledError):
                 await self._consumer.stop()
 
-    async def _read_partition(
-        self,
-        *,
-        subscription: KafkaSubscription[Any],
-        topic_partition: TopicPartition,
-    ) -> NoReturn:
+    async def on_partitions_assigned(self, assigned: Collection[TopicPartition]) -> None:
         """
-        Обрабатывает сообщения одной партиции по одному; пока партицию читает другой процесс группы, ждёт.
+        Запускает чтение партиций, которые Kafka отдала этому процессу.
+
+        Scenarios:
+            - старт процесса событий
+            - в группу вошёл или из неё вышел другой процесс
+
+        Args:
+            assigned: Все партиции процесса после перераспределения
+        """
+        for topic_partition in assigned:
+            self._reader_by_partition[topic_partition] = self._task_group.create_task(
+                self._read_partition(topic_partition)
+            )
+
+    async def on_partitions_revoked(self, revoked: Collection[TopicPartition]) -> None:
+        """
+        Останавливает чтение партиций, которые Kafka забирает у этого процесса.
+
+        Новому владельцу партиция достаётся, только когда этот метод вернётся: сообщение не обрабатывают двое сразу.
+
+        Scenarios:
+            - в группу вошёл или из неё вышел другой процесс
+            - Kafka исключила процесс из группы после обрыва связи
+
+        Args:
+            revoked: Все партиции процесса до перераспределения
+        """
+        readers = [self._reader_by_partition.pop(topic_partition) for topic_partition in revoked]
+        for reader in readers:
+            reader.cancel()
+
+        await asyncio.gather(*readers, return_exceptions=True)
+
+    async def _read_partition(self, topic_partition: TopicPartition) -> NoReturn:
+        """
+        Обрабатывает сообщения одной партиции по одному, пока Kafka её не заберёт.
 
         Scenarios:
             - чтение топика группой
 
         Args:
-            subscription: Подписка на топик этой партиции
             topic_partition: Партиция
         """
+        subscription = self._subscription_by_topic[topic_partition.topic]
         while True:
             record = await self._wait_for_record(topic_partition)
             # Пустое сообщение в топике с compaction значит «данных по этому ключу больше нет»: разбирать нечего.
             if record.value is not None:
                 await self._process_message(subscription=subscription, record=record, value=record.value)
 
-            await self._consumer.commit({topic_partition: record.offset + 1})
-            logger.info(
-                "kafka.message.read",
-                group=self._group,
-                topic=record.topic,
-                partition=record.partition,
-                offset=record.offset,
-                is_empty=record.value is None,
-            )
+            try:
+                await self._consumer.commit({topic_partition: record.offset + 1})
+            except CommitFailedError:
+                # Kafka уже исключила процесс из группы: сообщение придёт снова тому, кому достанется партиция.
+                logger.warning(
+                    "kafka.message.commit_rejected",
+                    group=self._group,
+                    topic=record.topic,
+                    partition=record.partition,
+                    offset=record.offset,
+                )
+            else:
+                logger.info(
+                    "kafka.message.read",
+                    group=self._group,
+                    topic=record.topic,
+                    partition=record.partition,
+                    offset=record.offset,
+                    is_empty=record.value is None,
+                )
 
     async def _wait_for_record(self, topic_partition: TopicPartition) -> ConsumerRecord[bytes, bytes]:
         """
@@ -132,9 +174,6 @@ class KafkaGroupConsumer:
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(self._stalled_after_seconds):
                     return await self._consumer.getone(topic_partition)
-
-            if topic_partition not in self._consumer.assignment():
-                continue
 
             last_response_at = (self._consumer.last_poll_timestamp(topic_partition) or 0) / 1000
             if time.time() - last_response_at > self._stalled_after_seconds:

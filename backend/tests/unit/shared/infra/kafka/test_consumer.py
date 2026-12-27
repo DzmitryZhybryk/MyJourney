@@ -4,7 +4,8 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 from aiokafka import TopicPartition
-from aiokafka.errors import KafkaTimeoutError
+from aiokafka.errors import CommitFailedError, GroupAuthorizationFailedError, KafkaTimeoutError
+from structlog.testing import capture_logs
 
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.kafka.consumer import KafkaGroupConsumer
@@ -272,27 +273,77 @@ async def test_run_idle_topic_keeps_waiting(
     assert handled == ["late"]
 
 
-async def test_run_partition_of_another_member_is_waited_for(
+async def test_run_revoked_partition_interrupts_handler_and_message_comes_again(
     fake_kafka_broker: FakeKafkaBroker,
     make_group_consumer: MakeGroupConsumer,
     run_until_read: RunUntilRead,
 ) -> None:
-    """Партицию читает другой процесс группы: молчание по ней не сбой, а после возврата чтение продолжается."""
-    fake_kafka_broker.revoked.add(TopicPartition(KAFKA_TOPIC, 0))
-    handled: list[str] = []
+    """Партицию забрали посреди обработки: обработчик прерван без отметки. Вернули — сообщение пришло снова."""
+    is_handling = asyncio.Event()
+    attempts: list[str] = []
+    interrupted: list[str] = []
 
     async def _handle(message: str, _registry: ComponentRegistry) -> None:
-        handled.append(message)
+        attempts.append(message)
+        if len(attempts) > 1:
+            return
 
-    async def _return_partition_after_silence() -> None:
-        await fake_kafka_broker.wait_until_polled(3)
-        fake_kafka_broker.revoked.clear()
-        await fake_kafka_broker.notify()
+        is_handling.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            interrupted.append(message)
 
-    await fake_kafka_broker.append(topic=KAFKA_TOPIC, value=b"returned")
-    await asyncio.gather(
-        run_until_read(make_group_consumer(handle=_handle, stalled_after_seconds=0.01)),
-        _return_partition_after_silence(),
-    )
+    await fake_kafka_broker.append(topic=KAFKA_TOPIC, value=b"message")
+    read_task = asyncio.ensure_future(run_until_read(make_group_consumer(handle=_handle)))
+    await is_handling.wait()
 
-    assert handled == ["returned"]
+    await fake_kafka_broker.rebalance([])
+
+    assert interrupted == ["message"]
+    assert fake_kafka_broker.committed_offsets == {}
+
+    await fake_kafka_broker.rebalance([TopicPartition(KAFKA_TOPIC, 0)])
+    await read_task
+
+    assert attempts == ["message", "message"]
+
+
+async def test_run_rejected_commit_is_logged_and_reading_goes_on(
+    fake_kafka_broker: FakeKafkaBroker,
+    make_group_consumer: MakeGroupConsumer,
+    run_until_read: RunUntilRead,
+) -> None:
+    """Kafka исключила процесс из группы и не приняла отметку: в логе предупреждение, чтение продолжается."""
+
+    async def _handle(message: str, _registry: ComponentRegistry) -> None:
+        fake_kafka_broker.commit_error = CommitFailedError() if message == "rejected" else None
+
+    for value in (b"rejected", b"next"):
+        await fake_kafka_broker.append(topic=KAFKA_TOPIC, value=value)
+
+    with capture_logs() as logs:
+        await run_until_read(make_group_consumer(handle=_handle))
+
+    assert [(entry["event"], entry["log_level"], entry["offset"]) for entry in logs] == [
+        ("kafka.message.commit_rejected", "warning", 0),
+        ("kafka.message.read", "info", 1),
+    ]
+
+
+async def test_run_failed_group_without_partitions_raises(
+    fake_kafka_broker: FakeKafkaBroker,
+    make_group_consumer: MakeGroupConsumer,
+) -> None:
+    """Группа сломалась, когда партиций у процесса нет и сообщений никто не ждёт: читатель падает, а не виснет."""
+
+    async def _handle(_message: str, _registry: ComponentRegistry) -> None: ...
+
+    run_task = asyncio.create_task(make_group_consumer(handle=_handle).run())
+    await fake_kafka_broker.wait_until_polled(1)
+    await fake_kafka_broker.rebalance([])
+
+    await fake_kafka_broker.fail_group(GroupAuthorizationFailedError())
+
+    with pytest.RaisesGroup(GroupAuthorizationFailedError):
+        await run_task

@@ -51,6 +51,10 @@ _.exc_tb
 # Starlette BaseHTTPMiddleware: вызывается фреймворком по имени метода.
 _.dispatch
 
+# aiokafka ConsumerRebalanceListener: библиотека вызывает эти методы, когда Kafka перераспределяет партиции.
+_.on_partitions_assigned
+_.on_partitions_revoked
+
 # request.state -- динамические атрибуты, ставятся в одном месте, читаются в другом
 # (фильтр uvicorn-логгера).
 _.exception_handled

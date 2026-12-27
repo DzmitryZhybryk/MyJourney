@@ -119,3 +119,39 @@ async def test_run_second_member_joins_and_leaves_without_losses(
         # Потерянное сообщение не придёт никогда: тест упадёт по времени.
         while received != sent:
             received.add(await handled.get())
+
+
+async def test_run_second_member_joins_while_first_is_handling_and_both_go_on(
+    kafka_producer: AIOKafkaProducer,
+    kafka_topic: str,
+    make_group_consumer: MakeGroupConsumer,
+    running: Running,
+    wait_until_committed: Callable[[int], Awaitable[None]],
+) -> None:
+    """Второй процесс вошёл, пока первый занят всеми партициями: оба работают дальше, все сообщения прочитаны."""
+    started: list[str] = []
+    is_first_busy = asyncio.Event()
+    is_second_handling = asyncio.Event()
+
+    async def _handle(message: str, _registry: ComponentRegistry) -> None:
+        started.append(message)
+        if len(started) == 3:
+            is_first_busy.set()
+
+        # Без отмены обработчик дождался бы второго и отметил сообщение партиции, которую уже отдали.
+        if len(started) <= 3:
+            await is_second_handling.wait()
+
+    async def _handle_as_second(_message: str, _registry: ComponentRegistry) -> None:
+        is_second_handling.set()
+
+    for partition in range(3):
+        await kafka_producer.send_and_wait(topic=kafka_topic, key=b"user-1", value=b"message", partition=partition)
+
+    async with running(make_group_consumer(handle=_handle)):
+        await is_first_busy.wait()
+        async with running(make_group_consumer(handle=_handle_as_second)):
+            await wait_until_committed(3)
+
+    assert is_second_handling.is_set()
+    assert len(started) > 3

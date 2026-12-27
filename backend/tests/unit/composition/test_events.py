@@ -8,6 +8,7 @@ from collections.abc import Callable
 from types import ModuleType
 
 from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_MODELS
+from app.shared.events import IntegrationEvent
 from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.kafka import KafkaTopic
 
@@ -44,6 +45,21 @@ def test_event_topics_include_every_read_topic_and_dead_letters() -> None:
 
     assert read_topics | dead_letters <= set(topic_names)
     assert len(topic_names) == len(set(topic_names))
+
+
+def test_event_topics_include_every_event(
+    import_app_modules: Callable[[str], tuple[ModuleType, ...]],
+) -> None:
+    """У каждого события есть топик: сам брокер его не создаст, и событие остановит отправку всех следующих."""
+    event_names = {
+        event.name
+        for module in import_app_modules("shared/events/contracts/*.py")
+        for _, event in inspect.getmembers(module, inspect.isclass)
+        if issubclass(event, IntegrationEvent) and event.__module__ == module.__name__
+    }
+
+    assert event_names
+    assert event_names <= {topic.name for topic in EVENT_TOPICS}
 
 
 def test_outbox_models_include_every_outbox_table(

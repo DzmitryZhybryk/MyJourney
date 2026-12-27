@@ -58,7 +58,7 @@ maps it to text:
   its domain's service on the unit of work and calls one use case
   (`CleanupService(AuthUnitOfWork(session)).delete_expired_sessions()`), never a repository. Deleting rows
   that outlived their retention is a method of the domain's `CleanupService`; create the class only in a
-  domain that has none.
+  domain that has none. Sent outbox rows are the exception: `OutboxSender` deletes them.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
 - An event between modules is a row in the domain's outbox, written before `commit()`:

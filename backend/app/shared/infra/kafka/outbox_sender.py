@@ -39,7 +39,9 @@ class OutboxSender:
 
     async def run(self) -> NoReturn:
         """
-        Отправляет события, пока процесс не остановят; недоступность Kafka и базы пережидает с растущей паузой.
+        Отправляет события, пока процесс не остановят, и раз в сутки удаляет давно отправленные.
+
+        Недоступность Kafka и базы пережидает с растущей паузой.
 
         Scenarios:
             - работа процесса событий
@@ -47,13 +49,22 @@ class OutboxSender:
         Raises:
             KafkaError: Kafka давно не принимает события
             OperationalError: База давно недоступна
+            TimeoutError: Kafka или база давно не отвечает
         """
         retry_pause_seconds = 1
         last_success_at = time.monotonic()
+        next_cleanup_at = last_success_at
         while True:
             try:
-                sent_count = await self._send_unsent_events()
-            except (KafkaError, OperationalError) as exc:
+                # Замолчавшее соединение с базой ошибки не даёт: без предела отправка встала бы без строки в логе.
+                async with asyncio.timeout(60):
+                    sent_count = await self._send_unsent_events()
+                    last_success_at = time.monotonic()
+                    if last_success_at >= next_cleanup_at:
+                        # До удаления, а не после: иначе неудачная чистка повторялась бы каждый проход.
+                        next_cleanup_at = last_success_at + dt.timedelta(days=1).total_seconds()
+                        await self._delete_expired_events()
+            except (KafkaError, OperationalError, TimeoutError) as exc:
                 if time.monotonic() - last_success_at > self._stalled_after_seconds:
                     raise
 
@@ -68,7 +79,6 @@ class OutboxSender:
                 continue
 
             retry_pause_seconds = 1
-            last_success_at = time.monotonic()
             if sent_count == 0:
                 await asyncio.sleep(1)
 
@@ -106,3 +116,20 @@ class OutboxSender:
 
         logger.info("outbox.events_sent", domain=self._outbox_model.metadata.schema, count=len(events))
         return len(events)
+
+    async def _delete_expired_events(self) -> None:
+        """
+        Удаляет события, отправленные больше недели назад: до этого они нужны для отладки и восстановления топиков.
+
+        Scenarios:
+            - чистка outbox раз в сутки
+
+        Raises:
+            OperationalError: База недоступна
+        """
+        async with self._session_maker.begin() as session:
+            outbox_repository = OutboxRepository(session=session, model=self._outbox_model)
+            moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
+            deleted_count = await outbox_repository.delete_events_sent_before(moment)
+
+        logger.info("outbox.sent_events_deleted", domain=self._outbox_model.metadata.schema, count=deleted_count)

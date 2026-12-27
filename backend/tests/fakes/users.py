@@ -9,7 +9,6 @@ SQLAlchemy-репозиторий/UoW. ``ty`` сверяет обе реализ
 """
 
 import copy
-import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
@@ -52,12 +51,10 @@ class FakeUsersOutboxRepository(UsersOutboxRepositoryPort):
     Фейк outbox: копия профиля на каждое событие, в порядке записи.
 
     Сессию ставит UoW: событие, записанное в ней без последующего ``commit``, исчезает при ``rollback``.
-    ``sent_moments`` — время отправки уже отправленных событий: для чистки их кладёт сам тест.
     """
 
     def __init__(self) -> None:
         self.changed_profiles: list[UserEntity] = []
-        self.sent_moments: list[dt.datetime] = []
         self.session: FakeSession | None = None
 
     async def insert_profile_changed(self, user_entity: UserEntity) -> None:
@@ -65,12 +62,6 @@ class FakeUsersOutboxRepository(UsersOutboxRepositoryPort):
         self.changed_profiles.append(changed_profile)
         if self.session is not None:
             self.session.on_rollback(lambda: self.changed_profiles.remove(changed_profile))
-
-    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
-        remaining = [sent_at for sent_at in self.sent_moments if sent_at >= moment]
-        deleted_count = len(self.sent_moments) - len(remaining)
-        self.sent_moments = remaining
-        return deleted_count
 
 
 class FakeUserUnitOfWork(UserUnitOfWorkPort):

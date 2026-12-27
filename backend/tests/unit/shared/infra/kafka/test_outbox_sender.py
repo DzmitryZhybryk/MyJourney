@@ -3,11 +3,14 @@
 здесь — чем заканчивается каждый сбой прохода.
 """
 
-from collections.abc import Iterator
+import asyncio
+import contextlib
+from collections.abc import AsyncGenerator, Iterator
 from typing import NoReturn
 
 import pytest
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.infra.db.postgres.component import SessionMaker
@@ -42,6 +45,43 @@ async def test_run_unavailable_database_is_retried_with_growing_pause(
         await outbox_sender.run()
 
     assert recorded_pauses == [1, 2, 4, 8, 16, 30, 30]
+
+
+async def test_run_silent_database_is_interrupted_and_retried(
+    fake_kafka_producer: FakeKafkaProducer,
+    recorded_pauses: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Соединение с базой замолчало без ошибки: проход прерывается по времени и повторяется, а не висит вечно."""
+
+    class _SilentThenFailingSessionMaker(SessionMaker):
+        """Первая транзакция не начинается никогда, вторая падает."""
+
+        def __init__(self) -> None:
+            self._begin_count = 0
+
+        @contextlib.asynccontextmanager
+        async def begin(self) -> AsyncGenerator[AsyncSession]:
+            self._begin_count += 1
+            if self._begin_count > 1:
+                raise RuntimeError("bug")
+
+            await asyncio.Event().wait()
+            yield AsyncSession()
+
+    original_timeout = asyncio.timeout
+    # Секунды кода — миллисекунды теста.
+    monkeypatch.setattr(asyncio, "timeout", lambda seconds: original_timeout(seconds / 1000))
+    outbox_sender = OutboxSender(
+        session_maker=_SilentThenFailingSessionMaker(),
+        producer=fake_kafka_producer,
+        outbox_model=AuthOutboxEvent,
+    )
+
+    with pytest.raises(RuntimeError, match="bug"):
+        await outbox_sender.run()
+
+    assert recorded_pauses == [1]
 
 
 @pytest.mark.usefixtures("recorded_pauses")

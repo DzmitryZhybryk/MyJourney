@@ -73,5 +73,19 @@ class OutboxRepository[ModelT: BaseOutboxEventModel](BaseDBRepository[ModelT]):
         await self._session.execute(query)
 
     async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет старые строки уже отправленных событий, чтобы таблица не росла вечно.
+
+        Ещё не отправленная строка не удаляется, даже если она старая: её событие никто не получил.
+
+        Scenarios:
+            - чистка outbox раз в сутки
+
+        Args:
+            moment: Удаляются строки, отправленные до этого времени
+
+        Returns:
+            Число удалённых строк
+        """
         query = sa.delete(self._model).where(self._model.sent_at < moment)
         return await self._delete_and_count(query)

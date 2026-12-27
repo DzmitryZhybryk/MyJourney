@@ -156,9 +156,9 @@ def send_until_pause(
     component_registry: ComponentRegistry,
     fake_kafka_broker: FakeKafkaBroker,
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[], Awaitable[None]]:
+) -> Callable[..., Awaitable[None]]:
     """
-    ``await send_until_pause()`` — отправитель outbox домена auth работает до первой паузы.
+    ``await send_until_pause()`` — отправитель outbox домена auth работает до первой паузы, с ``pause_count`` — дольше.
 
     Пауза значит, что отправлять больше нечего или проход не удался.
     """
@@ -166,10 +166,14 @@ def send_until_pause(
     class _PauseReachedError(Exception):
         pass
 
-    async def _pause(_delay: float) -> None:
-        raise _PauseReachedError
+    async def _send(*, pause_count: int = 1) -> None:
+        pauses: list[float] = []
 
-    async def _send() -> None:
+        async def _pause(delay: float) -> None:
+            pauses.append(delay)
+            if len(pauses) == pause_count:
+                raise _PauseReachedError
+
         outbox_sender = OutboxSender(
             session_maker=component_registry.get(SessionMaker),
             producer=FakeKafkaProducer(fake_kafka_broker),

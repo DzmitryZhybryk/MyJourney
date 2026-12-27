@@ -9,6 +9,7 @@ Claude читает или правит подходящие файлы (frontma
 MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. Менеджер пакетов — **uv**.
 БД — PostgreSQL через SQLAlchemy async (типизированный ORM: `DeclarativeBase` + `Mapped`/`mapped_column`).
 Работает в Docker со стеком логов Loki/Alloy/Grafana. Фронтенд — Vite/React SPA.
+**Прода и прод-базы нет**: не спрашивать, не считать риском.
 
 ### Архитектурная политика (осознанные решения владельца)
 

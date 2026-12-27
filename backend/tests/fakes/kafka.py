@@ -9,7 +9,7 @@ import asyncio
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
-from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, ConsumerRecord, TopicPartition
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, ConsumerRebalanceListener, ConsumerRecord, TopicPartition
 from aiokafka.admin import AIOKafkaAdminClient, RecordsToDelete
 
 
@@ -18,8 +18,8 @@ class FakeKafkaBroker:
     Журнал сообщений по партициям и отметки о прочтении; один на всех клиентов теста.
 
     Поведение задаёт тест: ``send_error``, ``commit_error`` и ``stop_error`` поднимаются вместо операции,
-    ``last_response_at_ms`` — когда брокер последний раз ответил читателю, ``revoked`` — партиции, которые отданы
-    другому участнику группы.
+    ``last_response_at_ms`` — когда брокер последний раз ответил читателю. ``subscriber`` — читатель, который
+    подписан на топики группой: ему тест меняет партиции.
     """
 
     def __init__(self) -> None:
@@ -29,7 +29,8 @@ class FakeKafkaBroker:
         self.commit_error: Exception | None = None
         self.stop_error: BaseException | None = None
         self.last_response_at_ms: int | None = None
-        self.revoked: set[TopicPartition] = set()
+        self.subscriber: FakeKafkaConsumer | None = None
+        self._group_error: Exception | None = None
         self._logs: defaultdict[TopicPartition, list[ConsumerRecord[bytes, bytes]]] = defaultdict(list)
         self._begin_offsets: defaultdict[TopicPartition, int] = defaultdict(int)
         self._changed = asyncio.Condition()
@@ -62,19 +63,37 @@ class FakeKafkaBroker:
         await self.notify()
 
     async def notify(self) -> None:
-        """Будит ждущих читателей: после правки ``revoked`` из теста."""
+        """Будит всех, кто ждёт изменений: читателей и сам тест."""
         async with self._changed:
             self._changed.notify_all()
 
-    async def wait_for_record(
-        self, *, topic_partition: TopicPartition, offset: int, consumer: AIOKafkaConsumer
-    ) -> ConsumerRecord[bytes, bytes]:
+    async def rebalance(self, partitions: Sequence[TopicPartition]) -> None:
+        """Перераспределяет партиции группы: у подписанного читателя остаются только ``partitions``."""
+        assert self.subscriber is not None
+        await self.subscriber.rebalance(partitions)
+
+    async def fail_group(self, error: Exception) -> None:
+        """Роняет группу: как в aiokafka, сбой получают только те, кто ждёт сообщение."""
+        self._group_error = error
+        await self.notify()
+
+    async def wait_for_group_error(self) -> Exception:
+        async with self._changed:
+            await self._changed.wait_for(lambda: self._group_error is not None)
+
+        assert self._group_error is not None
+        return self._group_error
+
+    async def wait_for_record(self, *, topic_partition: TopicPartition, offset: int) -> ConsumerRecord[bytes, bytes]:
         async with self._changed:
             self.poll_count += 1
             self._changed.notify_all()
             await self._changed.wait_for(
-                lambda: topic_partition in consumer.assignment() and offset < self.end_offset(topic_partition)
+                lambda: self._group_error is not None or offset < self.end_offset(topic_partition)
             )
+
+        if self._group_error is not None:
+            raise self._group_error
 
         return self._logs[topic_partition][offset]
 
@@ -136,52 +155,70 @@ class FakeKafkaProducer(AIOKafkaProducer):
 class FakeKafkaConsumer(AIOKafkaConsumer):
     """
     Читатель: место чтения — отметка группы, без неё начало или конец партиции, как решает ``auto_offset_reset``.
+
+    Подписанный через ``subscribe`` получает партиции топиков на старте и дальше так, как их делит тест.
     """
 
-    def __init__(
-        self,
-        broker: FakeKafkaBroker,
-        *topics: str,
-        auto_offset_reset: str = "latest",
-        **_options: object,
-    ) -> None:
+    def __init__(self, broker: FakeKafkaBroker, *, auto_offset_reset: str = "latest", **_options: object) -> None:
         self._broker = broker
-        self._topics = topics
         self._is_from_beginning = auto_offset_reset == "earliest"
-        self._partitions: set[TopicPartition] = set()
+        self._topics: tuple[str, ...] = ()
+        self._listener: ConsumerRebalanceListener | None = None
         self._positions: dict[TopicPartition, int] = {}
 
+    def subscribe(
+        self,
+        topics: Sequence[str] = (),
+        pattern: str | None = None,
+        listener: ConsumerRebalanceListener | None = None,
+    ) -> None:
+        self._topics = tuple(topics)
+        self._listener = listener
+        self._broker.subscriber = self
+
     async def start(self) -> None:
-        self.assign(
-            [TopicPartition(topic, partition) for topic in self._topics for partition in self._broker.partitions(topic)]
-        )
+        if self._topics:
+            await self.rebalance(
+                [
+                    TopicPartition(topic, partition)
+                    for topic in self._topics
+                    for partition in self._broker.partitions(topic)
+                ]
+            )
 
     async def stop(self) -> None:
         if self._broker.stop_error is not None:
             raise self._broker.stop_error
 
+    async def rebalance(self, partitions: Sequence[TopicPartition]) -> None:
+        """Забирает у читателя все партиции и отдаёт новые; слушателя зовёт в том же порядке, что aiokafka."""
+        assert self._listener is not None
+        await self._listener.on_partitions_revoked(frozenset(self._positions))
+        self.assign(partitions)
+        await self._listener.on_partitions_assigned(frozenset(partitions))
+
     def assign(self, partitions: Sequence[TopicPartition]) -> None:
-        self._partitions = set(partitions)
-        for topic_partition in partitions:
-            default_offset = (
+        self._positions = {
+            topic_partition: self._broker.committed_offsets.get(
+                topic_partition,
                 self._broker.begin_offset(topic_partition)
                 if self._is_from_beginning
-                else self._broker.end_offset(topic_partition)
+                else self._broker.end_offset(topic_partition),
             )
-            self._positions[topic_partition] = self._broker.committed_offsets.get(topic_partition, default_offset)
-
-    def assignment(self) -> frozenset[TopicPartition]:
-        return frozenset(self._partitions - self._broker.revoked)
+            for topic_partition in partitions
+        }
 
     def partitions_for_topic(self, topic: str) -> set[int]:
         return self._broker.partitions(topic)
 
     async def getone(self, *partitions: TopicPartition) -> ConsumerRecord[bytes, bytes]:
         [topic_partition] = partitions
+        if topic_partition not in self._positions:
+            raise await self._broker.wait_for_group_error()
+
         record = await self._broker.wait_for_record(
             topic_partition=topic_partition,
             offset=self._positions[topic_partition],
-            consumer=self,
         )
         self._positions[topic_partition] += 1
         return record

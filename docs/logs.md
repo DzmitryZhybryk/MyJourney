@@ -61,7 +61,9 @@ procrastinate: у него событие — `procrastinate.<действие>`
 |---|---|---|
 | `outbox.events_sent` | `info` | события домена `domain` ушли в Kafka, `count` штук |
 | `outbox.send_failed` | `warning` | Kafka или база не ответила; повтор через `retry_in_seconds` |
+| `outbox.sent_events_deleted` | `info` | раз в сутки и при старте: удалены события домена `domain`, отправленные больше недели назад, `count` штук |
 | `kafka.message.read` | `info` | сообщение прочитано: обработано, отложено или пустое (`is_empty`) |
+| `kafka.message.commit_rejected` | `warning` | сообщение обработано, но Kafka уже исключила процесс из группы и отметку не приняла: оно придёт ещё раз |
 | `kafka.message.handle_failed` | `warning` | обработчик упал; повтор через `retry_in_seconds` |
 | `kafka.message.parked` | `error` | сообщение отложено в `<группа>.dlq`, причина — в `exception` |
 | `kafka.dead_letters.counted` | `info` / `warning` | сколько отложено; пишется при старте процесса и после возврата |
