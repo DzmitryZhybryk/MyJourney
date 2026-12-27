@@ -1,6 +1,6 @@
 import datetime as dt
 
-from sqlalchemy import DateTime, String
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.geo.infra.models.base import GeoBaseDBModel
@@ -17,7 +17,7 @@ class GeoDatasetLoad(GeoBaseDBModel):
 
     __tablename__ = "geo_dataset_loads"
 
-    name: Mapped[str] = mapped_column(String(100), primary_key=True)
-    version: Mapped[str] = mapped_column(String(50))
-    sha256: Mapped[str] = mapped_column(String(64))
-    loaded_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    name: Mapped[str] = mapped_column(sa.String(100), primary_key=True)
+    version: Mapped[str] = mapped_column(sa.String(50))
+    sha256: Mapped[str] = mapped_column(sa.String(64))
+    loaded_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(timezone=True))

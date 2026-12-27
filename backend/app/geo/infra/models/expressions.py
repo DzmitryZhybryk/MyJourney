@@ -1,7 +1,7 @@
-from sqlalchemy import ColumnElement, SQLColumnExpression, func
+import sqlalchemy as sa
 
 
-def name_search_key(name: SQLColumnExpression[str | None]) -> ColumnElement[str]:
+def name_search_key(name: sa.SQLColumnExpression[str | None]) -> sa.ColumnElement[str]:
     """
     Ключ поиска по имени: нижний регистр без диакритики, «ё» сведена к «е».
 
@@ -18,4 +18,4 @@ def name_search_key(name: SQLColumnExpression[str | None]) -> ColumnElement[str]
     Returns:
         ``lower(geo.f_unaccent(name))``
     """
-    return func.lower(func.geo.f_unaccent(name))
+    return sa.func.lower(sa.func.geo.f_unaccent(name))

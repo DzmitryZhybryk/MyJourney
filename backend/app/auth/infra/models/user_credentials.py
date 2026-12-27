@@ -2,7 +2,7 @@ import datetime as dt
 import uuid
 from typing import Final
 
-from sqlalchemy import DateTime, Index, String, text
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.auth.infra.models.base import AuthBaseDBModel
@@ -27,15 +27,15 @@ class UserCredentials(DateTimeMixin, AuthBaseDBModel):
     EMAIL_LOWER_INDEX_NAME: Final[str] = "ix_user_credentials_email_lower"
     USERNAME_LOWER_INDEX_NAME: Final[str] = "ix_user_credentials_username_lower"
     __table_args__ = (
-        Index(EMAIL_LOWER_INDEX_NAME, text("lower(email)"), unique=True),
-        Index(USERNAME_LOWER_INDEX_NAME, text("lower(username)"), unique=True),
+        sa.Index(EMAIL_LOWER_INDEX_NAME, sa.text("lower(email)"), unique=True),
+        sa.Index(USERNAME_LOWER_INDEX_NAME, sa.text("lower(username)"), unique=True),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(254))
-    username: Mapped[str] = mapped_column(String(50))
+    email: Mapped[str] = mapped_column(sa.String(254))
+    username: Mapped[str] = mapped_column(sa.String(50))
     password_hash: Mapped[str]
-    role: Mapped[str] = mapped_column(String(20))
-    plan: Mapped[str] = mapped_column(String(20))
-    email_verified_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    role: Mapped[str] = mapped_column(sa.String(20))
+    plan: Mapped[str] = mapped_column(sa.String(20))
+    email_verified_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True), default=None)
     version: Mapped[int]

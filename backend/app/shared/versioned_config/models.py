@@ -1,7 +1,7 @@
 import datetime as dt
 from uuid import UUID
 
-from sqlalchemy import DateTime
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infra.db.postgres.models import BaseDBModel
@@ -20,5 +20,5 @@ class BaseVersionedConfigModel(BaseDBModel):
     __abstract__ = True
 
     version: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[dt.datetime] = mapped_column(sa.DateTime(timezone=True))
     created_by: Mapped[UUID | None]

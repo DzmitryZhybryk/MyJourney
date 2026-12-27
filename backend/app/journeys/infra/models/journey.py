@@ -1,7 +1,7 @@
 import uuid
 from typing import Final
 
-from sqlalchemy import REAL, Index, SmallInteger, String, Uuid, text
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.journeys.infra.models.base import JourneysBaseDBModel
@@ -31,29 +31,29 @@ class Journey(DateTimeMixin, SortKeyModel, JourneysBaseDBModel):
 
     ACTIVE_USER_ID_YEAR_SORT_KEY_INDEX_NAME: Final[str] = "ix_journeys_active_user_id_year_sort_key"
     __table_args__ = (
-        Index(
+        sa.Index(
             ACTIVE_USER_ID_YEAR_SORT_KEY_INDEX_NAME,
             "user_id",
-            text("traveled_year DESC"),
+            sa.text("traveled_year DESC"),
             "sort_key",
             unique=True,
-            postgresql_where=text("deleted_at IS NULL"),
+            postgresql_where=sa.text("deleted_at IS NULL"),
         ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column()
 
-    origin_city_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-    origin_country_code: Mapped[str] = mapped_column(String(2))
-    origin_latitude: Mapped[float] = mapped_column(REAL)
-    origin_longitude: Mapped[float] = mapped_column(REAL)
+    origin_city_id: Mapped[uuid.UUID] = mapped_column(sa.Uuid)
+    origin_country_code: Mapped[str] = mapped_column(sa.String(2))
+    origin_latitude: Mapped[float] = mapped_column(sa.REAL)
+    origin_longitude: Mapped[float] = mapped_column(sa.REAL)
 
-    destination_city_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-    destination_country_code: Mapped[str] = mapped_column(String(2))
-    destination_latitude: Mapped[float] = mapped_column(REAL)
-    destination_longitude: Mapped[float] = mapped_column(REAL)
+    destination_city_id: Mapped[uuid.UUID] = mapped_column(sa.Uuid)
+    destination_country_code: Mapped[str] = mapped_column(sa.String(2))
+    destination_latitude: Mapped[float] = mapped_column(sa.REAL)
+    destination_longitude: Mapped[float] = mapped_column(sa.REAL)
 
-    transport_type: Mapped[str] = mapped_column(String(20))
-    distance_km: Mapped[int] = mapped_column(SmallInteger)
-    traveled_year: Mapped[int] = mapped_column(SmallInteger)
+    transport_type: Mapped[str] = mapped_column(sa.String(20))
+    distance_km: Mapped[int] = mapped_column(sa.SmallInteger)
+    traveled_year: Mapped[int] = mapped_column(sa.SmallInteger)

@@ -1,6 +1,6 @@
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Delete, Select, Update, func, select
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.db.postgres.exceptions import StaleRowVersionError
@@ -22,7 +22,7 @@ class BaseDBRepository[ModelT: BaseDBModel]:
         self._session = session
         self._model = model
 
-    async def _fetch_one(self, query: Select[ModelT]) -> ModelT | None:
+    async def _fetch_one(self, query: sa.Select[ModelT]) -> ModelT | None:
         """
         Выполняет запрос и возвращает одну модель или ``None``.
 
@@ -41,7 +41,7 @@ class BaseDBRepository[ModelT: BaseDBModel]:
     async def _fetch_offset_page(
         self,
         *,
-        query: Select[ModelT],
+        query: sa.Select[ModelT],
         page: OffsetPageQuery,
     ) -> tuple[tuple[ModelT, ...], int]:
         """
@@ -57,7 +57,7 @@ class BaseDBRepository[ModelT: BaseDBModel]:
         Returns:
             Модели страницы и число всех строк запроса; страница за концом списка — пустой кортеж
         """
-        count_query = select(func.count()).select_from(query.order_by(None).subquery())
+        count_query = sa.select(sa.func.count()).select_from(query.order_by(None).subquery())
         total = (await self._session.execute(count_query)).scalar_one()
         page_query = query.limit(page.limit).offset((page.page - 1) * page.limit)
         page_models = await self._session.scalars(page_query)
@@ -78,7 +78,7 @@ class BaseDBRepository[ModelT: BaseDBModel]:
         """
         self._session.add(data)
 
-    async def _execute_versioned_update(self, query: Update) -> None:
+    async def _execute_versioned_update(self, query: sa.Update) -> None:
         """
         Выполняет UPDATE одной строки, в чьём WHERE уже стоят ключ и ожидаемая версия.
 
@@ -92,11 +92,11 @@ class BaseDBRepository[ModelT: BaseDBModel]:
             StaleRowVersionError: Ни одна строка не обновилась — версия в базе другая или строки нет
         """
         # Для UPDATE сессия возвращает CursorResult, но её аннотации обещают только общий Result, поэтому cast.
-        result = cast(CursorResult[Any], await self._session.execute(query))
+        result = cast(sa.CursorResult[Any], await self._session.execute(query))
         if result.rowcount == 0:
             raise StaleRowVersionError()
 
-    async def _delete_and_count(self, query: Delete) -> int:
+    async def _delete_and_count(self, query: sa.Delete) -> int:
         """
         Выполняет DELETE и возвращает число удалённых строк.
 
@@ -109,5 +109,5 @@ class BaseDBRepository[ModelT: BaseDBModel]:
         Returns:
             Число удалённых строк
         """
-        result = cast(CursorResult[Any], await self._session.execute(query))
+        result = cast(sa.CursorResult[Any], await self._session.execute(query))
         return result.rowcount

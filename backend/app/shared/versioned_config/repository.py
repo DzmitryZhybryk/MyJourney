@@ -1,5 +1,5 @@
+import sqlalchemy as sa
 from psycopg.errors import UniqueViolation
-from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
 from app.shared.infra.db.postgres.repository import BaseDBRepository
@@ -27,7 +27,7 @@ class BaseVersionedConfigRepository[ModelT: BaseVersionedConfigModel](BaseDBRepo
         Returns:
             Строка с наибольшей версией; ``None``, если таблица пуста
         """
-        query = select(self._model).order_by(self._model.version.desc()).limit(1)
+        query = sa.select(self._model).order_by(self._model.version.desc()).limit(1)
         return await self._fetch_one(query)
 
     async def _insert_config[SnapshotT](
@@ -51,7 +51,7 @@ class BaseVersionedConfigRepository[ModelT: BaseVersionedConfigModel](BaseDBRepo
         Raises:
             ConfigVersionConflictError: Версия с таким номером уже есть
         """
-        query = insert(self._model).values(
+        query = sa.insert(self._model).values(
             {
                 "version": config_entity.version,
                 "config": config,

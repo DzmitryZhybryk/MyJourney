@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import DateTime
+import sqlalchemy as sa
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -53,8 +53,8 @@ class DateTimeMixin:
     """
 
     created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True),
+        sa.DateTime(timezone=True),
         default=lambda: dt.datetime.now(tz=dt.UTC),
     )
-    updated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
-    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    updated_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True), default=None)
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True), default=None)

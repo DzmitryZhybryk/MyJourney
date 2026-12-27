@@ -1,4 +1,4 @@
-from sqlalchemy import Text
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infra.db.postgres.models import BaseDBModel
@@ -15,4 +15,4 @@ class SortKeyModel(BaseDBModel):
 
     __abstract__ = True
 
-    sort_key: Mapped[str] = mapped_column(Text(collation="C"))
+    sort_key: Mapped[str] = mapped_column(sa.Text(collation="C"))

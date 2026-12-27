@@ -1,12 +1,12 @@
 from typing import Any
 
-from sqlalchemy import UnaryExpression
+import sqlalchemy as sa
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.shared.enums import SortDirectionEnum
 
 
-def directed_order(*, column: InstrumentedAttribute[Any], direction: SortDirectionEnum) -> UnaryExpression[Any]:
+def directed_order(*, column: InstrumentedAttribute[Any], direction: SortDirectionEnum) -> sa.UnaryExpression[Any]:
     """
     Строит элемент ``ORDER BY`` для колонки в заданном направлении.
 

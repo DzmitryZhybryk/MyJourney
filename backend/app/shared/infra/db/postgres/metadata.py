@@ -1,9 +1,9 @@
-from sqlalchemy import MetaData
+import sqlalchemy as sa
 
 from app.shared.infra.db.postgres.models import BaseDBModel
 
 
-def domain_metadata(schema: str) -> MetaData:
+def domain_metadata(schema: str) -> sa.MetaData:
     """
     Создаёт метадату домена: его таблицы попадают в схему ``schema``, а не в ``public``.
 
@@ -20,10 +20,10 @@ def domain_metadata(schema: str) -> MetaData:
     Returns:
         Метадата с этой схемой по умолчанию
     """
-    return MetaData(schema=schema, naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
+    return sa.MetaData(schema=schema, naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
 
 
-def collect_domain_metadata() -> tuple[MetaData, ...]:
+def collect_domain_metadata() -> tuple[sa.MetaData, ...]:
     """
     Собирает метадаты доменов, чьи модели уже импортированы.
 

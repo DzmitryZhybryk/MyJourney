@@ -2,7 +2,7 @@ import datetime as dt
 import uuid
 from typing import Final
 
-from sqlalchemy import DateTime, Index, text
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.backoffice.infra.models.base import BackofficeBaseDBModel
@@ -28,9 +28,9 @@ class Account(BackofficeBaseDBModel):
     EMAIL_TRGM_INDEX_NAME: Final[str] = "ix_accounts_email_trgm"
     DISPLAY_NAME_TRGM_INDEX_NAME: Final[str] = "ix_accounts_display_name_trgm"
     __table_args__ = (
-        Index(REGISTERED_AT_USER_ID_INDEX_NAME, text("registered_at DESC NULLS LAST"), text("user_id DESC")),
-        Index(EMAIL_TRGM_INDEX_NAME, "email", postgresql_using="gin", postgresql_ops={"email": "gin_trgm_ops"}),
-        Index(
+        sa.Index(REGISTERED_AT_USER_ID_INDEX_NAME, sa.text("registered_at DESC NULLS LAST"), sa.text("user_id DESC")),
+        sa.Index(EMAIL_TRGM_INDEX_NAME, "email", postgresql_using="gin", postgresql_ops={"email": "gin_trgm_ops"}),
+        sa.Index(
             DISPLAY_NAME_TRGM_INDEX_NAME,
             "display_name",
             postgresql_using="gin",
@@ -44,12 +44,12 @@ class Account(BackofficeBaseDBModel):
     username: Mapped[str | None]
     role: Mapped[str | None]
     plan: Mapped[str | None]
-    email_verified_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
-    registered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
-    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    email_verified_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    registered_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True))
     auth_version: Mapped[int | None]
 
     display_name: Mapped[str | None]
     marketing_emails_consent: Mapped[bool | None]
-    terms_accepted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    terms_accepted_at: Mapped[dt.datetime | None] = mapped_column(sa.DateTime(timezone=True))
     users_version: Mapped[int | None]
