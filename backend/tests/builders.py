@@ -5,11 +5,14 @@ from typing import Final
 from uuid import UUID, uuid4
 
 import httpx
+import psycopg
+from aiokafka import ConsumerRecord
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.testing import InMemoryConnector
+from sqlalchemy.exc import OperationalError
 
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.domain.entities import (
@@ -33,6 +36,7 @@ from app.journeys.domain.value_objects import GeoPoint
 from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import ImageFormatEnum, VideoFormatEnum
 from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
+from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
 from app.shared.types import DictStrAny
@@ -61,6 +65,9 @@ DELETED_AT: Final[dt.datetime] = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
 REUSE_WINDOW_SECONDS: Final[int] = 30
 ACCESS_TOKEN_ISSUER: Final[str] = "test-issuer"
 ACCESS_TOKEN_AUDIENCE: Final[str] = "test-audience"
+KAFKA_GROUP: Final[str] = "test-group"
+KAFKA_TOPIC: Final[str] = "test.something_changed"
+KAFKA_DEAD_LETTERS: Final[str] = f"{KAFKA_GROUP}.dlq"
 
 type InstallTransport = Callable[[Callable[[httpx.Request], httpx.Response]], None]
 
@@ -298,6 +305,49 @@ def make_dataset_spec(
         url=url,
         sha256=hashlib.sha256(content).hexdigest(),
     )
+
+
+def make_outbox_event[ModelT: BaseOutboxEventModel](
+    *,
+    model: type[ModelT],
+    event_key: str = "key",
+    sent_at: dt.datetime | None = None,
+) -> ModelT:
+    return model(
+        event_name=KAFKA_TOPIC,
+        event_key=event_key,
+        payload={"city": "Минск"},
+        created_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+        sent_at=sent_at,
+    )
+
+
+def make_consumer_record(
+    *,
+    value: bytes | None,
+    key: bytes | None = b"key",
+    topic: str = KAFKA_TOPIC,
+    partition: int = 0,
+    offset: int = 0,
+) -> ConsumerRecord[bytes, bytes]:
+    return ConsumerRecord(
+        topic=topic,
+        partition=partition,
+        offset=offset,
+        timestamp=0,
+        timestamp_type=0,
+        key=key,
+        value=value,
+        checksum=None,
+        serialized_key_size=len(key or b""),
+        serialized_value_size=len(value or b""),
+        headers=(),
+    )
+
+
+def make_database_unavailable_error() -> OperationalError:
+    """Сбой, с которым SQLAlchemy сообщает, что подключиться к базе не вышло."""
+    return OperationalError(statement=None, params=None, orig=psycopg.OperationalError("connection failed"))
 
 
 def make_job(

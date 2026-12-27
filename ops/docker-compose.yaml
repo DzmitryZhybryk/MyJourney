@@ -109,6 +109,12 @@ services:
     restart: unless-stopped
     develop: *rebuild-on-deps
 
+  myjourney_events:
+    <<: *dev-backend
+    container_name: myjourney_events
+    restart: unless-stopped
+    develop: *rebuild-on-deps
+
   centrifugo:
     container_name: myjourney_centrifugo
     environment:

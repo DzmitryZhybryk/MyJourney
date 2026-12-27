@@ -3,11 +3,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.auth_session_repository import AuthSessionRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
+from app.auth.application.ports.outbox_repository import AuthOutboxRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
 from app.auth.infra.repositories import (
     AuthConfigRepository,
+    AuthOutboxRepository,
     AuthSessionRepository,
     ChallengeRepository,
     RefreshTokenRepository,
@@ -22,6 +24,7 @@ class AuthUnitOfWork(BaseUnitOfWork, AuthUnitOfWorkPort):
     refresh_token_repository: RefreshTokenRepositoryPort
     challenge_repository: ChallengeRepositoryPort
     auth_config_repository: AuthConfigRepositoryPort
+    outbox_repository: AuthOutboxRepositoryPort
 
     def __init__(self, session: AsyncSession) -> None:
         super().__init__(session=session)
@@ -30,3 +33,4 @@ class AuthUnitOfWork(BaseUnitOfWork, AuthUnitOfWorkPort):
         self.refresh_token_repository = RefreshTokenRepository(session)
         self.challenge_repository = ChallengeRepository(session)
         self.auth_config_repository = AuthConfigRepository(session)
+        self.outbox_repository = AuthOutboxRepository(session)

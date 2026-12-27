@@ -20,10 +20,9 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
-from app.shared.events import AccountChangedEvent
 from app.shared.infra.jwt import PermissionRequiredError
 from tests.builders import ADMIN_ID, TARGET_ACCOUNT_ID, make_user_credentials
-from tests.fakes import FakeAuthUnitOfWork, FakeEventPublisher, FakeTaskBus, FakeUserCredentialsRepository
+from tests.fakes import FakeAuthOutboxRepository, FakeAuthUnitOfWork, FakeTaskBus, FakeUserCredentialsRepository
 
 _PROMOTE: Final[UpdateAccountRoleCommand] = UpdateAccountRoleCommand(role=UserRoleEnum.ADMIN, expected_version=1)
 
@@ -115,13 +114,13 @@ def test_get_account_options_returns_every_role_and_plan_in_declaration_order(ac
     )
 
 
-async def test_update_account_role_promotes_target_stores_publishes_and_commits(
+async def test_update_account_role_promotes_target_stores_records_event_and_commits(
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
     fake_auth_uow: FakeAuthUnitOfWork,
 ) -> None:
-    """Роль цели сменена и сохранена с версией +1, событие опубликовано в сессии UoW, коммит один."""
+    """Роль цели сменена и сохранена с версией +1, событие с новым состоянием записано в outbox, коммит один."""
     await fake_user_credentials_repository.insert_user_credentials(
         make_user_credentials(user_id=ADMIN_ID, role=UserRoleEnum.ADMIN),
     )
@@ -133,20 +132,9 @@ async def test_update_account_role_promotes_target_stores_publishes_and_commits(
     assert result == UpdateAccountRoleResult(role=UserRoleEnum.ADMIN, version=2)
     stored = fake_user_credentials_repository.by_user_id[TARGET_ACCOUNT_ID]
     assert (stored.role, stored.version) == (UserRoleEnum.ADMIN, 2)
-    assert fake_event_publisher.bound_session is fake_auth_uow.session
-    assert fake_event_publisher.bound.published == [
-        AccountChangedEvent(
-            user_id=TARGET_ACCOUNT_ID,
-            email="neo@example.com",
-            username="neo",
-            role="admin",
-            plan="free",
-            email_verified_at=None,
-            registered_at=stored.created_at,
-            deleted_at=None,
-            version=2,
-        ),
-    ]
+    assert [
+        (account.user_id, account.role, account.version) for account in fake_auth_outbox_repository.changed_accounts
+    ] == [(TARGET_ACCOUNT_ID, UserRoleEnum.ADMIN, 2)]
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
@@ -293,7 +281,7 @@ async def test_update_account_role_deleted_target_raises_account_deleted(
 async def test_update_account_role_stale_version_raises_account_version_conflict_with_current_state(
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
     fake_auth_uow: FakeAuthUnitOfWork,
 ) -> None:
     """Админ видел старую версию → ``AccountVersionConflictError`` с текущими ролью и версией; ничего не записано."""
@@ -314,14 +302,14 @@ async def test_update_account_role_stale_version_raises_account_version_conflict
     assert exc_info.value.details == {"role": "admin", "version": 3}
     stored = fake_user_credentials_repository.by_user_id[TARGET_ACCOUNT_ID]
     assert (stored.role, stored.version) == (UserRoleEnum.ADMIN, 3)
-    assert fake_event_publisher.bound.published == []
+    assert fake_auth_outbox_repository.changed_accounts == []
     fake_auth_uow.commit_mock.assert_not_awaited()
 
 
 async def test_update_account_role_same_role_returns_current_state_without_write(
     account_service: AccountService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
     fake_task_bus: FakeTaskBus,
     fake_auth_uow: FakeAuthUnitOfWork,
 ) -> None:
@@ -341,6 +329,6 @@ async def test_update_account_role_same_role_returns_current_state_without_write
 
     assert result == UpdateAccountRoleResult(role=UserRoleEnum.ADMIN, version=4)
     assert fake_user_credentials_repository.by_user_id[TARGET_ACCOUNT_ID].version == 4
-    assert fake_event_publisher.bound.published == []
+    assert fake_auth_outbox_repository.changed_accounts == []
     assert fake_task_bus.bound.deferred == []
     fake_auth_uow.commit_mock.assert_not_awaited()

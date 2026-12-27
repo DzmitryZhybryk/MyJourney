@@ -1,4 +1,5 @@
 import datetime as dt
+from typing import ClassVar
 from uuid import UUID
 
 from app.shared.events.event import IntegrationEvent
@@ -12,6 +13,8 @@ class AccountChangedEvent(IntegrationEvent):
     снимки могут прийти не по порядку и повторно.
     """
 
+    name: ClassVar[str] = "auth.account_changed"
+
     user_id: UUID
     email: str
     username: str
@@ -21,3 +24,7 @@ class AccountChangedEvent(IntegrationEvent):
     registered_at: dt.datetime
     deleted_at: dt.datetime | None
     version: int
+
+    @property
+    def key(self) -> str:
+        return str(self.user_id)

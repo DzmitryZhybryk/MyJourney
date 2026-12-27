@@ -62,6 +62,17 @@ services:
       myjourney_migrate:
         condition: service_completed_successfully
 
+  myjourney_events:
+    <<: *backend
+    command: python -m app.event_worker
+    depends_on:
+      myjourney_pg:
+        condition: service_healthy
+      myjourney_migrate:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+
   centrifugo:
     image: centrifugo/centrifugo:v6.10.6@sha256:dd6be8f36884d40c4e71196881b53afd0c10022133facb0d81acff585c4bc0fc
     volumes:

@@ -91,6 +91,11 @@ services:
     container_name: myjourney_worker
     restart: unless-stopped
 
+  myjourney_events:
+    <<: *prod-backend
+    container_name: myjourney_events
+    restart: unless-stopped
+
   frontend:
     image: ghcr.io/dzmitryzhybryk/myjourney-frontend:${IMAGE_TAG:-latest}
     build:

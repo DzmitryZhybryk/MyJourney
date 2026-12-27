@@ -11,7 +11,7 @@ alternative, read its file: the alternative may already be rejected.
 | `backoffice.md` | where a cross-domain operator screen reads; what `backoffice` may call; how a projection screen edits |
 | `config.md` | how a domain stores, seeds, edits config |
 | `realtime.md` | how the backend reaches the browser and a person; message kinds; channel owners; who sends a signal; when a tab refreshes for its connection; allowed origins |
-| `domains.md` | whether tables of different domains may reference each other; what PUT and PATCH answer; how others learn of a change; which broker carries events; what an event carries; who builds an event; which port a task, an event or a signal goes through; which Postgres schema a table goes into |
+| `domains.md` | whether tables of different domains may reference each other; what PUT and PATCH answer; how others learn of a change; which broker carries events, who connects to it, how topics are cut and kept; what happens to a failed event; what an event carries; who builds it; which port a task, an event or a signal goes through; which Postgres schema a table goes into |
 | `geo.md` | how a city differs from a place; what a journey stores about a city and where names come from; how gazetteer names are stored per language; where gazetteer data comes from and what a provider must allow |
 | `journeys.md` | what one journey record represents; what date a journey carries |
 | `media.md` | how code reaches each media bucket; which S3 emulator is used; where bucket setup lives; what counts as a missing object; how the S3 adapter is tested; the media config shape |

@@ -97,6 +97,15 @@ services:
       myjourney_s3_bootstrap:
         condition: service_completed_successfully
 
+  # tmpfs монтируется от root, а Kafka работает под своим пользователем (uid 1000).
+  kafka:
+    tmpfs:
+      - /var/lib/kafka/data:uid=1000,gid=1000
+    healthcheck: *fast-start
+
+  myjourney_events:
+    <<: *e2e-backend
+
   # Без хост-порта — фронт ходит к нему по внутренней сети проекта.
   app:
     <<: *e2e-backend

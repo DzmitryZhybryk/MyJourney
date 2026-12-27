@@ -16,7 +16,7 @@ Two orthogonal axes: **level** (speed and dependencies) and **domain** (mirror o
 | Level | Touches I/O? | Covers |
 |---|---|---|
 | **unit** | no | domain entities and VOs, application services on fakes, pure helpers, crypto/jwt roundtrips, adapters of external clients with the transport stubbed (`AioStubber` for S3) |
-| **integration** | real Postgres, S3 emulator (RustFS) | repositories, UoW, SQL, `FOR UPDATE` locks, unique constraints, migrations; what only a real store shows — signature enforcement, bucket policy, CORS |
+| **integration** | real Postgres, Kafka, Centrifugo, S3 emulator | repositories, UoW, SQL, `FOR UPDATE` locks, unique constraints, migrations; what only a real store shows — signature enforcement, bucket policy, CORS |
 | **api** | ASGI app | routes, wiring, `resolve_http_status`, cookies, error envelope |
 
 Most of the value is in `unit/`; keep integration and api thin.

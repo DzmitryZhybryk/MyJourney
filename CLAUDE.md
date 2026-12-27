@@ -9,6 +9,7 @@ Claude читает или правит подходящие файлы (frontma
 MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. Менеджер пакетов — **uv**.
 БД — PostgreSQL через SQLAlchemy async (типизированный ORM: `DeclarativeBase` + `Mapped`/`mapped_column`).
 Работает в Docker со стеком логов Loki/Alloy/Grafana. Фронтенд — Vite/React SPA.
+**Прода и прод-базы нет**: не спрашивать, не считать риском.
 
 ### Архитектурная политика (осознанные решения владельца)
 
@@ -30,7 +31,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 ```bash
 docker network create myjourney-network   # один раз, перед первым up
-make run                                  # dev-стек: сборка + миграции и газеттир one-shot'ами + app, worker, logging
+make run                                  # dev-стек: сборка + миграции и газеттир one-shot'ами + app, worker, events (Kafka), logging
 make fe-dev                               # Vite на хосте; стек = run + fe-dev фоном
 make migrate-upgrade | migrate-create msg="…" | geo-load   # дев-база; подробности — skill dev-database
 make be-<target>                          # любой backend-таргет (make be-lint, be-format)

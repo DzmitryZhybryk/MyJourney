@@ -1,10 +1,8 @@
 from contextlib import AbstractAsyncContextManager
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
+from app.users.application.ports.outbox_repository import UsersOutboxRepositoryPort
 from app.users.application.ports.user_repository import UserRepositoryPort
-
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 __all__ = ["UserUnitOfWorkPort"]
 
@@ -13,15 +11,11 @@ class UserUnitOfWorkPort(Protocol):
     """
     Контракт транзакционной границы users, на который опирается ``UserService``.
 
-    Объединяет доступ к репозиторию (через его порт), транзакционную область
-    ``transaction()`` + явный ``commit`` и «сырую» сессию, в транзакции которой
-    публикуется событие о профиле (``event_publisher.bind_to(uow.session)``).
+    Объединяет доступ к репозиториям (через их порты), транзакционную область ``transaction()`` и явный ``commit``.
     """
 
     user_repository: UserRepositoryPort
-
-    @property
-    def session(self) -> AsyncSession: ...
+    outbox_repository: UsersOutboxRepositoryPort
 
     def transaction(self) -> AbstractAsyncContextManager[None]: ...
 

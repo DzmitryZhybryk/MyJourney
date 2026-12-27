@@ -14,7 +14,6 @@ from app.auth.exceptions import (
     RefreshTokenWithoutSessionError,
     UsernameAlreadyExistError,
 )
-from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.versioned_config import ConfigMissingError
 from tests.builders import (
@@ -29,10 +28,10 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthOutboxRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
-    FakeEventPublisher,
     FakeRefreshTokenRepository,
     FakeSaltedHasher,
     FakeUserCredentialsRepository,
@@ -88,13 +87,12 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
     assert fake_email_verification_service.requested_user_ids == [stored.user_id]
 
 
-async def test_register_publishes_account_changed_with_first_version(
+async def test_register_records_account_changed_with_first_version(
     auth_service: AuthService,
-    fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
 ) -> None:
-    """В сессии UoW публикуется снимок новой учётной записи с версией 1."""
+    """До коммита в outbox ложится событие о новой учётной записи с версией 1."""
     command = RegisterCommand(
         username="neo",
         email="neo@example.com",
@@ -105,20 +103,10 @@ async def test_register_publishes_account_changed_with_first_version(
     await auth_service.register(command=command, client_metadata=CLIENT_METADATA)
 
     stored = next(iter(fake_user_credentials_repository.by_user_id.values()))
-    assert fake_event_publisher.bound_session is fake_auth_uow.session
-    assert fake_event_publisher.bound.published == [
-        AccountChangedEvent(
-            user_id=stored.user_id,
-            email="neo@example.com",
-            username="neo",
-            role="user",
-            plan="free",
-            email_verified_at=None,
-            registered_at=stored.created_at,
-            deleted_at=None,
-            version=1,
-        ),
-    ]
+    assert [
+        (account.user_id, account.email, account.username, account.version)
+        for account in fake_auth_outbox_repository.changed_accounts
+    ] == [(stored.user_id, "neo@example.com", "neo", 1)]
 
 
 @pytest.mark.parametrize("email", ["neo@example.com", "NEO@Example.com"])

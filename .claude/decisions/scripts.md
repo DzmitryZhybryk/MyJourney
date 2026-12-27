@@ -4,6 +4,8 @@
 - Every script package is a tach module with its dependencies listed exactly. Declaring `devtools` as one
   is what forbids `app` from importing it: such an import passes locally and crashes the production image,
   which ships without `devtools`.
+- A command that needs the handlers of every domain (`app/event_redrive.py`) belongs to none and sits beside the
+  process entry points, the only place besides them that imports `app.composition`.
 - Why: a domain leaves for its own service together with its server commands; local tools (dataset
   builders) run on every new dataset version and carry rules (ru name arbitration) that must stay
   reproducible, but have no business in the production image.

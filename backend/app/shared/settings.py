@@ -182,6 +182,26 @@ class CentrifugoSettings(BaseModel):
     CENTRIFUGO_TIMEOUT_SECONDS: float = 5.0
 
 
+class KafkaSettings(BaseModel):
+    KAFKA_PASSWORD: SecretStr = Field(min_length=1)
+    KAFKA_USERNAME: str = "myjourney"
+    KAFKA_BOOTSTRAP_SERVERS: str = "kafka:9092"
+    KAFKA_REQUEST_TIMEOUT_MS: int = 10_000
+    KAFKA_RETRY_BACKOFF_MS: int = 1_000
+
+    @property
+    def kafka_connection_kwargs(self) -> DictStrAny:
+        return {
+            "bootstrap_servers": self.KAFKA_BOOTSTRAP_SERVERS,
+            "security_protocol": "SASL_PLAINTEXT",
+            "sasl_mechanism": "PLAIN",
+            "sasl_plain_username": self.KAFKA_USERNAME,
+            "sasl_plain_password": self.KAFKA_PASSWORD.get_secret_value(),
+            "request_timeout_ms": self.KAFKA_REQUEST_TIMEOUT_MS,
+            "retry_backoff_ms": self.KAFKA_RETRY_BACKOFF_MS,
+        }
+
+
 class ChallengeSettings(BaseModel):
     CHALLENGE_CODE_ENCRYPTION_KEY: SecretStr
 
@@ -247,6 +267,7 @@ class Settings(
     JWTSignerSettings,
     ResendSettings,
     CentrifugoSettings,
+    KafkaSettings,
     ChallengeSettings,
     GeoDatasetsSettings,
     MediaStorageSettings,

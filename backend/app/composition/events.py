@@ -1,11 +1,23 @@
-from typing import Final
+from collections.abc import Mapping
+from typing import Any, Final
 
-from app.backoffice.infra.tasks import apply_account_changed, apply_profile_changed
-from app.shared.events import AccountChangedEvent, ProfileChangedEvent
-from app.shared.events.publisher import EventSubscriptions
+from app.auth.infra.events.published_topics import AUTH_PUBLISHED_TOPICS
+from app.auth.infra.models import AuthOutboxEvent
+from app.backoffice.infra.events.subscriptions import BACKOFFICE_SUBSCRIPTIONS
+from app.shared.events.models import BaseOutboxEventModel
+from app.shared.infra.kafka import KafkaSubscription, KafkaTopic
+from app.users.infra.events.published_topics import USERS_PUBLISHED_TOPICS
+from app.users.infra.models import UsersOutboxEvent
 
-# Подписки всех модулей на события: какие задачи издатель ставит на каждое событие.
-EVENT_SUBSCRIPTIONS: Final[EventSubscriptions] = {
-    AccountChangedEvent: (apply_account_changed.name,),
-    ProfileChangedEvent: (apply_profile_changed.name,),
+OUTBOX_MODELS: Final[tuple[type[BaseOutboxEventModel], ...]] = (AuthOutboxEvent, UsersOutboxEvent)
+
+# Kafka помнит прочитанное по имени группы: переименованная группа прочтёт свои топики с начала.
+CONSUMER_GROUPS: Final[Mapping[str, tuple[KafkaSubscription[Any], ...]]] = {
+    "backoffice": BACKOFFICE_SUBSCRIPTIONS,
 }
+
+EVENT_TOPICS: Final[tuple[KafkaTopic, ...]] = (
+    *AUTH_PUBLISHED_TOPICS,
+    *USERS_PUBLISHED_TOPICS,
+    *(KafkaTopic.dead_letters(group) for group in CONSUMER_GROUPS),
+)

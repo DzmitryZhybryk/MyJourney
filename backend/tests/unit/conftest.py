@@ -17,9 +17,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from app.geo.application.services.city import CityService
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from app.users.application.services.user import UserService
-from app.users.infra.event_publisher import UserEventPublisher
 from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, make_pem_key_pair
-from tests.fakes import FakeEventPublisher, FakeGeoUnitOfWork, FakeUserUnitOfWork
+from tests.fakes import FakeGeoUnitOfWork, FakeUserUnitOfWork
 
 # tests/unit/<этот файл> → backend/
 _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[2]
@@ -43,8 +42,8 @@ def access_token_verifier(jwt_key_pair: tuple[str, str]) -> JWTAccessTokenVerifi
 
 
 @pytest.fixture
-def user_service(fake_user_uow: FakeUserUnitOfWork, fake_event_publisher: FakeEventPublisher) -> UserService:
-    return UserService(uow=fake_user_uow, event_publisher=UserEventPublisher(fake_event_publisher))
+def user_service(fake_user_uow: FakeUserUnitOfWork) -> UserService:
+    return UserService(fake_user_uow)
 
 
 @pytest.fixture

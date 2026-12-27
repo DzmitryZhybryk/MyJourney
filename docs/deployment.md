@@ -11,7 +11,7 @@
                                                   ├─ /connection/websocket ▶ centrifugo:8000 (WebSocket)
                                                   └─ /*     ▶ frontend:8080 (nginx + SPA)
                      app/worker ▶ myjourney_pg (Postgres, НЕ виден снаружи)
-                     kafka:9092 — брокер событий (НЕ виден снаружи; приложение им пока не пользуется)
+                     myjourney_events ▶ myjourney_pg + kafka:9092 (брокер событий, НЕ виден снаружи)
                      myjourney_pg_backup ▶ pg_dump по расписанию
                      loki/alloy/grafana — логирование (наружу не публикуется)
 ```
@@ -23,17 +23,21 @@
   по access-токену и открытому ключу `JWT_PUBLIC_KEY`, без запроса к бэкенду.
 - **Kafka** работает одним узлом, данные — в томе `kafka_data`. Вход по паролю: пользователь `myjourney`, пароль —
   `KAFKA_PASSWORD` из `.env` (`SASL_PLAINTEXT`, механизм `PLAIN`). Пароль и сообщения идут без шифрования, поэтому
-  порт 9092 нельзя публиковать через `ports:`. Клиент без пароля получает не отказ, а таймаут. Топики сами не
-  создаются: запись в несуществующий топик заканчивается ошибкой. В деве есть адрес для программ на хосте
-  (`localhost:9094`, пароль тот же) и UI (`http://localhost:8070`, без пароля), в проде их нет.
+  порт 9092 нельзя публиковать через `ports:`. Клиент без пароля получает не отказ, а таймаут. Топики создаёт
+  `myjourney_events` на старте; сам брокер их не создаёт, запись в несуществующий топик заканчивается ошибкой. В
+  деве есть адрес для программ на хосте (`localhost:9094`, пароль тот же) и UI (`http://localhost:8070`, без пароля),
+  в проде их нет.
+- **`myjourney_events`** отправляет события доменов в Kafka и читает их; больше к Kafka не подключается никто. Лежит
+  он или Kafka — сайт работает, отстаёт только список аккаунтов в админке, и после запуска он догоняет сам. Что делать
+  с событиями, которые не обработались, — раздел 10.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
-- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker.
+- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker/events.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
 
 ## Предпосылки
 
-- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + frontend + loki + alloy + grafana +
-  caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
+- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + events + frontend + loki + alloy +
+  grafana + caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
   `ops/docker-compose.base.yaml`).
 - **Домен** с возможностью править DNS.
 - Аккаунт **Resend** для отправки email (верификация домена-отправителя).
@@ -289,13 +293,33 @@ docker run --rm -v myjourney_pg_backups:/backups alpine ls -lah /backups/daily
 docker exec myjourney_pg_backup /backup.sh
 ```
 
-**Восстановление** из дампа:
+**Восстановление** из дампа. Нынешняя база при этом удаляется, поэтому сначала сделай ручной бэкап, а нужный дамп
+(`/backups/{daily,weekly,monthly}`) скопируй в `backup.sql.gz`:
 
 ```bash
-# найти нужный дамп в /backups/{daily,weekly,monthly}, затем:
+make prod-down
+
+# Kafka помнит события, которых после отката в базе нет: топики собираются заново
+docker volume rm myjourney_kafka_data
+
+docker compose --project-directory . -f ops/docker-compose.base.yaml -f ops/docker-compose.prod.yaml \
+  up -d --wait myjourney_pg
+
+# дамп создаёт таблицы сам и поверх существующих не ложится: база нужна пустая
+docker exec myjourney_pg sh -c \
+  'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 docker exec -i myjourney_pg sh -c \
-  'gunzip | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backup.sql.gz
+  'gunzip | psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backup.sql.gz
+
+# события, которые дамп считает отправленными, уйдут в новые топики ещё раз; повтор безвреден
+docker exec myjourney_pg sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE auth.outbox SET sent_at = NULL; UPDATE users.outbox SET sent_at = NULL"'
+
+make prod-up
 ```
+
+В новых топиках будут только события последней недели: старше `outbox` не хранит. Списку аккаунтов этого достаточно, он
+сам лежит в дампе; новый подписчик, который читает топик с начала, остальных аккаунтов в нём не найдёт.
 
 > ⚠️ Дампы лежат на диске сервера — это защита от логической порчи, **не от гибели диска**.
 > Для durability: (1) тарифные снапшоты сервера (evps «Backups: Included»), (2) периодически
@@ -341,3 +365,44 @@ docker exec -i myjourney_pg sh -c \
   `docker compose ... run --rm --no-deps centrifugo centrifugo checkconfig --strict`. Не `exec`: после `git pull`
   работающий контейнер видит прежнюю версию файла до рестарта. Без `--strict` опечатка в ключе молча игнорируется.
 - **Полная остановка** (данные сохраняются): `make prod-down`.
+
+---
+
+## 10. События, которые не обработались
+
+Событие, которое группа подписчиков не смогла обработать, ждёт в топике `<группа>.dlq` бессрочно и остальным не мешает.
+Группа сейчас одна — `backoffice` (список аккаунтов). Как узнать об отложенных: в логе `myjourney_events` строка
+`kafka.message.parked` с причиной, а при каждом старте процесса — `kafka.dead_letters.counted` с их числом.
+
+**Вернуть в обработку**, когда причина устранена:
+
+```bash
+make prod-events-redrive group=backoffice    # в деве — make events-redrive group=backoffice
+```
+
+Обработанное из топика удаляется, а то, что снова не вышло, откладывается с новой причиной. База недоступна —
+команда останавливается, необработанное остаётся на месте; запусти её ещё раз.
+
+**Удалить мусор**, который не разберётся никогда (например, битые байты). Удаляется **всё** отложенное, поэтому сперва
+верни в обработку то, что ещё нужно, и просмотри остаток.
+
+```bash
+docker exec -it myjourney_kafka bash
+
+# внутри контейнера: своя память для утилит, иначе они займут столько же, сколько сам брокер
+export KAFKA_HEAP_OPTS=-Xmx128m
+cd /opt/kafka/bin
+printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=PLAIN\nsasl.jaas.config=%s\n' \
+  "$KAFKA_LISTENER_NAME_INTERNAL_PLAIN_SASL_JAAS_CONFIG" > /tmp/client.properties
+
+# посмотреть; TimeoutException в конце — сообщения кончились
+./kafka-console-consumer.sh --bootstrap-server localhost:9092 --command-config /tmp/client.properties \
+  --topic backoffice.dlq --partition 0 --offset earliest --timeout-ms 5000 --formatter-property print.headers=true
+
+# удалить всё: offset -1 — до конца топика
+echo '{"version":1,"partitions":[{"topic":"backoffice.dlq","partition":0,"offset":-1}]}' > /tmp/offsets.json
+./kafka-delete-records.sh --bootstrap-server localhost:9092 --command-config /tmp/client.properties \
+  --offset-json-file /tmp/offsets.json
+
+rm /tmp/client.properties /tmp/offsets.json    # в первом файле — пароль
+```

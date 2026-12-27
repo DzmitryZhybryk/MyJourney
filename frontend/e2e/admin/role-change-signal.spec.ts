@@ -41,8 +41,13 @@ test.describe("Сигнал о смене роли", () => {
     await blockGlobe(adminContext);
     const adminPage = await adminContext.newPage();
     await loginViaUi(adminPage, E2E_ADMIN);
-    await adminPage.goto(`/admin/accounts?email=${encodeURIComponent(freshUser.email)}`);
-    await adminPage.getByRole("button", { name: "Change role (now: User)" }).click();
+    const changeRoleButton = adminPage.getByRole("button", { name: "Change role (now: User)" });
+    // The row arrives through Kafka after registration, and the list does not refetch on its own.
+    await expect(async () => {
+      await adminPage.goto(`/admin/accounts?email=${encodeURIComponent(freshUser.email)}`);
+      await expect(changeRoleButton).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 15000 });
+    await changeRoleButton.click();
     await adminPage.getByRole("menuitem", { name: "Administrator" }).click();
     await adminPage.getByRole("dialog").getByRole("button", { name: "Change role" }).click();
     await expect(adminPage.getByRole("button", { name: "Change role (now: Administrator)" })).toBeVisible();

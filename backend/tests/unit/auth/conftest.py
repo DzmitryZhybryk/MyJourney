@@ -9,7 +9,6 @@ from app.auth.application.services.cleanup import CleanupService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.infra.access_token_signer import JWTAccessTokenSigner
-from app.auth.infra.event_publisher import AuthEventPublisher
 from app.shared.infra.centrifugo.publisher import TaskBusBrowserChannelPublisher
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
@@ -17,7 +16,6 @@ from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER
 from tests.fakes import (
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
-    FakeEventPublisher,
     FakeSaltedHasher,
     FakeTaskBus,
     FakeUsersClient,
@@ -61,7 +59,6 @@ def auth_service(
     fake_salted_hasher: FakeSaltedHasher,
     token_issuer: TokenIssuer,
     fake_email_verification_service: FakeEmailVerificationService,
-    fake_event_publisher: FakeEventPublisher,
 ) -> AuthService:
     return AuthService(
         uow=fake_auth_uow,
@@ -69,19 +66,16 @@ def auth_service(
         salted_hasher=fake_salted_hasher,
         token_issuer=token_issuer,
         email_verification_service=fake_email_verification_service,
-        event_publisher=AuthEventPublisher(fake_event_publisher),
     )
 
 
 @pytest.fixture
 def account_service(
     fake_auth_uow: FakeAuthUnitOfWork,
-    fake_event_publisher: FakeEventPublisher,
     fake_task_bus: FakeTaskBus,
 ) -> AccountService:
     return AccountService(
         uow=fake_auth_uow,
-        event_publisher=AuthEventPublisher(fake_event_publisher),
         browser_channel_publisher=TaskBusBrowserChannelPublisher(fake_task_bus),
     )
 
@@ -101,12 +95,10 @@ def email_verification_service(
     fake_auth_uow: FakeAuthUnitOfWork,
     secret_cipher: FernetSecretCipher,
     fake_task_bus: FakeTaskBus,
-    fake_event_publisher: FakeEventPublisher,
 ) -> EmailVerificationService:
     return EmailVerificationService(
         uow=fake_auth_uow,
         secret_cipher=secret_cipher,
         task_bus=fake_task_bus,
-        event_publisher=AuthEventPublisher(fake_event_publisher),
         browser_channel_publisher=TaskBusBrowserChannelPublisher(fake_task_bus),
     )

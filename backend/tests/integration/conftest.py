@@ -189,11 +189,16 @@ def session_factory(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 
 
 @pytest.fixture
-def job_context(db_engine: AsyncEngine) -> JobContext:
-    """``SessionMaker`` в реестре воркера смотрит в тестовый Postgres."""
+def component_registry(db_engine: AsyncEngine) -> ComponentRegistry:
+    """``SessionMaker`` в реестре процесса смотрит в тестовый Postgres."""
     registry = ComponentRegistry()
     registry.set(key=SessionMaker, value=SessionMaker(db_engine, expire_on_commit=False))
-    return make_job_context(registry=registry)
+    return registry
+
+
+@pytest.fixture
+def job_context(component_registry: ComponentRegistry) -> JobContext:
+    return make_job_context(registry=component_registry)
 
 
 @pytest.fixture

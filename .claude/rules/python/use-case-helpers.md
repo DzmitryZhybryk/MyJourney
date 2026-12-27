@@ -41,7 +41,7 @@ Where the block goes — the first row that fits:
 
 | The block | Goes to |
 |---|---|
-| Builds an event for other modules | the domain's event publisher in `infra` |
+| Builds an event for other modules | the domain's outbox repository in `infra` |
 | Reads only the data of domain objects | a method of their type in `domain/` (`GeoPoint.distance_km_to`) |
 | Reads the store to answer one question, inside the transaction | one method of the repository port (`SortKeyRepositoryPort.find_move_bounds`) |
 | Needs the service's dependencies other than the unit of work; one service uses it | a private method of that service |

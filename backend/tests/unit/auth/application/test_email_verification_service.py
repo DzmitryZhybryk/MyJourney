@@ -20,7 +20,6 @@ from app.auth.exceptions import (
     EmailAlreadyVerifiedError,
     VerificationCodeInvalidError,
 )
-from app.shared.events import AccountChangedEvent
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.versioned_config import ConfigMissingError
 from tests.builders import (
@@ -32,9 +31,9 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthOutboxRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
-    FakeEventPublisher,
     FakeTaskBus,
     FakeUserCredentialsRepository,
 )
@@ -364,15 +363,14 @@ async def test_verify_email_correct_code_marks_email_verified(
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_verify_email_publishes_account_changed_with_verified_state_and_next_version(
+async def test_verify_email_records_account_changed_with_verified_state_and_next_version(
     email_verification_service: EmailVerificationService,
-    fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """В сессии UoW публикуется снимок учётной записи с датой подтверждения и версией на единицу выше."""
+    """До коммита в outbox ложится событие с датой подтверждения и версией на единицу выше."""
     user_credentials_entity = make_user_credentials(email_verified_at=None, version=2)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     await fake_challenge_repository.insert_challenge(
@@ -390,20 +388,10 @@ async def test_verify_email_publishes_account_changed_with_verified_state_and_ne
 
     stored_credentials = fake_user_credentials_repository.by_user_id[user_credentials_entity.user_id]
     assert stored_credentials.email_verified_at is not None
-    assert fake_event_publisher.bound_session is fake_auth_uow.session
-    assert fake_event_publisher.bound.published == [
-        AccountChangedEvent(
-            user_id=user_credentials_entity.user_id,
-            email=user_credentials_entity.email,
-            username=user_credentials_entity.username,
-            role=user_credentials_entity.role.value,
-            plan=user_credentials_entity.plan.value,
-            email_verified_at=stored_credentials.email_verified_at,
-            registered_at=user_credentials_entity.created_at,
-            deleted_at=None,
-            version=3,
-        ),
-    ]
+    assert [
+        (account.user_id, account.email_verified_at, account.version)
+        for account in fake_auth_outbox_repository.changed_accounts
+    ] == [(user_credentials_entity.user_id, stored_credentials.email_verified_at, 3)]
 
 
 async def test_verify_email_signals_token_stale_to_verified_user(
@@ -440,7 +428,7 @@ async def test_verify_email_wrong_code_publishes_nothing(
     email_verification_service: EmailVerificationService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_event_publisher: FakeEventPublisher,
+    fake_auth_outbox_repository: FakeAuthOutboxRepository,
     fake_task_bus: FakeTaskBus,
     secret_cipher: FernetSecretCipher,
 ) -> None:
@@ -461,7 +449,7 @@ async def test_verify_email_wrong_code_publishes_nothing(
             command=VerifyEmailCommand(code=SecretStr("000000")),
         )
 
-    assert fake_event_publisher.bound.published == []
+    assert fake_auth_outbox_repository.changed_accounts == []
     assert fake_task_bus.bound.deferred == []
 
 
