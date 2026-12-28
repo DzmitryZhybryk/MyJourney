@@ -48,13 +48,27 @@
 - Rejected: data inside a personal signal — it turns into a notification without a delivery guarantee.
 - Source: Centrifugo design review (#96), 2026-12-20
 
+## A browser message is a row in the domain's `outbox_browser_messages`; a process of its own sends it to Centrifugo over HTTP
+- `app/browser_message_worker.py` needs only Postgres and Centrifugo, and deletes a row once it is sent.
+- One table per domain for every kind of message; the kinds differ in `expires_at`. A signal is dropped after five
+  minutes, a message with no `expires_at` is sent however late.
+- Why: the message commits or rolls back with the change and waits out a Centrifugo outage. The same path will
+  carry chat and notifications, so a Kafka outage must not stop it, nor a Centrifugo outage stop the events.
+- Rejected: through Kafka, read by Centrifugo's own consumer — one process fewer, but with Kafka down everything
+  meant for people waits together with the events.
+- Rejected: sending from the events process — it does not start without Kafka and stops when Kafka is down for long.
+- Rejected: a procrastinate job (`centrifugo.send_publication`, until 2026-12-28) — lost after three retries, that is
+  within seconds.
+- Rejected: separate tables for signals and for messages — both go to the same Centrifugo and fail together with it.
+- Source: signals through the outbox (#113), 2026-12-28
+
 ## Personal signals of every domain share one channel `signals:#<user_id>`; the inbox belongs to `notifications`, group channels to their domain
 - One Centrifugo connection per tab carries any number of channels.
 - `signals` is a user-limited namespace: only the connection whose `sub` equals the id subscribes, no
-  subscription token. The channel name and the base message shape (`type`, at most an id) live in
-  `shared/infra/centrifugo/`; each domain declares its own signals in `application/schemas/signals.py`, and its
-  use case publishes them through the shared `BrowserChannelPublisherPort`. A browser listener takes only its
-  own types.
+  subscription token. The channel name (`OutboxBrowserMessageRepository`) and the base message shape (`Signal`: `type`,
+  at most an id) live in `shared`; each domain declares its own signals in `application/schemas/signals.py`, and its
+  use case sends them through the domain's `<Domain>OutboxBrowserMessageRepositoryPort`, one method per signal. A
+  browser listener takes only its own types.
 - `notifications:inbox#<user_id>` belongs to `notifications`. A channel for a group or by permission belongs to
   the domain that owns the resource and issues its subscription token.
 - Why: personal channels do not multiply per domain; no other backend domain reads a signal, and the browser gets
@@ -68,8 +82,9 @@
   stop live updates everywhere.
 - Rejected: signal types of every domain in `shared`, like event contracts (until 2026-12-22) — an event is read
   by other domains, a signal is not; `shared` would grow with each domain's types.
-- Rejected: a signal port per domain (until 2026-12-22) — it only filled in a constant over the shared publisher.
-- Source: Centrifugo design review (#96), 2026-12-20; PR #301, 2026-12-22
+- Rejected: one `BrowserChannelPublisherPort` shared by every domain (until 2026-12-28) — over the domain's own table it
+  is a repository handed the session by hand; a repository of the unit of work is how events are already written.
+- Source: Centrifugo design review (#96), 2026-12-20; PR #301, 2026-12-22; signals through the outbox (#113), 2026-12-28
 
 ## A signal is sent by the use case that changes the data, never derived from an integration event
 - `auth.token_stale` is sent only where token claims change (email verification, role change), in the use case's

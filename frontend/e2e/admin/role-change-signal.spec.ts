@@ -9,7 +9,8 @@ import { loginViaUi } from "../helpers/users";
 /**
  * E2E: a role change reaches the open tab of its user (flow N).
  *
- * The only test of the whole signal path: backend -> task -> worker -> Centrifugo -> tab -> `/refresh/`.
+ * The only test of the whole signal path: backend -> outbox -> `myjourney_browser_messages` -> Centrifugo -> tab ->
+ * `/refresh/`.
  */
 
 const REALTIME_PATH = "/connection/websocket";

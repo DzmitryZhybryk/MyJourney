@@ -1,8 +1,8 @@
 """
 CentrifugoClient — реализация BrowserChannelTransportPort поверх серверного HTTP API Centrifugo.
 
-Использует общий BaseHTTPClient (httpx): ошибки мапятся в ExternalAPI*Error, по которым procrastinate решает
-retry/fail.
+Использует общий BaseHTTPClient (httpx): ошибки мапятся в ExternalAPI*Error, по которым отправитель решает,
+повторять ли отправку.
 """
 
 from app.shared.infra.http.client import BaseHTTPClient
@@ -22,11 +22,11 @@ class CentrifugoClient(BaseHTTPClient):
 
         Args:
             channel: Имя канала
-            data: Содержимое публикации в JSON
+            data: Содержимое сообщения в JSON
 
         Raises:
-            ExternalAPITemporaryError: временный сбой Centrifugo — кандидат на retry
-            ExternalAPIPersistentError: постоянный сбой — без retry
+            ExternalAPITemporaryError: временный сбой Centrifugo — повтор позже может пройти
+            ExternalAPIPersistentError: постоянный сбой — повтор не поможет
         """
         await self.post(endpoint="/publish", headers=self._get_headers(), json={"channel": channel, "data": data})
 
@@ -36,12 +36,12 @@ class CentrifugoClient(BaseHTTPClient):
         Возвращает заголовки запроса к серверному API Centrifugo.
 
         По умолчанию Centrifugo отвечает на ошибку статусом 200, а ошибку кладёт в тело — базовый клиент принял бы
-        её за успех, и публикация молча терялась бы. Режим ``transport`` возвращает настоящий HTTP-статус
+        её за успех, и сообщение молча терялось бы. Режим ``transport`` возвращает настоящий HTTP-статус
         (internal → 500, unknown channel → 404, too many requests → 429), и ошибка классифицируется как у любого
         внешнего API.
 
         Scenarios:
-            - публикация в каналы браузеров
+            - отправка сообщений из outbox браузерам
 
         Returns:
             Заголовки запроса

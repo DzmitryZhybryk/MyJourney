@@ -107,18 +107,19 @@
 
 ## A use case sends tasks, events and signals through three separate ports
 - `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>OutboxEventRepositoryPort`: "this happened",
-  for other domains, which subscribe themselves. `BrowserChannelPublisherPort`: "refresh", for the browser tabs of
-  a user the use case names (`realtime.md`).
-- All three commit with the use case's transaction: tasks and signals as procrastinate jobs, an event as an outbox
-  row.
+  for other domains, which subscribe themselves. `<Domain>OutboxBrowserMessageRepositoryPort`: "refresh", for the
+  browser tabs of a user the use case names (`realtime.md`).
+- All three commit with the use case's transaction: a task as a procrastinate job, an event and a signal each as a row
+  in an outbox table of its own.
 - Why: a letter, an event and a signal change for different reasons, and a test replaces each port on its own.
 - Rejected: one outbox per domain (`AuthOutbox`) over all three — tried in code and rolled back: unrelated
   messages pile up in one class.
+- Rejected: one outbox table for events and signals — their failures are handled differently.
 - Rejected: `TaskBusPort` alone, the use case deferring shared tasks itself — every domain would hold another
   module's task name and wire format, and a publisher would name its subscribers.
 - Rejected: a delivery service or `notifications` sending on behalf of other domains — after the split a gateway
   and a point of failure in front of Centrifugo, with an outbox still needed in every caller.
-- Source: PR #301, 2026-12-22; PR #325, 2026-12-24
+- Source: PR #301, 2026-12-22; PR #325, 2026-12-24; signals through the outbox (#113), 2026-12-28
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's

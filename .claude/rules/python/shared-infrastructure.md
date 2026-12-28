@@ -9,7 +9,7 @@ paths:
 `shared/` is sliced by **vertical**: each technical integration is a self-contained package.
 Before writing DB access, an HTTP client, email, background tasks, events between modules, JWT,
 hashing, pagination, manual ordering, logging, tracing, an exception base, operator-edited config
-(`versioned_config/`) or a signal to the browser (`infra/centrifugo/`), reuse what is there.
+(`versioned_config/`) or a message to the browser (`browser_messages/`), reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
   a pool-owning component to copy from — `infra/db/postgres/component.py`.
@@ -58,7 +58,7 @@ maps it to text:
   its domain's service on the unit of work and calls one use case
   (`CleanupService(AuthUnitOfWork(session)).delete_expired_sessions()`), never a repository. Deleting rows
   that outlived their retention is a method of the domain's `CleanupService`; create the class only in a
-  domain that has none. Sent outbox rows are the exception: `OutboxEventSender` deletes them.
+  domain that has none. Outbox rows are the exception: the process that sends them deletes them.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
 - An event between modules is a row in the domain's `outbox_events`, written before `commit()`:
@@ -68,7 +68,10 @@ maps it to text:
   `_execute_versioned_update`. A subscriber ignores a snapshot not newer than the one it stored.
 - A topic keeps messages of every past shape: a new event field is read with a default, an incompatible change
   is a new event name.
-- What every module adds to (event topics and subscriptions, task blueprints, schemas outside routes) is one
-  list per kind in `app/composition/`, wired once in `main.py` / `worker.py` / `event_worker.py`: a new module
+- A signal to a user's open tabs is a row in the domain's `outbox_browser_messages`, written before `commit()`:
+  `uow.outbox_browser_message_repository.insert_<signal>(user_id)`, a method over `_insert_personal_signal`, which
+  knows the channel and the lifetime. `browser_message_worker.py` carries it to Centrifugo.
+- What every module adds to (event topics and subscriptions, browser message tables, task blueprints, schemas outside
+  routes) is one list per kind in `app/composition/`, wired once in `main.py` or a worker's entry point: a new module
   adds a line there, not in the entry points. A domain keeps its own topics, subscriptions and handlers in
   `infra/events/`.

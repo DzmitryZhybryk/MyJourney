@@ -2,8 +2,8 @@
 
 ## Откуда берутся
 
-Каждый контейнер пишет логи в stdout. Бэкенд (API, воркер, процесс событий, CLI-шаги) пишет **одну JSON-строку на
-запись** — и свои строки, и строки библиотек (uvicorn, procrastinate, aiokafka).
+Каждый контейнер пишет логи в stdout. Бэкенд (API, воркер, процессы событий и сообщений браузеру, CLI-шаги)
+пишет **одну JSON-строку на запись** — и свои строки, и строки библиотек (uvicorn, procrastinate, aiokafka).
 
 ```
 контейнеры myjourney* ──stdout──▶ Alloy (ops/alloy-config.alloy) ──▶ Loki (ops/loki.yaml, 7 дней) ──▶ Grafana
@@ -21,7 +21,7 @@
 | Метка | Значение |
 |---|---|
 | `app` | всегда `myjourney` |
-| `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, `myjourney_events`, … |
+| `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, `myjourney_events`, `myjourney_browser_messages`, … |
 | `stream` | `stdout` или `stderr` |
 | `level` | бэкенд: `debug`, `info`, `warning`, `error`, `critical`; Centrifugo: `debug`, `info`, `warn`, `error`, `fatal` — только у JSON-строк |
 | `logger` | имя логгера: `app.shared.logging.middleware`, `procrastinate.worker`, `uvicorn.error`, … |
@@ -72,6 +72,24 @@ procrastinate: у него событие — `procrastinate.<действие>`
 
 Пока Kafka лежит, библиотека aiokafka пишет ещё одну-две строки `error` в секунду. Не вернулась за пять минут —
 процесс падает с `event_worker.failed`, и Docker перезапускает его, пока она не поднимется.
+
+## Строки процесса сообщений браузеру
+
+Контейнер `myjourney_browser_messages` отправляет сообщения вкладкам через Centrifugo. Содержимого сообщений в строках
+нет.
+
+| `event` | Уровень | Что значит |
+|---|---|---|
+| `outbox.browser_messages_sent` | `info` | Centrifugo принял сообщения домена `domain`, `count` штук |
+| `outbox.browser_messages_send_failed` | `warning` | Centrifugo или база не ответили; повтор через `retry_in_seconds` |
+| `outbox.browser_messages_expired` | `warning` | `count` сообщений удалены без отправки: пока они ждали, их срок вышел |
+| `outbox.browser_message_rejected` | `error` | Centrifugo отверг сообщение для канала `channel` со статусом `status`; оно удалено |
+| `browser_message_worker.failed` | `error` | процесс остановился, Docker его перезапустит |
+
+Пока Centrifugo лежит, процесс обычно не падает: просроченные сигналы он удаляет сам и считает это удачным проходом. Пять
+минут без единого удачного прохода (например, лежит база) — он падает с `browser_message_worker.failed`, и Docker
+перезапускает его, пока всё не поднимется. Если он падает сразу, а в `exception` статус 401 — у него и у Centrifugo разные
+`CENTRIFUGO_HTTP_API_KEY`.
 
 ## Строки Centrifugo
 
@@ -126,6 +144,9 @@ procrastinate: у него событие — `procrastinate.<действие>`
 
 # Почему список аккаунтов отстаёт: повторы отправки и обработки
 {container="myjourney_events", level="warning"}
+
+# Почему вкладки не обновляются сами: повторы, просроченные и отвергнутые сообщения
+{container="myjourney_browser_messages", level=~"warning|error"}
 
 # Сбои Centrifugo
 {container="myjourney_centrifugo", level=~"warn|error|fatal"}

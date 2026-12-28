@@ -15,8 +15,6 @@ from app.auth.infra.access_token_signer import get_access_token_signer
 from app.auth.infra.clients.internal_users_client import InternalUsersClient
 from app.auth.infra.uow import AuthUnitOfWork
 from app.auth.presentation.cookies import read_refresh_token_cookie
-from app.shared.infra.centrifugo import BrowserChannelPublisherPort
-from app.shared.infra.centrifugo.dependency import browser_channel_publisher_dependency
 from app.shared.infra.crypto import (
     DeterministicHasherPort,
     SaltedHasherPort,
@@ -146,25 +144,18 @@ def email_verification_service_dependency(
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
     secret_cipher: Annotated[SecretCipherPort, Depends(secret_cipher_dependency)],
     task_bus: Annotated[TaskBusPort, Depends(task_bus_dependency)],
-    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> EmailVerificationService:
     return EmailVerificationService(
         uow=uow,
         secret_cipher=secret_cipher,
         task_bus=task_bus,
-        browser_channel_publisher=browser_channel_publisher,
     )
 
 
 def account_service_dependency(
-    *,
     uow: Annotated[AuthUnitOfWork, Depends(auth_uow_dependency)],
-    browser_channel_publisher: Annotated[BrowserChannelPublisherPort, Depends(browser_channel_publisher_dependency)],
 ) -> AccountService:
-    return AccountService(
-        uow=uow,
-        browser_channel_publisher=browser_channel_publisher,
-    )
+    return AccountService(uow)
 
 
 def auth_config_service_dependency(

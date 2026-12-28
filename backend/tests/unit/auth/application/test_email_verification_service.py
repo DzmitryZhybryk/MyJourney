@@ -31,6 +31,7 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthOutboxBrowserMessageRepository,
     FakeAuthOutboxEventRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
@@ -396,13 +397,12 @@ async def test_verify_email_records_account_changed_with_verified_state_and_next
 
 async def test_verify_email_signals_token_stale_to_verified_user(
     email_verification_service: EmailVerificationService,
-    fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_task_bus: FakeTaskBus,
+    fake_auth_outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """В сессии UoW ставится один сигнал «токен устарел» в канал пользователя, подтвердившего email."""
+    """Подтвердившему email уходит один сигнал «токен устарел», и коммитится он вместе с подтверждением."""
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     await fake_challenge_repository.insert_challenge(
@@ -418,10 +418,7 @@ async def test_verify_email_signals_token_stale_to_verified_user(
         command=VerifyEmailCommand(code=SecretStr("123456")),
     )
 
-    assert fake_task_bus.bound_session is fake_auth_uow.session
-    assert [deferred.kwargs for deferred in fake_task_bus.bound.deferred] == [
-        {"channel": f"signals:#{user_credentials_entity.user_id}", "data": {"type": "auth.token_stale"}},
-    ]
+    assert fake_auth_outbox_browser_message_repository.token_stale_user_ids == [user_credentials_entity.user_id]
 
 
 async def test_verify_email_wrong_code_publishes_nothing(
@@ -429,7 +426,7 @@ async def test_verify_email_wrong_code_publishes_nothing(
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
-    fake_task_bus: FakeTaskBus,
+    fake_auth_outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
     """Неверный код не меняет учётную запись, поэтому нет ни события, ни сигнала вкладкам."""
@@ -450,7 +447,7 @@ async def test_verify_email_wrong_code_publishes_nothing(
         )
 
     assert fake_auth_outbox_event_repository.changed_accounts == []
-    assert fake_task_bus.bound.deferred == []
+    assert fake_auth_outbox_browser_message_repository.token_stale_user_ids == []
 
 
 async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(

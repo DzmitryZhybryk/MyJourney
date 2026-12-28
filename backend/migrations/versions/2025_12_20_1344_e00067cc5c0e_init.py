@@ -1,7 +1,7 @@
 """
 Migration name: initial schema — one Postgres schema per domain: users (users, outbox_events), auth (user_credentials,
-auth_sessions, refresh_tokens, challenges, auth_config, outbox_events), geo (geo_cities, geo_places,
-geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
+auth_sessions, refresh_tokens, challenges, auth_config, outbox_events, outbox_browser_messages), geo (geo_cities,
+geo_places, geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -171,6 +171,15 @@ def upgrade() -> None:
         ["id"],
         schema="auth",
         postgresql_where=sa.text("sent_at IS NULL"),
+    )
+    op.create_table(
+        "outbox_browser_messages",
+        sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
+        sa.Column("channel", sa.Text(), nullable=False),
+        sa.Column("data", postgresql.JSONB(), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("id"),
+        schema="auth",
     )
 
     # Газеттир городов: id выводит из external_id загрузчик датасетов (uuid5), база его не генерирует.
@@ -364,6 +373,7 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION geo.f_unaccent(text)")
     op.execute("DROP EXTENSION unaccent")
     op.execute("DROP SCHEMA geo")
+    op.drop_table("outbox_browser_messages", schema="auth")
     op.drop_index(
         "ix_outbox_events_unsent",
         table_name="outbox_events",

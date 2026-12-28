@@ -106,7 +106,9 @@ def test_application_and_domain_import_no_cross_module_events() -> None:
 # Чистый интерпретатор грузит воркер целиком, SQLAlchemy и aiobotocore включительно: ~0,8 с, а в первом прогоне
 # на свежем venv, пока у библиотек нет .pyc, — до 3,7 с.
 @pytest.mark.timeout(5)
-@pytest.mark.parametrize("module_name", ["app.worker", "app.event_worker", "app.event_redrive"])
+@pytest.mark.parametrize(
+    "module_name", ["app.worker", "app.event_worker", "app.event_redrive", "app.browser_message_worker"]
+)
 def test_background_entry_point_imports_without_web_frameworks(module_name: str, tmp_path: Path) -> None:
     """Импорт точки входа фонового процесса в чистом интерпретаторе не грузит FastAPI и Starlette."""
     assert _frameworks_loaded_by([module_name], _WEB_FRAMEWORKS, tmp_path) == []

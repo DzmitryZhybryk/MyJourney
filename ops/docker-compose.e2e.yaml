@@ -106,6 +106,9 @@ services:
   myjourney_events:
     <<: *e2e-backend
 
+  myjourney_browser_messages:
+    <<: *e2e-backend
+
   # Без хост-порта — фронт ходит к нему по внутренней сети проекта.
   app:
     <<: *e2e-backend

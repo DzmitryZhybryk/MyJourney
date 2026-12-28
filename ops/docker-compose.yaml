@@ -115,6 +115,12 @@ services:
     restart: unless-stopped
     develop: *rebuild-on-deps
 
+  myjourney_browser_messages:
+    <<: *dev-backend
+    container_name: myjourney_browser_messages
+    restart: unless-stopped
+    develop: *rebuild-on-deps
+
   centrifugo:
     container_name: myjourney_centrifugo
     environment:

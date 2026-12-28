@@ -9,7 +9,6 @@ from app.auth.application.services.cleanup import CleanupService
 from app.auth.application.services.email_verification import EmailVerificationService
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.infra.access_token_signer import JWTAccessTokenSigner
-from app.shared.infra.centrifugo.publisher import TaskBusBrowserChannelPublisher
 from app.shared.infra.crypto.fernet import FernetSecretCipher
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER
@@ -70,14 +69,8 @@ def auth_service(
 
 
 @pytest.fixture
-def account_service(
-    fake_auth_uow: FakeAuthUnitOfWork,
-    fake_task_bus: FakeTaskBus,
-) -> AccountService:
-    return AccountService(
-        uow=fake_auth_uow,
-        browser_channel_publisher=TaskBusBrowserChannelPublisher(fake_task_bus),
-    )
+def account_service(fake_auth_uow: FakeAuthUnitOfWork) -> AccountService:
+    return AccountService(fake_auth_uow)
 
 
 @pytest.fixture
@@ -100,5 +93,4 @@ def email_verification_service(
         uow=fake_auth_uow,
         secret_cipher=secret_cipher,
         task_bus=fake_task_bus,
-        browser_channel_publisher=TaskBusBrowserChannelPublisher(fake_task_bus),
     )
