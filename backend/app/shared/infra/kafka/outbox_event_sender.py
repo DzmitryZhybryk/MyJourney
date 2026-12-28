@@ -9,14 +9,14 @@ from aiokafka.errors import KafkaError
 from sqlalchemy.exc import OperationalError
 
 from app.shared.events.models import BaseOutboxEventModel
-from app.shared.events.repository import OutboxRepository
+from app.shared.events.repository import OutboxEventRepository
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-class OutboxSender:
+class OutboxEventSender:
     """
     Отправляет события из outbox одного домена в Kafka: в порядке записи, каждое хотя бы один раз.
 
@@ -69,7 +69,7 @@ class OutboxSender:
                     raise
 
                 logger.warning(
-                    "outbox.send_failed",
+                    "outbox.events_send_failed",
                     domain=self._outbox_model.metadata.schema,
                     error=repr(exc),
                     retry_in_seconds=retry_pause_seconds,
@@ -97,8 +97,8 @@ class OutboxSender:
             OperationalError: База недоступна
         """
         async with self._session_maker.begin() as session:
-            outbox_repository = OutboxRepository(session=session, model=self._outbox_model)
-            events = await outbox_repository.find_unsent_events_for_update(100)
+            outbox_event_repository = OutboxEventRepository(session=session, model=self._outbox_model)
+            events = await outbox_event_repository.find_unsent_events_for_update(100)
             if not events:
                 return 0
 
@@ -109,7 +109,7 @@ class OutboxSender:
                     value=json.dumps(event.payload, ensure_ascii=False).encode(),
                 )
 
-            await outbox_repository.mark_events_sent(
+            await outbox_event_repository.mark_events_sent(
                 event_ids=[event.id for event in events],
                 sent_at=dt.datetime.now(tz=dt.UTC),
             )
@@ -128,8 +128,8 @@ class OutboxSender:
             OperationalError: База недоступна
         """
         async with self._session_maker.begin() as session:
-            outbox_repository = OutboxRepository(session=session, model=self._outbox_model)
+            outbox_event_repository = OutboxEventRepository(session=session, model=self._outbox_model)
             moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
-            deleted_count = await outbox_repository.delete_events_sent_before(moment)
+            deleted_count = await outbox_event_repository.delete_events_sent_before(moment)
 
         logger.info("outbox.sent_events_deleted", domain=self._outbox_model.metadata.schema, count=deleted_count)

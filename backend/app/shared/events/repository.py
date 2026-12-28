@@ -8,9 +8,9 @@ from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 
 
-class OutboxRepository[ModelT: BaseOutboxEventModel](BaseDBRepository[ModelT]):
+class OutboxEventRepository[ModelT: BaseOutboxEventModel](BaseDBRepository[ModelT]):
     """
-    Таблица outbox домена — одна реализация на все такие таблицы.
+    Таблица событий домена — одна реализация на все такие таблицы.
 
     Запись защищённая: наружу доменный репозиторий отдаёт по методу на событие и собирает его из своей сущности.
     """

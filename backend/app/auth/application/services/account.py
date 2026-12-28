@@ -201,7 +201,7 @@ class AccountService:
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(
                 target_account_credentials_entity,
             )
-            await self._uow.outbox_repository.insert_account_changed(target_account_credentials_entity)
+            await self._uow.outbox_event_repository.insert_account_changed(target_account_credentials_entity)
             await self._browser_channel_publisher.bind_to(self._uow.session).publish(
                 PersonalSignal(user_id=account_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
             )

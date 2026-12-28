@@ -37,7 +37,7 @@ class UserService:
             terms_accepted_at=command.terms_accepted_at,
         )
         await self._uow.user_repository.insert_user(user_entity)
-        await self._uow.outbox_repository.insert_profile_changed(user_entity)
+        await self._uow.outbox_event_repository.insert_profile_changed(user_entity)
 
     async def get_current_user(self, user_id: UUID) -> GetCurrentUserResult:
         """
@@ -101,7 +101,7 @@ class UserService:
                 marketing_emails_consent=command.marketing_emails_consent,
             )
             await self._uow.user_repository.update_user_by_id(user_entity)
-            await self._uow.outbox_repository.insert_profile_changed(user_entity)
+            await self._uow.outbox_event_repository.insert_profile_changed(user_entity)
             await self._uow.commit()
 
         return UpdateCurrentUserResult(

@@ -1,7 +1,7 @@
 """
-Migration name: initial schema — one Postgres schema per domain: users (users, outbox), auth (user_credentials,
-auth_sessions, refresh_tokens, challenges, auth_config, outbox), geo (geo_cities, geo_places, geo_dataset_loads),
-journeys, media (media_config), backoffice (accounts)
+Migration name: initial schema — one Postgres schema per domain: users (users, outbox_events), auth (user_credentials,
+auth_sessions, refresh_tokens, challenges, auth_config, outbox_events), geo (geo_cities, geo_places,
+geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -38,7 +38,7 @@ def upgrade() -> None:
         schema="users",
     )
     op.create_table(
-        "outbox",
+        "outbox_events",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.Column("event_name", sa.Text(), nullable=False),
         sa.Column("event_key", sa.Text(), nullable=False),
@@ -49,8 +49,8 @@ def upgrade() -> None:
         schema="users",
     )
     op.create_index(
-        "ix_outbox_unsent",
-        "outbox",
+        "ix_outbox_events_unsent",
+        "outbox_events",
         ["id"],
         schema="users",
         postgresql_where=sa.text("sent_at IS NULL"),
@@ -155,7 +155,7 @@ def upgrade() -> None:
         schema="auth",
     )
     op.create_table(
-        "outbox",
+        "outbox_events",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.Column("event_name", sa.Text(), nullable=False),
         sa.Column("event_key", sa.Text(), nullable=False),
@@ -166,8 +166,8 @@ def upgrade() -> None:
         schema="auth",
     )
     op.create_index(
-        "ix_outbox_unsent",
-        "outbox",
+        "ix_outbox_events_unsent",
+        "outbox_events",
         ["id"],
         schema="auth",
         postgresql_where=sa.text("sent_at IS NULL"),
@@ -365,12 +365,12 @@ def downgrade() -> None:
     op.execute("DROP EXTENSION unaccent")
     op.execute("DROP SCHEMA geo")
     op.drop_index(
-        "ix_outbox_unsent",
-        table_name="outbox",
+        "ix_outbox_events_unsent",
+        table_name="outbox_events",
         schema="auth",
         postgresql_where=sa.text("sent_at IS NULL"),
     )
-    op.drop_table("outbox", schema="auth")
+    op.drop_table("outbox_events", schema="auth")
     op.drop_table("auth_config", schema="auth")
     op.drop_index(
         "ix_challenges_active_user_id_type",
@@ -390,11 +390,11 @@ def downgrade() -> None:
     op.drop_table("user_credentials", schema="auth")
     op.execute("DROP SCHEMA auth")
     op.drop_index(
-        "ix_outbox_unsent",
-        table_name="outbox",
+        "ix_outbox_events_unsent",
+        table_name="outbox_events",
         schema="users",
         postgresql_where=sa.text("sent_at IS NULL"),
     )
-    op.drop_table("outbox", schema="users")
+    op.drop_table("outbox_events", schema="users")
     op.drop_table("users", schema="users")
     op.execute("DROP SCHEMA users")

@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 from uuid import UUID
 
-from app.users.application.ports.outbox_repository import UsersOutboxRepositoryPort
+from app.users.application.ports.outbox_event_repository import UsersOutboxEventRepositoryPort
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.ports.user_repository import UserRepositoryPort
 from app.users.domain.entities import UserEntity
@@ -46,7 +46,7 @@ class FakeUserRepository(UserRepositoryPort):
         self.by_user_id[user_entity.user_id] = copy.copy(user_entity)
 
 
-class FakeUsersOutboxRepository(UsersOutboxRepositoryPort):
+class FakeUsersOutboxEventRepository(UsersOutboxEventRepositoryPort):
     """
     Фейк outbox: копия профиля на каждое событие, в порядке записи.
 
@@ -78,13 +78,13 @@ class FakeUserUnitOfWork(UserUnitOfWorkPort):
         self,
         *,
         user_repository: UserRepositoryPort,
-        outbox_repository: FakeUsersOutboxRepository,
+        outbox_event_repository: FakeUsersOutboxEventRepository,
     ) -> None:
         self.user_repository = user_repository
         self.commit_mock = AsyncMock()
         self._session = FakeSession()
-        outbox_repository.session = self._session
-        self.outbox_repository = outbox_repository
+        outbox_event_repository.session = self._session
+        self.outbox_event_repository = outbox_event_repository
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[None]:

@@ -60,7 +60,7 @@ procrastinate: у него событие — `procrastinate.<действие>`
 | `event` | Уровень | Что значит |
 |---|---|---|
 | `outbox.events_sent` | `info` | события домена `domain` ушли в Kafka, `count` штук |
-| `outbox.send_failed` | `warning` | Kafka или база не ответила; повтор через `retry_in_seconds` |
+| `outbox.events_send_failed` | `warning` | Kafka или база не ответила; повтор через `retry_in_seconds` |
 | `outbox.sent_events_deleted` | `info` | раз в сутки и при старте: удалены события домена `domain`, отправленные больше недели назад, `count` штук |
 | `kafka.message.read` | `info` | сообщение прочитано: обработано, отложено или пустое (`is_empty`) |
 | `kafka.message.commit_rejected` | `warning` | сообщение обработано, но Kafka уже исключила процесс из группы и отметку не приняла: оно придёт ещё раз |

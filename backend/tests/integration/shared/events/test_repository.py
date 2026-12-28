@@ -5,7 +5,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.infra.models import AuthOutboxEvent
-from app.shared.events.repository import OutboxRepository
+from app.shared.events.repository import OutboxEventRepository
 from tests.builders import make_outbox_event
 
 
@@ -19,7 +19,7 @@ async def test_find_unsent_events_for_update_second_sender_waits(
         writer.add(make_outbox_event(model=AuthOutboxEvent))
         await writer.commit()
 
-    await OutboxRepository(session=db_session, model=AuthOutboxEvent).find_unsent_events_for_update(1)
+    await OutboxEventRepository(session=db_session, model=AuthOutboxEvent).find_unsent_events_for_update(1)
 
     with pytest.raises(OperationalError):
-        await OutboxRepository(session=contender_session, model=AuthOutboxEvent).find_unsent_events_for_update(1)
+        await OutboxEventRepository(session=contender_session, model=AuthOutboxEvent).find_unsent_events_for_update(1)

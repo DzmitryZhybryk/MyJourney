@@ -1,7 +1,7 @@
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from app.users.application.ports.outbox_repository import UsersOutboxRepositoryPort
+from app.users.application.ports.outbox_event_repository import UsersOutboxEventRepositoryPort
 from app.users.application.ports.user_repository import UserRepositoryPort
 
 __all__ = ["UserUnitOfWorkPort"]
@@ -15,7 +15,7 @@ class UserUnitOfWorkPort(Protocol):
     """
 
     user_repository: UserRepositoryPort
-    outbox_repository: UsersOutboxRepositoryPort
+    outbox_event_repository: UsersOutboxEventRepositoryPort
 
     def transaction(self) -> AbstractAsyncContextManager[None]: ...
 

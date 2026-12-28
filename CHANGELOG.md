@@ -11,6 +11,12 @@
 
 CHANGELOG остаётся один. Новые записи группируются по дате, внутри — под-секции `### Backend X.Y.Z` / `### Frontend X.Y.Z` (а для repo-уровневых изменений — `### Project` без номера версии). Исторические записи ниже — общая продуктовая нумерация до разделения, помеченная областью (`· Backend` / `· Frontend` / `· Project`).
 
+## 2026-12-28
+
+### Project
+
+- Без изменения поведения: таблицы событий называются `auth.outbox_events` и `users.outbox_events` вместо `outbox`, а строка лога о неудачной отправке — `outbox.events_send_failed` вместо `outbox.send_failed`. Рядом появится таблица сигналов вкладкам, и имена должны их различать. Init-миграция изменена на месте, дев-базу нужно пересоздать вместе с томом Kafka: `make stop && docker volume rm myjourney_pg_data myjourney_kafka_data && make run`
+
 ## 2026-12-27
 
 ### Project

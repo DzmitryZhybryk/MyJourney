@@ -7,7 +7,7 @@ import inspect
 from collections.abc import Callable
 from types import ModuleType
 
-from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_MODELS
+from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_MODELS
 from app.shared.events import IntegrationEvent
 from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.kafka import KafkaTopic
@@ -68,4 +68,4 @@ def test_outbox_models_include_every_outbox_table(
     """События каждой таблицы outbox кто-то отправляет."""
     import_app_modules("*/infra/models/*.py")
 
-    assert set(OUTBOX_MODELS) == set(BaseOutboxEventModel.__subclasses__())
+    assert set(OUTBOX_EVENT_MODELS) == set(BaseOutboxEventModel.__subclasses__())

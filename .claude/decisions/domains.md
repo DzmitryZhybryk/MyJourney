@@ -89,8 +89,8 @@
 - Source: PR #241, 2026-11-23
 
 ## An event is written only through the outbox repository of the domain's unit of work, which builds it from the entity
-- One `<Domain>OutboxRepositoryPort` per domain, one method per event taking the entity
-  (`uow.outbox_repository.insert_account_changed`). A use case never builds an event; `application` and `domain`
+- One `<Domain>OutboxEventRepositoryPort` per domain, one method per event taking the entity
+  (`uow.outbox_event_repository.insert_account_changed`). A use case never builds an event; `application` and `domain`
   do not import `app.shared.events`.
 - Why: every path that changes an aggregate publishes the same snapshot. Copies built in each use case drift: a
   field with a default added to one copy, the other publishes the default under a newer version and the
@@ -106,7 +106,7 @@
 - Source: PR #257, 2026-12-01; PR #325, 2026-12-26
 
 ## A use case sends tasks, events and signals through three separate ports
-- `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>OutboxRepositoryPort`: "this happened",
+- `TaskBusPort`: "do this", a task of the use case's own domain. `<Domain>OutboxEventRepositoryPort`: "this happened",
   for other domains, which subscribe themselves. `BrowserChannelPublisherPort`: "refresh", for the browser tabs of
   a user the use case names (`realtime.md`).
 - All three commit with the use case's transaction: tasks and signals as procrastinate jobs, an event as an outbox

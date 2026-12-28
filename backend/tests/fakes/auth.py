@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.auth_session_repository import AuthSessionRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
-from app.auth.application.ports.outbox_repository import AuthOutboxRepositoryPort
+from app.auth.application.ports.outbox_event_repository import AuthOutboxEventRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
@@ -207,7 +207,7 @@ class FakeAuthConfigRepository(AuthConfigRepositoryPort):
         self.versions[auth_config_entity.version] = auth_config_entity
 
 
-class FakeAuthOutboxRepository(AuthOutboxRepositoryPort):
+class FakeAuthOutboxEventRepository(AuthOutboxEventRepositoryPort):
     """
     Фейк outbox: копия учётной записи на каждое событие, в порядке записи.
 
@@ -246,7 +246,7 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         refresh_token_repository: RefreshTokenRepositoryPort,
         challenge_repository: ChallengeRepositoryPort,
         auth_config_repository: AuthConfigRepositoryPort,
-        outbox_repository: FakeAuthOutboxRepository,
+        outbox_event_repository: FakeAuthOutboxEventRepository,
     ) -> None:
         self.user_credentials_repository = user_credentials_repository
         self.auth_session_repository = auth_session_repository
@@ -256,8 +256,8 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         self.commit_mock = AsyncMock()
         self.flush_mock = AsyncMock()
         self._session = FakeSession()
-        outbox_repository.session = self._session
-        self.outbox_repository = outbox_repository
+        outbox_event_repository.session = self._session
+        self.outbox_event_repository = outbox_event_repository
 
     @property
     def session(self) -> AsyncSession:

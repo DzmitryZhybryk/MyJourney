@@ -1,13 +1,13 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.application.ports.outbox_repository import AuthOutboxRepositoryPort
+from app.auth.application.ports.outbox_event_repository import AuthOutboxEventRepositoryPort
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.events import AccountChangedEvent
-from app.shared.events.repository import OutboxRepository
+from app.shared.events.repository import OutboxEventRepository
 
 
-class AuthOutboxRepository(OutboxRepository[AuthOutboxEvent], AuthOutboxRepositoryPort):
+class AuthOutboxEventRepository(OutboxEventRepository[AuthOutboxEvent], AuthOutboxEventRepositoryPort):
     def __init__(self, session: AsyncSession) -> None:
         super().__init__(session=session, model=AuthOutboxEvent)
 

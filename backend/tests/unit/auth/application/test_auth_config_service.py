@@ -9,7 +9,7 @@ from app.shared.versioned_config import ConfigMissingError, ConfigVersionConflic
 from tests.builders import ADMIN_ID, make_auth_config_entity, make_auth_config_snapshot
 from tests.fakes import (
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
@@ -87,7 +87,7 @@ async def test_seed_auth_config_concurrent_seed_conflict_is_not_an_error(
     fake_auth_session_repository: FakeAuthSessionRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
 ) -> None:
     """Параллельный запуск успел записать версию 1 между чтением и вставкой — seed тихо уступает."""
 
@@ -104,7 +104,7 @@ async def test_seed_auth_config_concurrent_seed_conflict_is_not_an_error(
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=RacingAuthConfigRepository(),
-        outbox_repository=fake_auth_outbox_repository,
+        outbox_event_repository=fake_auth_outbox_event_repository,
     )
 
     with capture_logs() as logs:

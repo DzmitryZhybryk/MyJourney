@@ -9,7 +9,7 @@ from app.shared.infra.kafka import KafkaSubscription, KafkaTopic
 from app.users.infra.events.published_topics import USERS_PUBLISHED_TOPICS
 from app.users.infra.models import UsersOutboxEvent
 
-OUTBOX_MODELS: Final[tuple[type[BaseOutboxEventModel], ...]] = (AuthOutboxEvent, UsersOutboxEvent)
+OUTBOX_EVENT_MODELS: Final[tuple[type[BaseOutboxEventModel], ...]] = (AuthOutboxEvent, UsersOutboxEvent)
 
 # Kafka помнит прочитанное по имени группы: переименованная группа прочтёт свои топики с начала.
 CONSUMER_GROUPS: Final[Mapping[str, tuple[KafkaSubscription[Any], ...]]] = {

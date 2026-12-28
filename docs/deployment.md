@@ -313,12 +313,12 @@ docker exec -i myjourney_pg sh -c \
 
 # события, которые дамп считает отправленными, уйдут в новые топики ещё раз; повтор безвреден
 docker exec myjourney_pg sh -c \
-  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE auth.outbox SET sent_at = NULL; UPDATE users.outbox SET sent_at = NULL"'
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE auth.outbox_events SET sent_at = NULL; UPDATE users.outbox_events SET sent_at = NULL"'
 
 make prod-up
 ```
 
-В новых топиках будут только события последней недели: старше `outbox` не хранит. Списку аккаунтов этого достаточно, он
+В новых топиках будут только события последней недели: старше `outbox_events` не хранит. Списку аккаунтов этого достаточно, он
 сам лежит в дампе; новый подписчик, который читает топик с начала, остальных аккаунтов в нём не найдёт.
 
 > ⚠️ Дампы лежат на диске сервера — это защита от логической порчи, **не от гибели диска**.

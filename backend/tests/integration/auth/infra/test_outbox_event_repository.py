@@ -29,7 +29,7 @@ async def test_insert_account_changed_writes_every_field_to_payload(
     async with session_factory() as session:
         uow = AuthUnitOfWork(session)
         async with uow.transaction():
-            await uow.outbox_repository.insert_account_changed(user_credentials_entity)
+            await uow.outbox_event_repository.insert_account_changed(user_credentials_entity)
             await uow.commit()
 
     async with session_factory() as reader:
@@ -56,7 +56,7 @@ async def test_insert_account_changed_without_commit_writes_nothing(
     async with session_factory() as session:
         uow = AuthUnitOfWork(session)
         async with uow.transaction():
-            await uow.outbox_repository.insert_account_changed(
+            await uow.outbox_event_repository.insert_account_changed(
                 make_user_credentials(created_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC))
             )
 

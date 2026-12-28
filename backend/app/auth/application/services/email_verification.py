@@ -177,7 +177,7 @@ class EmailVerificationService:
             user_credentials_entity.mark_email_verified()
             await self._uow.challenge_repository.update_challenge_by_id(challenge_entity)
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(user_credentials_entity)
-            await self._uow.outbox_repository.insert_account_changed(user_credentials_entity)
+            await self._uow.outbox_event_repository.insert_account_changed(user_credentials_entity)
             await self._browser_channel_publisher.bind_to(self._uow.session).publish(
                 PersonalSignal(user_id=user_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
             )

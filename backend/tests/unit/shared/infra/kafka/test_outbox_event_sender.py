@@ -1,5 +1,5 @@
 """
-Отправку и отметку событий проверяет ``integration/shared/infra/kafka/test_outbox_sender.py`` на настоящей базе;
+Отправку и отметку событий проверяет ``integration/shared/infra/kafka/test_outbox_event_sender.py`` на настоящей базе;
 здесь — чем заканчивается каждый сбой прохода.
 """
 
@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.infra.db.postgres.component import SessionMaker
-from app.shared.infra.kafka.outbox_sender import OutboxSender
+from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
 from tests.builders import make_database_unavailable_error
 from tests.fakes import FakeKafkaProducer
 
@@ -35,14 +35,14 @@ async def test_run_unavailable_database_is_retried_with_growing_pause(
 ) -> None:
     """Недоступность базы пережидается: пауза растёт до 30 секунд. Любой другой сбой останавливает отправку."""
     errors = iter([*(make_database_unavailable_error() for _ in range(7)), RuntimeError("bug")])
-    outbox_sender = OutboxSender(
+    outbox_event_sender = OutboxEventSender(
         session_maker=_FailingSessionMaker(errors),
         producer=fake_kafka_producer,
         outbox_model=AuthOutboxEvent,
     )
 
     with pytest.raises(RuntimeError, match="bug"):
-        await outbox_sender.run()
+        await outbox_event_sender.run()
 
     assert recorded_pauses == [1, 2, 4, 8, 16, 30, 30]
 
@@ -72,14 +72,14 @@ async def test_run_silent_database_is_interrupted_and_retried(
     original_timeout = asyncio.timeout
     # Секунды кода — миллисекунды теста.
     monkeypatch.setattr(asyncio, "timeout", lambda seconds: original_timeout(seconds / 1000))
-    outbox_sender = OutboxSender(
+    outbox_event_sender = OutboxEventSender(
         session_maker=_SilentThenFailingSessionMaker(),
         producer=fake_kafka_producer,
         outbox_model=AuthOutboxEvent,
     )
 
     with pytest.raises(RuntimeError, match="bug"):
-        await outbox_sender.run()
+        await outbox_event_sender.run()
 
     assert recorded_pauses == [1]
 
@@ -88,7 +88,7 @@ async def test_run_silent_database_is_interrupted_and_retried(
 async def test_run_long_unavailable_database_raises(fake_kafka_producer: FakeKafkaProducer) -> None:
     """Ни одного удачного прохода дольше отведённого времени — сбой выходит наружу, и процесс перезапускается."""
     errors = iter(make_database_unavailable_error, None)
-    outbox_sender = OutboxSender(
+    outbox_event_sender = OutboxEventSender(
         session_maker=_FailingSessionMaker(errors),
         producer=fake_kafka_producer,
         outbox_model=AuthOutboxEvent,
@@ -96,4 +96,4 @@ async def test_run_long_unavailable_database_raises(fake_kafka_producer: FakeKaf
     )
 
     with pytest.raises(OperationalError):
-        await outbox_sender.run()
+        await outbox_event_sender.run()

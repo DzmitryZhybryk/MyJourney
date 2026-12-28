@@ -66,7 +66,7 @@ from tests.builders import (  # noqa: E402
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeBackofficeUnitOfWork,
@@ -84,7 +84,7 @@ from tests.fakes import (  # noqa: E402
     FakeUserCredentialsRepository,
     FakeUserRepository,
     FakeUsersClient,
-    FakeUsersOutboxRepository,
+    FakeUsersOutboxEventRepository,
     FakeUserUnitOfWork,
 )
 
@@ -190,8 +190,8 @@ def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> Fak
 
 
 @pytest.fixture
-def fake_auth_outbox_repository() -> FakeAuthOutboxRepository:
-    return FakeAuthOutboxRepository()
+def fake_auth_outbox_event_repository() -> FakeAuthOutboxEventRepository:
+    return FakeAuthOutboxEventRepository()
 
 
 @pytest.fixture
@@ -201,7 +201,7 @@ def fake_auth_uow(
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_auth_config_repository: FakeAuthConfigRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
 ) -> FakeAuthUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
@@ -211,7 +211,7 @@ def fake_auth_uow(
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=fake_auth_config_repository,
-        outbox_repository=fake_auth_outbox_repository,
+        outbox_event_repository=fake_auth_outbox_event_repository,
     )
 
 
@@ -226,20 +226,20 @@ def fake_user_repository() -> FakeUserRepository:
 
 
 @pytest.fixture
-def fake_users_outbox_repository() -> FakeUsersOutboxRepository:
-    return FakeUsersOutboxRepository()
+def fake_users_outbox_event_repository() -> FakeUsersOutboxEventRepository:
+    return FakeUsersOutboxEventRepository()
 
 
 @pytest.fixture
 def fake_user_uow(
     fake_user_repository: FakeUserRepository,
-    fake_users_outbox_repository: FakeUsersOutboxRepository,
+    fake_users_outbox_event_repository: FakeUsersOutboxEventRepository,
 ) -> FakeUserUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id).
     return FakeUserUnitOfWork(
         user_repository=fake_user_repository,
-        outbox_repository=fake_users_outbox_repository,
+        outbox_event_repository=fake_users_outbox_event_repository,
     )
 
 
