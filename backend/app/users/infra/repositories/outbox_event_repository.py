@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.events import ProfileChangedEvent
-from app.shared.events.repository import OutboxEventRepository
+from app.shared.outbox.events.repository import OutboxEventRepository
 from app.users.application.ports.outbox_event_repository import UsersOutboxEventRepositoryPort
 from app.users.domain.entities import UserEntity
 from app.users.infra.models import UsersOutboxEvent

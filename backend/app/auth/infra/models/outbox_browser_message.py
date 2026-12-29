@@ -1,5 +1,5 @@
 from app.auth.infra.models.base import AuthBaseDBModel
-from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
+from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
 
 
 class AuthOutboxBrowserMessage(BaseOutboxBrowserMessageModel, AuthBaseDBModel):

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from types import ModuleType
 
 from app.composition.browser_messages import OUTBOX_BROWSER_MESSAGE_MODELS
-from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
+from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
 
 
 def test_outbox_browser_message_models_include_every_outbox_table(

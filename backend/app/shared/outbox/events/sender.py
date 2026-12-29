@@ -8,11 +8,11 @@ from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
 from sqlalchemy.exc import OperationalError
 
-from app.shared.events.models import BaseOutboxEventModel
-from app.shared.events.repository import OutboxEventRepository
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
 from app.shared.logging import get_logger
+from app.shared.outbox.events.models import BaseOutboxEventModel
+from app.shared.outbox.events.repository import OutboxEventRepository
 
 logger = get_logger(__name__)
 

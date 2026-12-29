@@ -3,9 +3,9 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 
-from app.shared.events.event import IntegrationEvent
-from app.shared.events.models import BaseOutboxEventModel
+from app.shared.events import IntegrationEvent
 from app.shared.infra.db.postgres.repository import BaseDBRepository
+from app.shared.outbox.events.models import BaseOutboxEventModel
 
 
 class OutboxEventRepository[ModelT: BaseOutboxEventModel](BaseDBRepository[ModelT]):

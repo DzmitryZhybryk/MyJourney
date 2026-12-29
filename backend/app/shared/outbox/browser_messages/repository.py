@@ -4,9 +4,9 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
-from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
 from app.shared.infra.centrifugo import Signal
 from app.shared.infra.db.postgres.repository import BaseDBRepository
+from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
 
 
 class OutboxBrowserMessageRepository[ModelT: BaseOutboxBrowserMessageModel](BaseDBRepository[ModelT]):

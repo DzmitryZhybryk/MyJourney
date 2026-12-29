@@ -17,7 +17,7 @@ from structlog.testing import capture_logs
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
-from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
+from app.shared.outbox.events.sender import OutboxEventSender
 from tests.builders import (
     DELETED_AT,
     KAFKA_TOPIC,

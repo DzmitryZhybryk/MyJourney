@@ -1,15 +1,16 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
 а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
-импортируют и пакет межмодульных событий.
+импортируют и пакеты исходящих сообщений: межмодульные события и outbox.
 
-tach ни того, ни другого не видит: ``app.shared`` для него один модуль, и слою, которому разрешён
-``shared``, разрешён весь пакет. Фреймворки приходят не из кода слоёв, а транзитивно — через
+tach этого не видит: ``app.shared`` вместе с событиями для него один модуль, и слою, которому разрешён
+``shared``, разрешён весь пакет, а outbox хоть и отдельный модуль, но импорт под ``TYPE_CHECKING`` tach
+пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
 ``__init__`` shared-пакета, реэкспортирующего адаптер рядом с портом. Проверка идёт в чистом
 интерпретаторе (``-I``), потому что в процессе pytest эти библиотеки уже загружены другими тестами;
 ``cwd`` — пустой каталог, чтобы настройки не прочитали ``.env``. Список модулей строится по файлам, а
 не импортом пакетов: импорт пакета сам и есть проверяемое действие. Время ограничено потолком
-unit-уровня. Импорты событий читаются из исходника, поэтому видны и те, что под ``TYPE_CHECKING``.
+unit-уровня. Импорты сообщений читаются из исходника, поэтому видны и те, что под ``TYPE_CHECKING``.
 """
 
 import ast
@@ -28,7 +29,7 @@ _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[3]
 _FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette", "sqlalchemy")
 _LAYERS: Final[tuple[str, ...]] = ("application", "domain")
 _WEB_FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette")
-_EVENTS_PACKAGE: Final[str] = "app.shared.events"
+_OUTGOING_MESSAGE_PACKAGES: Final[tuple[str, ...]] = ("app.shared.events", "app.shared.outbox")
 
 _CHILD_CODE: Final[str] = """
 import importlib
@@ -88,15 +89,16 @@ def test_application_and_domain_import_without_web_and_orm_frameworks(
     assert loaded == [], f"загружены фреймворки при импорте {len(module_names)} модулей"
 
 
-def test_application_and_domain_import_no_cross_module_events() -> None:
-    """Модули application/ и domain/ не импортируют пакет событий: событие из сущности собирает infra домена."""
+def test_application_and_domain_import_no_outgoing_messages() -> None:
+    """Модули application/ и domain/ не импортируют события и outbox: сообщение из сущности собирает infra домена."""
     paths = _layer_files()
 
     violations = [
         f"{path.relative_to(_BACKEND_DIR)}: {name}"
         for path in paths
         for name in sorted(_imported_names(path))
-        if name == _EVENTS_PACKAGE or name.startswith(f"{_EVENTS_PACKAGE}.")
+        for package in _OUTGOING_MESSAGE_PACKAGES
+        if name == package or name.startswith(f"{package}.")
     ]
 
     assert paths

@@ -1,6 +1,7 @@
 # Энфорс DDD-границ: импорт разрешён только «вниз» по слоям
 # (presentation → infra → application → domain). Ключевая инверсия —
-# application НЕ зависит от infra. app.shared — cross-cutting, импортируется всеми.
+# application НЕ зависит от infra. app.shared — cross-cutting, импортируется всеми, кроме выделенных из него
+# модулей: app.shared.outbox доступен только infra доменов.
 # depends_on заполняется `tach sync` из реальных импортов и ревизуется вручную:
 # любой неожиданный edge (напр. application → infra) — это нарушение.
 
@@ -33,7 +34,14 @@ depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.auth.infra"
-depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared", "app.users.application", "app.auth.application"]
+depends_on = [
+    "app.auth.domain",
+    "app.auth.exceptions",
+    "app.shared",
+    "app.shared.outbox",
+    "app.users.application",
+    "app.auth.application",
+]
 
 [[modules]]
 path = "app.auth.presentation"
@@ -81,7 +89,7 @@ depends_on = ["app.users.domain", "app.users.exceptions"]
 
 [[modules]]
 path = "app.users.infra"
-depends_on = ["app.shared", "app.users.application", "app.users.domain"]
+depends_on = ["app.shared", "app.shared.outbox", "app.users.application", "app.users.domain"]
 
 [[modules]]
 path = "app.users.presentation"
@@ -154,6 +162,10 @@ depends_on = ["app.backoffice.application", "app.backoffice.infra", "app.shared"
 [[modules]]
 path = "app.shared"
 depends_on = []
+
+[[modules]]
+path = "app.shared.outbox"
+depends_on = ["app.shared"]
 
 # Инструменты локальной разработки и тестов вне пакета app: в образ прода не попадают, app о них не знает.
 [[modules]]

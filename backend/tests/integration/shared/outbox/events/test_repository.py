@@ -5,7 +5,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.infra.models import AuthOutboxEvent
-from app.shared.events.repository import OutboxEventRepository
+from app.shared.outbox.events.repository import OutboxEventRepository
 from tests.builders import make_outbox_event
 
 

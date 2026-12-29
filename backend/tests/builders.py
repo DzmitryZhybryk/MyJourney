@@ -36,10 +36,10 @@ from app.journeys.domain.value_objects import GeoPoint
 from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import ImageFormatEnum, VideoFormatEnum
 from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
-from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
-from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
+from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
+from app.shared.outbox.events.models import BaseOutboxEventModel
 from app.shared.types import DictStrAny
 from app.users.domain.entities import UserEntity
 
