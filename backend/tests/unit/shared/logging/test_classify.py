@@ -4,7 +4,7 @@ from typing import Final
 import pytest
 from fastapi.exceptions import RequestValidationError
 
-from app.shared.exceptions.base import (
+from app.shared.exceptions import (
     AppError,
     ConflictError,
     ErrorCategoryEnum,
@@ -17,7 +17,6 @@ from app.shared.exceptions.base import (
     RateLimitedError,
     TemporaryError,
     UnauthenticatedError,
-    UnprocessableError,
 )
 from app.shared.logging.classify import get_log_level_for_exception, get_log_level_for_status
 
@@ -28,7 +27,6 @@ _LEVEL_BY_CATEGORY: Final[tuple[tuple[AppError, int], ...]] = (
     (NotFoundError(), logging.WARNING),
     (ConflictError(), logging.WARNING),
     (GoneError(), logging.WARNING),
-    (UnprocessableError(), logging.WARNING),
     (RateLimitedError(), logging.WARNING),
     (TemporaryError(), logging.WARNING),
     (InternalError(), logging.ERROR),

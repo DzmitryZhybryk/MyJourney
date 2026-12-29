@@ -1,4 +1,4 @@
-from app.shared.exceptions.base import InvariantViolationError
+from app.shared.exceptions import InvariantViolationError
 
 
 class KafkaTopicCreationError(InvariantViolationError):

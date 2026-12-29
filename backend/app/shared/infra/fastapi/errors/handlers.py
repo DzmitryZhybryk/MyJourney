@@ -1,9 +1,4 @@
-"""
-Глобальные обработчики исключений для приложения.
-
-Преобразуют исключения приложения в HTTP ответы, не привязываясь к конкретному
-presentation фреймворку (FastAPI, gRPC и т.д.).
-"""
+"""Глобальные обработчики исключений FastAPI: преобразуют исключения в HTTP-ответы."""
 
 import math
 from collections.abc import Callable
@@ -14,8 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.shared.exceptions import AppError, TemporaryError
-from app.shared.exceptions.mappings import resolve_http_status
-from app.shared.exceptions.schemas import ErrorResponse
+from app.shared.infra.fastapi.errors.mappings import resolve_http_status
+from app.shared.infra.fastapi.errors.schemas import ErrorResponse
 from app.shared.logging.middleware import remember_handled_error
 
 type ExceptionHandlerT = Callable[[Request, Any], JSONResponse]

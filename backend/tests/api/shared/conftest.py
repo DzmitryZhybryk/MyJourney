@@ -17,8 +17,8 @@ from structlog.testing import capture_logs
 from structlog.typing import Processor
 
 from app.shared.exceptions import InternalError, NotFoundError, TemporaryError
-from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.fastapi.app import BFastAPI
+from app.shared.infra.fastapi.errors.handlers import register_exception_handlers
 from app.shared.infra.jwt import AccessTokenClaims, PermissionEnum
 from app.shared.infra.jwt.dependency import current_user_id_dependency
 from app.shared.infra.jwt.permission_checker import PermissionChecker

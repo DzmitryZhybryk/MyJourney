@@ -10,9 +10,32 @@ from types import ModuleType
 
 import pytest
 
+from app.shared.exceptions import AppError
 from app.shared.infra.centrifugo import Signal
 from app.shared.infra.kafka import consumer, dead_letters
 from tests.fakes import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
+
+
+def _qualified_name(cls: type) -> str:
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+def _find_app_subclasses[T](root: type[T]) -> set[type[T]]:
+    """
+    Наследники ``root`` любой глубины из модулей ``app``.
+
+    Классы из тестовых модулей отброшены, чтобы чужой тестовый наследник не делал результат зависимым от порядка
+    запуска.
+    """
+    found: set[type[T]] = set()
+    pending: list[type[T]] = [root]
+    while pending:
+        for subclass in pending.pop().__subclasses__():
+            if subclass.__module__.startswith("app.") and subclass not in found:
+                found.add(subclass)
+                pending.append(subclass)
+
+    return found
 
 
 @pytest.fixture
@@ -65,12 +88,25 @@ def signal_classes(import_app_modules: Callable[[str], tuple[ModuleType, ...]]) 
     """Все сигналы приложения; импортируется весь ``app``: иначе наследник вне ``signals.py`` не попал бы в проверку."""
     import_app_modules("**/*.py")
 
-    found: set[type[Signal]] = set()
-    pending: list[type[Signal]] = [Signal]
-    while pending:
-        for subclass in pending.pop().__subclasses__():
-            if subclass.__module__.startswith("app.") and subclass not in found:
-                found.add(subclass)
-                pending.append(subclass)
+    return tuple(sorted(_find_app_subclasses(Signal), key=_qualified_name))
 
-    return tuple(sorted(found, key=lambda cls: f"{cls.__module__}.{cls.__qualname__}"))
+
+@pytest.fixture(scope="module")
+def app_error_tree(import_app_modules: Callable[[str], tuple[ModuleType, ...]]) -> tuple[type[AppError], ...]:
+    """
+    Все классы дерева ``AppError`` из модулей приложения, корень включительно.
+
+    Импортируется весь ``app``: класс, объявленный вне ``exceptions``-модулей, иначе попадал бы в проверку лишь тогда,
+    когда его успел импортировать предыдущий тест.
+    """
+    import_app_modules("**/*.py")
+
+    return tuple(sorted({AppError, *_find_app_subclasses(AppError)}, key=_qualified_name))
+
+
+@pytest.fixture(scope="module")
+def app_error_leaves(app_error_tree: tuple[type[AppError], ...]) -> tuple[type[AppError], ...]:
+    """Листья дерева ``AppError``: классы без наследников внутри ``app``."""
+    return tuple(
+        cls for cls in app_error_tree if not any(issubclass(other, cls) for other in app_error_tree if other is not cls)
+    )

@@ -38,10 +38,11 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 
 ## Exceptions
 
-Raise a subclass of the `exceptions/base.py` class for the failure's `ErrorCategoryEnum` (one per
+Raise a subclass of the `exceptions.py` class for the failure's `ErrorCategoryEnum` (one per
 category), or of `InvariantViolationError` when our own code finds its assumption false. An
-exception carries no HTTP status: category → status is decided only in `resolve_http_status`
-(`exceptions/mappings.py`). `code` is an identifier in the external API contract — the frontend
+exception carries no HTTP status: category → status is decided only in `resolve_http_status`;
+everything that turns an error into an HTTP response or its OpenAPI example is in
+`infra/fastapi/errors/`. `code` is an identifier in the external API contract — the frontend
 maps it to text:
 
 - once production exists, a `code` is stable — never rename or remove one;

@@ -1,7 +1,7 @@
 import pytest
 
 from app.media.exceptions import ObjectStoragePersistentError, ObjectStorageTemporaryError
-from app.shared.exceptions.base import (
+from app.shared.exceptions import (
     AppError,
     ConflictError,
     GoneError,
@@ -12,9 +12,8 @@ from app.shared.exceptions.base import (
     RateLimitedError,
     TemporaryError,
     UnauthenticatedError,
-    UnprocessableError,
 )
-from app.shared.exceptions.mappings import resolve_http_status
+from app.shared.infra.fastapi.errors.mappings import resolve_http_status
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
 
 
@@ -27,7 +26,6 @@ from app.shared.infra.http.exceptions import ExternalAPIPersistentError, Externa
         (NotFoundError(), 404),
         (ConflictError(), 409),
         (GoneError(), 410),
-        (UnprocessableError(), 422),
         (RateLimitedError(), 429),
         (TemporaryError(), 503),
         (InternalError(), 500),

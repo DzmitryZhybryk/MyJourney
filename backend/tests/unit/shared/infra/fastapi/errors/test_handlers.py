@@ -6,14 +6,14 @@ import json
 import pytest
 from starlette.requests import Request
 
-from app.shared.exceptions.base import (
+from app.shared.exceptions import (
     AppError,
     InternalError,
     InvariantViolationError,
     NotFoundError,
     TemporaryError,
 )
-from app.shared.exceptions.handlers import app_error_handler, global_exception_handler
+from app.shared.infra.fastapi.errors.handlers import app_error_handler, global_exception_handler
 
 
 @pytest.mark.parametrize(
