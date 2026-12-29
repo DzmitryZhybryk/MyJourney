@@ -8,7 +8,7 @@ Claude читает или правит подходящие файлы (frontma
 
 MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. Менеджер пакетов — **uv**.
 БД — PostgreSQL через SQLAlchemy async (типизированный ORM: `DeclarativeBase` + `Mapped`/`mapped_column`).
-Работает в Docker со стеком логов Loki/Alloy/Grafana. Фронтенд — Vite/React SPA.
+Работает в Docker со стеком логов Loki/Alloy/Grafana.
 **Прода и прод-базы нет**: не спрашивать, не считать риском.
 
 ### Архитектурная политика (осознанные решения владельца)
@@ -20,7 +20,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 Монорепо из самодостаточных частей:
 
-- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Backend-команды (`uv`, `make`, `pytest`) запускаются **из `backend/`**, venv — `backend/.venv`. Домены — каталоги в `backend/app/` (слои `domain/` `application/` `infra/` `presentation/`, у домена — только нужные ему), сборка — `app/composition/`, общая инфраструктура — `backend/app/shared/`.
+- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Домены — каталоги в `backend/app/` (слои `domain/` `application/` `infra/` `presentation/`, у домена — только нужные ему), сборка — `app/composition/`, общая инфраструктура — `backend/app/shared/`.
 - **`frontend/`** — Vite/React SPA.
 - **`ops/`** — оркестрация и инфра-конфиги: compose-файлы (общий `base` плюс override dev, prod, e2e), `Caddyfile`, конфиги логирования и Centrifugo. Compose запускается через `make`-таргеты (`--project-directory .`), поэтому пути внутри — от **корня** репо.
 - **Корень** — `.env` / `.env.example`, `Makefile`-оркестратор, `CHANGELOG.md`, `docs/`.

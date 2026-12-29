@@ -56,8 +56,7 @@ entities (manual ordering, say), its port is a generic `Protocol` parametrised b
 (`SortKeyRepositoryPort[ScopeT]`), and one base repository implements it for every model. Its
 methods are named after the operation (`find_last_sort_key(scope)`), the domain port inherits
 them with its own type argument, and the entity is named by that argument — not repeated in a
-per-domain wrapper method. Re-declaring the methods with entity names would bring back exactly
-the duplication the shared port exists to remove.
+per-domain wrapper method.
 
 ## Entity methods
 

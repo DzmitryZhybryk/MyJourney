@@ -38,8 +38,8 @@ with the role suffix for the types.
 | `get_journeys` | `GetJourneysCommand` | `GetJourneysResult` | `get_journeys` | `GetJourneysRequest` | `GetJourneysResponse` |
 
 An outbound client's types follow its own method (`create_user` → `CreateUserRequest`). Methods are
-verbs: a read is `get_` (a computed answer too), `find_` belongs to repositories, `search_` to a text
-search.
+verbs: a read is `get_` (a set or a computed answer too), `find_` belongs to repositories, `search_`
+to a text search.
 
 Each method and handler gets types of its own, even when two carry the same fields
 (`LoginResponse`, `RefreshResponse`). When they carry the same thing (a session's tokens), the
@@ -50,7 +50,6 @@ of them needs goes into its own class.
 |---|---|
 | "Name the output for the data it holds" | A name chosen by taste drifts — `JourneysFeedResponse` beside `ListJourneysCommand`. A derived one needs no choice, and a test can check it |
 | "The fields match — share the type, or copy it" | A shared type leaks a field added for one caller; copies drift silently. A base change shows up in every subclass |
-| "`list_` for a set, or a domain verb for a computation" | Each such boundary is decided case by case and a router ends up mixing verbs: a read is `get_` |
 
 ## One parameter, one role
 
@@ -149,23 +148,20 @@ DTOs, read models, port and repository return types, and response schemas:
 | ordered **and** distinct (years ascending, ranked ids) | `tuple[T, ...]` — Python has no ordered set; the source guarantees uniqueness (`DISTINCT`, a `set` before sorting) and the docstring states it |
 | being built right now, inside one function | `list[T]` — local only, converted before it leaves |
 
-`list` in a signature or a field is the type that needs a reason. Whether it would serialize the
-same is not the question — `tuple` and `list` render as the same JSON array, and that is exactly
-why the choice costs the contract nothing.
+`list` in a signature or a field is the type that needs a reason. `tuple` and `list` render as the
+same JSON array, so the choice costs the contract nothing.
 
 | The reason it gets skipped | Why it still applies |
 |---|---|
 | "The neighbouring schemas all use `list`" | Neighbours written by habit are not a convention. Change the module you are in, not only the new line |
 | "It's serialized immediately, nobody can mutate it" | The type also documents meaning — `frozenset` says "no order, no repeats" where `list` says nothing |
-| "`set` guarantees uniqueness, use it for ordered data" | A set drops the order; serialization then follows hash iteration order, which is not a contract |
 
 Two exceptions, both narrow:
 
 - **Inbound transport schemas** need not be frozen — the framework constructs them and they die
   with the handler
-- A **mutable local accumulator** (built during a fold, converted to a frozen type before it is
-  returned) is legitimate — but say so in its docstring, since a non-frozen transport object
-  otherwise reads as an oversight
+- A **mutable local accumulator** says so in its docstring: a non-frozen transport object otherwise
+  reads as an oversight
 
 ## Wire casing in exactly one place
 
