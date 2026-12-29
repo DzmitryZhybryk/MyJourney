@@ -18,7 +18,7 @@ def fake_kafka_broker() -> FakeKafkaBroker:
 def send_until_pause(
     component_registry: ComponentRegistry,
     fake_kafka_broker: FakeKafkaBroker,
-    run_until_pause: Callable[..., Awaitable[list[float]]],
+    run_until_pause: Callable[..., Awaitable[None]],
 ) -> Callable[..., Awaitable[None]]:
     """``await send_until_pause()`` — отправитель событий домена auth работает до паузы (``run_until_pause``)."""
 

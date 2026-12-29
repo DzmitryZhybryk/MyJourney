@@ -50,26 +50,16 @@ def open_browser_tab(
 @pytest.fixture
 def send_until_pause(
     component_registry: ComponentRegistry,
-    run_until_pause: Callable[..., Awaitable[list[float]]],
-) -> Callable[..., Awaitable[list[float]]]:
-    """
-    ``await send_until_pause(transport)`` — отправитель сообщений домена auth работает до паузы (``run_until_pause``).
+    run_until_pause: Callable[..., Awaitable[None]],
+) -> Callable[[BrowserChannelTransportPort], Awaitable[None]]:
+    """``await send_until_pause(transport)`` — отправитель сообщений auth работает до паузы (``run_until_pause``)."""
 
-    ``sender_kwargs`` уходят в конструктор отправителя.
-    """
-
-    async def _send(
-        transport: BrowserChannelTransportPort,
-        *,
-        pause_count: int = 1,
-        **sender_kwargs: float,
-    ) -> list[float]:
+    async def _send(transport: BrowserChannelTransportPort) -> None:
         outbox_browser_message_sender = OutboxBrowserMessageSender(
             session_maker=component_registry.get(SessionMaker),
             transport=transport,
             outbox_model=AuthOutboxBrowserMessage,
-            **sender_kwargs,
         )
-        return await run_until_pause(run=outbox_browser_message_sender.run, pause_count=pause_count)
+        await run_until_pause(run=outbox_browser_message_sender.run)
 
     return _send

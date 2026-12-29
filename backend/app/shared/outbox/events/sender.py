@@ -1,18 +1,17 @@
-import asyncio
 import datetime as dt
 import json
-import time
 from typing import NoReturn
 
 from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
-from sqlalchemy.exc import OperationalError
 
 from app.shared.infra.db.postgres.component import SessionMaker
+from app.shared.infra.db.postgres.failures import TRANSIENT_DATABASE_ERRORS
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
 from app.shared.logging import get_logger
 from app.shared.outbox.events.models import BaseOutboxEventModel
 from app.shared.outbox.events.repository import OutboxEventRepository
+from app.shared.outbox.loop import run_outbox_loop
 
 logger = get_logger(__name__)
 
@@ -31,12 +30,11 @@ class OutboxEventSender:
         session_maker: SessionMaker,
         producer: AIOKafkaProducer,
         outbox_model: type[BaseOutboxEventModel],
-        stalled_after_seconds: float = 300,
     ) -> None:
         self._session_maker = session_maker
         self._producer = producer
         self._outbox_model = outbox_model
-        self._stalled_after_seconds = stalled_after_seconds
+        self._last_cleanup_at: dt.datetime | None = None
 
     async def run(self) -> NoReturn:
         """
@@ -52,36 +50,35 @@ class OutboxEventSender:
             OperationalError: База давно недоступна
             TimeoutError: Kafka или база давно не отвечает
         """
-        retry_pause_seconds = 1
-        last_success_at = time.monotonic()
-        next_cleanup_at = last_success_at
-        while True:
-            try:
-                # Замолчавшее соединение с базой ошибки не даёт: без предела отправка встала бы без строки в логе.
-                async with asyncio.timeout(60):
-                    sent_count = await self._send_unsent_events()
-                    last_success_at = time.monotonic()
-                    if last_success_at >= next_cleanup_at:
-                        # До удаления, а не после: иначе неудачная чистка повторялась бы каждый проход.
-                        next_cleanup_at = last_success_at + dt.timedelta(days=1).total_seconds()
-                        await self._delete_expired_events()
-            except (KafkaError, OperationalError, TimeoutError) as exc:
-                if time.monotonic() - last_success_at > self._stalled_after_seconds:
-                    raise
+        await run_outbox_loop(
+            run_pass=self._run_pass,
+            transient_errors=(KafkaError, *TRANSIENT_DATABASE_ERRORS),
+            failure_event="outbox.events_send_failed",
+            domain=self._outbox_model.metadata.schema,
+        )
 
-                logger.warning(
-                    "outbox.events_send_failed",
-                    domain=self._outbox_model.metadata.schema,
-                    error=repr(exc),
-                    retry_in_seconds=retry_pause_seconds,
-                )
-                await asyncio.sleep(retry_pause_seconds)
-                retry_pause_seconds = min(retry_pause_seconds * 2, 30)
-                continue
+    async def _run_pass(self) -> int:
+        """
+        Отправляет первые неотправленные события; при старте процесса и раз в сутки ещё и удаляет давно отправленные.
 
-            retry_pause_seconds = 1
-            if sent_count == 0:
-                await asyncio.sleep(1)
+        Scenarios:
+            - один проход отправки
+
+        Returns:
+            Сколько событий отправлено
+
+        Raises:
+            KafkaError: Kafka не подтвердила запись
+            OperationalError: База недоступна
+        """
+        sent_count = await self._send_unsent_events()
+        now = dt.datetime.now(tz=dt.UTC)
+        if self._last_cleanup_at is None or now - self._last_cleanup_at >= dt.timedelta(days=1):
+            # До удаления, а не после: иначе неудачная чистка повторялась бы каждый проход.
+            self._last_cleanup_at = now
+            await self._delete_expired_events()
+
+        return sent_count
 
     async def _send_unsent_events(self) -> int:
         """

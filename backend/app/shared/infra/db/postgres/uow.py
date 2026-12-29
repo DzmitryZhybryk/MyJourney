@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.infra.db.postgres.exceptions import NestedTransactionError
@@ -58,6 +59,22 @@ class BaseUnitOfWork:
         finally:
             del self._session.info[BaseUnitOfWork]
             await self._session.rollback()
+
+    async def limit_idle_transaction(self, seconds: int) -> None:
+        """
+        Велит базе самой закрыть текущую транзакцию, если та простаивает дольше срока.
+
+        Процесс может пропасть, не закрыв соединение: без предела база держала бы взятые им строки часами.
+
+        Scenarios:
+            - отправка строк наружу внутри транзакции, которая держит их под блокировкой
+
+        Args:
+            seconds: Сколько транзакция может простаивать; срок больше, чем нужно исправной работе между запросами
+        """
+        await self._session.execute(
+            sa.select(sa.func.set_config("idle_in_transaction_session_timeout", f"{seconds}s", True))
+        )
 
     @property
     def session(self) -> AsyncSession:

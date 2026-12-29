@@ -122,8 +122,9 @@
 - Source: PR #301, 2026-12-22; PR #325, 2026-12-24; signals through the outbox (#113), 2026-12-28
 
 ## What leaves through a domain's outbox table lives in `shared/outbox/`; of the domains only `infra` imports it
-- `events/` and `browser_messages/`, each with the base model, the repository and the sender. It is a tach module of
-  its own: it uses the verticals in `shared/infra/`, and none of them imports it. Email and tasks stay out.
+- `events/` and `browser_messages/`, each with the base model, the repository and the sender; `loop.py`, the retry loop
+  both senders run. It is a tach module of its own: it uses the verticals in `shared/infra/`, and none of them imports
+  it. Email and tasks stay out.
 - Why: the two outboxes are one mechanism. Spread over four packages, two of which imported each other, neither the
   mechanism nor its direction of dependency was visible, and nothing stopped a new import back.
 - Rejected: `transport/` holding Kafka and Centrifugo — the name fits email too, Kafka stores and rereads events rather
