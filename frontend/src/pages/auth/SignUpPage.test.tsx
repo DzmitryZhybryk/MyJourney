@@ -1,10 +1,10 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { i18n } from "../i18n";
-import ruAuth from "../locales/ru/auth.json";
-import { server, TEST_ACCESS_TOKEN } from "../test/handlers";
-import { makeAuthValue, renderRoutes, screen } from "../test/render";
+import { i18n } from "../../i18n";
+import ruAuth from "../../locales/ru/auth.json";
+import { server, TEST_ACCESS_TOKEN } from "../../test/handlers";
+import { makeAuthValue, renderRoutes, screen } from "../../test/render";
 import { SignUpPage } from "./SignUpPage";
 
 /** Mounts SignUpPage at /signup with a "/" landing marker to observe navigation. */

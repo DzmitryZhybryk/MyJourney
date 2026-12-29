@@ -5,7 +5,6 @@ import { Button, Loader, Text } from "@mantine/core";
 
 import { cityLabel, useCityNames } from "../../api/cityNames";
 import { getJourneysMapOptions, type GetJourneysMapResponse } from "../../api/sdk";
-import type { MapCountry } from "../../components/WorldMap";
 import { GeoNamesAttribution } from "./GeoNamesAttribution";
 import { JourneysLegendCard } from "./JourneysLegendCard";
 import { MAP_TONE } from "./journeys-data";
@@ -14,6 +13,7 @@ import type { JourneysMapScene } from "./map/journeysMapScene";
 // second round trip after the tab renders.
 import "./map/JourneysSharedMap";
 import { usePublishMapScene } from "./map/usePublishMapScene";
+import type { MapCountry } from "./map/WorldMap";
 
 // Stable "no countries" reference: `WorldMap` recomputes colouring by prop identity.
 const NO_COUNTRIES: readonly MapCountry[] = [];

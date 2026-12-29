@@ -6,8 +6,6 @@ import { Button, Loader, Text } from "@mantine/core";
 
 import { cityLabel, useCityNames } from "../../api/cityNames";
 import { zTransportTypeEnum, type GetMovementsMapResponse, type TransportTypeEnum } from "../../api/sdk";
-import type { MapCountry } from "../../components/WorldMap";
-import { WORLD_VIEW_BOX, type ViewBox } from "../../components/worldProjection";
 import { GeoNamesAttribution } from "./GeoNamesAttribution";
 import { MAP_TONE } from "./journeys-data";
 import type { JourneysOutletContext } from "./JourneysLayout";
@@ -15,6 +13,8 @@ import type { JourneysMapScene } from "./map/journeysMapScene";
 // The shell loads the shared map lazily; importing it here ships it with this tab.
 import "./map/JourneysSharedMap";
 import { usePublishMapScene } from "./map/usePublishMapScene";
+import type { MapCountry } from "./map/WorldMap";
+import { WORLD_VIEW_BOX, type ViewBox } from "./map/worldProjection";
 import { connectionBounds } from "./movements/connectionBounds";
 import { MovementConnections, type ProjectedConnection } from "./movements/MovementConnections";
 import { MovementsControls, type YearWindow } from "./movements/MovementsControls";

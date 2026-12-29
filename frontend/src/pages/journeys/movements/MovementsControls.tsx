@@ -3,7 +3,7 @@ import { useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { zTransportTypeEnum, type TransportTypeEnum } from "../../../api/sdk";
-import { TRANSPORT_ICONS } from "../../../components/transportIcons";
+import { TRANSPORT_ICONS } from "../transportIcons";
 import { useDraggableCard } from "./useDraggableCard";
 import { YearRangeSlider } from "./YearRangeSlider";
 import "./movements-controls.css";

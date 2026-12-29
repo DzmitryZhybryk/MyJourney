@@ -3,16 +3,16 @@ import { useForm } from "@mantine/form";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { AuthCard } from "../components/AuthCard";
+import { applyApiError, resolveErrorToken, withLocalizedError } from "../../api/errors";
+import { register } from "../../api/sdk";
+import { useAuth } from "../../auth/useAuth";
+import { AuthCard } from "./AuthCard";
 import {
   authCheckboxClassNames,
   authInputClassNames,
   authPasswordClassNames,
-} from "../components/authInputClasses";
-import { AuthLayout } from "../components/AuthLayout";
-import { applyApiError, resolveErrorToken, withLocalizedError } from "../api/errors";
-import { register } from "../api/sdk";
-import { useAuth } from "../auth/useAuth";
+} from "./authInputClasses";
+import { AuthLayout } from "./AuthLayout";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]+$/u;
 

@@ -1,8 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { GEO_CITIES, server } from "../test/handlers";
-import { renderWithProviders, screen, waitFor } from "../test/render";
+import { GEO_CITIES, server } from "../../test/handlers";
+import { renderWithProviders, screen, waitFor } from "../../test/render";
 import { CityAutocomplete } from "./CityAutocomplete";
 
 // Margin over the component debounce (DEBOUNCE_MS = 250): how long to wait so a deferred request

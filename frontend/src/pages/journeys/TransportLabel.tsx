@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { TransportTypeEnum } from "../api/sdk";
+import type { TransportTypeEnum } from "../../api/sdk";
 import { TRANSPORT_ICONS } from "./transportIcons";
 
 const ICON_SIZE = 20;

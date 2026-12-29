@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode, type RefObject } from "react";
 
-import type { MapCountry, WorldMapTone } from "../../../components/WorldMap";
-import type { ViewBox } from "../../../components/worldProjection";
+import type { MapCountry, WorldMapTone } from "./WorldMap";
+import type { ViewBox } from "./worldProjection";
 
 /** Journeys tabs that draw on the shared map. */
 export type JourneysMapTab = "journeys" | "movements" | "feed";

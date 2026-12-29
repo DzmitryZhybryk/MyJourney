@@ -1,5 +1,14 @@
 # Frontend
 
+## `components/` holds only what several sections use; the flat map lives in `pages/journeys/map/`
+- A component, hook or helper used by one section sits in that section's folder, with its tests and
+  CSS. It moves to `components/` when a second section needs it.
+- Why: the folder had become a flat list where shared pieces and one section's parts looked the same.
+- Rejected: `components/map/` next to `components/globe/` — only the journeys screens draw the map,
+  so it would be an exception to the rule from the start.
+- Revisit when: a section other than journeys draws the flat map.
+- Source: PR #329, 2026-12-29
+
 ## No icon library: content icons are self-hosted Noto Emoji SVGs, UI controls are inline SVG
 - The emoji live in `frontend/src/assets/emoji/` and render as `<img>`. A control's glyph (swap, drag
   grip) is an inline SVG drawn in `currentColor`, so it themes with its button.

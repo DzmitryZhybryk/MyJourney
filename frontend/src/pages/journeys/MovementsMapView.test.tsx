@@ -2,12 +2,12 @@ import { fireEvent } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { WORLD_VIEW_BOX } from "../../components/worldProjection";
 import { GEO_CITIES, MOVEMENTS_RESPONSE, server } from "../../test/handlers";
 import { stubScreenLayout } from "../../test/layout";
 import { renderJourneysTabs } from "../../test/journeysMap";
 import { act, screen, waitFor } from "../../test/render";
 import { WORLD_MAP_RECTS } from "../../test/worldMap";
+import { WORLD_VIEW_BOX } from "./map/worldProjection";
 import { MovementsMapView } from "./MovementsMapView";
 
 // Arcs, dots and labels are SVG without accessible roles, so map data is observed by class.

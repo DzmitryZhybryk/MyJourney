@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { WorldMapTone } from "../../components/WorldMap";
+import type { WorldMapTone } from "./map/WorldMap";
 
 interface JourneysLegendProps {
   tone: WorldMapTone;

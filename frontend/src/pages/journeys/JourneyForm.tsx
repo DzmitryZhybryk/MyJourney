@@ -7,12 +7,12 @@ import { useNavigate } from "react-router";
 
 import { applyApiError, resolveErrorToken } from "../../api/errors";
 import { createJourneyMutation, zTransportTypeEnum, type TransportTypeEnum } from "../../api/sdk";
-import { CityAutocomplete } from "../../components/CityAutocomplete";
-import { SwapVerticalIcon } from "../../components/SwapVerticalIcon";
-import { TRANSPORT_ICONS } from "../../components/transportIcons";
+import { CityAutocomplete } from "./CityAutocomplete";
 import { invalidateJourneyAggregates, invalidateJourneyFeed } from "./journeyCache";
 import { applyCityError, type JourneyFormValues } from "./journeyFormRules";
 import { JourneyYearField } from "./JourneyYearField";
+import { SwapVerticalIcon } from "./SwapVerticalIcon";
+import { TRANSPORT_ICONS } from "./transportIcons";
 
 const TRANSPORT_ICON_SIZE = 22;
 

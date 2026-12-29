@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { prefersReducedMotion } from "./reducedMotion";
+import { prefersReducedMotion } from "../../../components/reducedMotion";
 import { isSameView, type ViewBox } from "./worldProjection";
 
 const TRANSITION_MS = 600;

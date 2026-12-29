@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import { cityLabel, useCityNames } from "../../../api/cityNames";
 import type { JourneyFeedEntry } from "../../../api/sdk";
-import type { MapCountry } from "../../../components/WorldMap";
-import { projectToScreen, WORLD_VIEW_BOX, type ViewBox } from "../../../components/worldProjection";
 import { MAP_TONE } from "../journeys-data";
 import type { JourneysMapScene } from "../map/journeysMapScene";
 import { usePublishMapScene } from "../map/usePublishMapScene";
+import type { MapCountry } from "../map/WorldMap";
+import { projectToScreen, WORLD_VIEW_BOX, type ViewBox } from "../map/worldProjection";
 import { ArrowMarker } from "../movements/ArrowMarker";
 import { connectionBounds } from "../movements/connectionBounds";
 import { layOutCityLabels } from "../movements/labelPlacement";

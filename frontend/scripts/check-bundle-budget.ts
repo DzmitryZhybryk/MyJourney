@@ -46,8 +46,8 @@ interface Page {
 
 const PAGES: readonly Page[] = [
   { name: "/", budget: "landing", modules: ["src/pages/PublicLayout.tsx", "src/pages/LandingPage.tsx"] },
-  { name: "/login", budget: "app", modules: ["src/pages/PublicLayout.tsx", "src/pages/LoginPage.tsx"] },
-  { name: "/signup", budget: "app", modules: ["src/pages/PublicLayout.tsx", "src/pages/SignUpPage.tsx"] },
+  { name: "/login", budget: "app", modules: ["src/pages/PublicLayout.tsx", "src/pages/auth/LoginPage.tsx"] },
+  { name: "/signup", budget: "app", modules: ["src/pages/PublicLayout.tsx", "src/pages/auth/SignUpPage.tsx"] },
   { name: "/home", budget: "app", modules: ["src/pages/HomePage.tsx"] },
   { name: "/profile", budget: "app", modules: ["src/pages/profile/ProfilePage.tsx"] },
   {

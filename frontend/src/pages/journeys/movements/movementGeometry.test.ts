@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { projectToScreen } from "../../../components/worldProjection";
+import { projectToScreen } from "../map/worldProjection";
 import { piecePath, projectArc, splitEdgeFade } from "./movementGeometry";
 
 const MOSCOW = { latitude: 55.75, longitude: 37.62 };
