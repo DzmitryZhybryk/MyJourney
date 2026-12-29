@@ -25,8 +25,8 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
 - `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
-  with its model, repository and sender. Email and tasks do not go there. Only a domain's `infra` imports it;
-  a vertical in `infra/` never does.
+  with its model, repository and sender; a sender supplies one pass, `loop.py` retries it. Email and tasks do
+  not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.
 - A domain repository subclasses `BaseDBRepository`; an external API client subclasses
   `BaseHTTPClient`.
 - A stateless object is a `@cache` factory `get_<name>()` next to its class; a presentation

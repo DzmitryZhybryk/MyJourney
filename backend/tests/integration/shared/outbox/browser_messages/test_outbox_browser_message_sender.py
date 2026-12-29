@@ -4,8 +4,6 @@
 """
 
 import datetime as dt
-import itertools
-import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from uuid import UUID, uuid4
@@ -24,7 +22,7 @@ from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
 from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
 from app.shared.types import DictStrAny
-from tests.builders import THRESHOLD_MARGIN, make_database_unavailable_error, make_outbox_browser_message
+from tests.builders import THRESHOLD_MARGIN, make_outbox_browser_message
 from tests.fakes import FakeBrowserChannelTransport
 
 
@@ -192,54 +190,6 @@ async def test_run_rejected_key_raises_and_keeps_messages(
         await send_until_pause(fake_browser_channel_transport)
 
     assert await _find_channels(session_factory) == ["waiting"]
-
-
-async def test_run_successful_pass_resets_retry_pause(
-    fake_browser_channel_transport: FakeBrowserChannelTransport,
-    send_until_pause: Callable[..., Awaitable[list[float]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Сбой после удачного прохода снова ждёт секунду, а не столько, до скольких пауза выросла раньше."""
-    original_call = SessionMaker.__call__
-    session_numbers = itertools.count(1)
-
-    def _open_session(session_maker: SessionMaker) -> AsyncSession:
-        if next(session_numbers) == 3:
-            return original_call(session_maker)
-
-        raise make_database_unavailable_error()
-
-    monkeypatch.setattr(SessionMaker, "__call__", _open_session)
-
-    pauses = await send_until_pause(fake_browser_channel_transport, pause_count=4)
-
-    # Два сбоя, пустая таблица, снова сбой.
-    assert pauses == [1, 2, 1, 1]
-
-
-async def test_run_failure_after_long_healthy_work_is_retried(
-    fake_browser_channel_transport: FakeBrowserChannelTransport,
-    send_until_pause: Callable[..., Awaitable[list[float]]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Время без удачи считается от последнего удачного прохода, а не от старта: первый же сбой процесс не роняет."""
-    original_call = SessionMaker.__call__
-    session_numbers = itertools.count(1)
-
-    def _open_session(session_maker: SessionMaker) -> AsyncSession:
-        if next(session_numbers) == 2:
-            raise make_database_unavailable_error()
-
-        # Дольше ``stalled_after_seconds``: к сбою отведённое время от старта уже вышло.
-        time.sleep(1.1)
-        return original_call(session_maker)
-
-    monkeypatch.setattr(SessionMaker, "__call__", _open_session)
-
-    pauses = await send_until_pause(fake_browser_channel_transport, pause_count=2, stalled_after_seconds=1)
-
-    # Пустая таблица, затем сбой.
-    assert pauses == [1, 1]
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.shared.infra.db.postgres.exceptions import NestedTransactionError
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
@@ -126,6 +126,22 @@ async def test_transaction_after_block_closed_opens_again(
         found = await reader.scalar(sa.select(uow_probe_table.c.id).where(uow_probe_table.c.id == row_id))
 
     assert found == row_id
+
+
+async def test_limit_idle_transaction_applies_until_transaction_ends(db_engine: AsyncEngine) -> None:
+    """Предел действует в транзакции, которая его задала, и не остаётся на соединении после коммита."""
+    query = sa.text("SHOW idle_in_transaction_session_timeout")
+    # Сессия на удержанном соединении: на движке теста она после коммита взяла бы новое и утечки не увидела.
+    async with db_engine.connect() as connection, AsyncSession(bind=connection) as session:
+        uow = BaseUnitOfWork(session)
+        async with uow.transaction():
+            await uow.limit_idle_transaction(70)
+            limit_inside = await session.scalar(query)
+            await uow.commit()
+
+        limit_after = await session.scalar(query)
+
+    assert (limit_inside, limit_after) == ("70s", "0")
 
 
 async def test_session_property_returns_underlying_session(db_session: AsyncSession) -> None:

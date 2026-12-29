@@ -1,5 +1,9 @@
+from typing import Final
+
 import psycopg
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, OperationalError
+
+TRANSIENT_DATABASE_ERRORS: Final[tuple[type[Exception], ...]] = (OperationalError,)
 
 
 def is_database_unavailable(error: Exception) -> bool:

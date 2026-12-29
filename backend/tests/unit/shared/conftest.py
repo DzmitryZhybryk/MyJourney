@@ -30,10 +30,20 @@ def recorded_pauses(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 @pytest.fixture
-def shortened_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Предел ``asyncio.timeout`` наступает в тысячу раз раньше: секунды кода — миллисекунды теста."""
+def shortened_timeouts(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """
+    Пределы ``asyncio.timeout``, которые поставил код; наступают они в тысячу раз раньше: секунды кода — миллисекунды
+    теста.
+    """
+    timeouts: list[float] = []
     original_timeout = asyncio.timeout
-    monkeypatch.setattr(asyncio, "timeout", lambda seconds: original_timeout(seconds / 1000))
+
+    def _timeout(seconds: float) -> asyncio.Timeout:
+        timeouts.append(seconds)
+        return original_timeout(seconds / 1000)
+
+    monkeypatch.setattr(asyncio, "timeout", _timeout)
+    return timeouts
 
 
 @pytest.fixture

@@ -19,7 +19,7 @@ from tests.fakes.auth import (
 from tests.fakes.backoffice import AccountsPageQuery, FakeAccountRepository, FakeBackofficeUnitOfWork
 from tests.fakes.centrifugo import FakeBrowserChannelTransport
 from tests.fakes.crypto import FakeSaltedHasher
-from tests.fakes.db import FakeFailingSessionMaker, FakeSilentSessionMaker
+from tests.fakes.db import FakeFailingSessionMaker
 from tests.fakes.di import FakeComponent
 from tests.fakes.email import FakeEmailTransport
 from tests.fakes.geo import FakeCityRepository, FakeGeoUnitOfWork
@@ -60,7 +60,6 @@ __all__ = [
     "FakeS3ResponseStream",
     "FakeSaltedHasher",
     "FakeSessionBoundTaskBus",
-    "FakeSilentSessionMaker",
     "FakeTaskBus",
     "FakeUserCredentialsRepository",
     "FakeUserRepository",
