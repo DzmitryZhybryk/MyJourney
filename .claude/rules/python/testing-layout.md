@@ -88,5 +88,5 @@ Gate 90% (`make coverage`, run by the pre-commit hook). Rough targets: domain ~9
 
 ## Run targets
 
-Beyond CLAUDE.md's commands: `make test-unit` / `test-api`, `make test-<domain>`, and an
-intersection `uv run pytest -m "unit and users"`. Integration stays out of `make check` on purpose.
+Beyond CLAUDE.md's commands: `make test-unit` / `test-api`, `make test-<domain>`. Integration stays
+out of `make check` on purpose.

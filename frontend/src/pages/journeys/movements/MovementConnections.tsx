@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { MapPoint } from "../../../api/sdk";
-import { projectToScreen } from "../../../components/worldProjection";
+import { projectToScreen } from "../map/worldProjection";
 import { ArrowMarker } from "./ArrowMarker";
 import { layOutCityLabels } from "./labelPlacement";
 import { piecePath, splitEdgeFade, type ArcPieces } from "./movementGeometry";

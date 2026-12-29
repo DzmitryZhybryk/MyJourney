@@ -3,12 +3,12 @@ import { useForm } from "@mantine/form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { AuthCard } from "../components/AuthCard";
-import { authInputClassNames, authPasswordClassNames } from "../components/authInputClasses";
-import { AuthLayout } from "../components/AuthLayout";
-import { applyApiError, resolveErrorToken, withLocalizedError } from "../api/errors";
-import { login } from "../api/sdk";
-import { useAuth } from "../auth/useAuth";
+import { applyApiError, resolveErrorToken, withLocalizedError } from "../../api/errors";
+import { login } from "../../api/sdk";
+import { useAuth } from "../../auth/useAuth";
+import { AuthCard } from "./AuthCard";
+import { authInputClassNames, authPasswordClassNames } from "./authInputClasses";
+import { AuthLayout } from "./AuthLayout";
 
 type LoginFormValues = {
   login: string;

@@ -1,5 +1,5 @@
 import { greatCirclePoint } from "../../../components/globe/route";
-import { ANTIMERIDIAN_JUMP, projectToScreen } from "../../../components/worldProjection";
+import { ANTIMERIDIAN_JUMP, projectToScreen } from "../map/worldProjection";
 
 /** Flat map canvas point: `[x, y]`. */
 type ScreenPoint = readonly [number, number];

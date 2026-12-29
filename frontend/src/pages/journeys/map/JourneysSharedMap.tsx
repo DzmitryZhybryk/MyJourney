@@ -1,5 +1,5 @@
-import { WorldMap, type WorldMapLayer } from "../../../components/WorldMap";
 import type { JourneysMapScene } from "./journeysMapScene";
+import { WorldMap, type WorldMapLayer } from "./WorldMap";
 
 interface JourneysSharedMapProps {
   scene: JourneysMapScene;

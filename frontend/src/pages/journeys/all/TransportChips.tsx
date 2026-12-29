@@ -2,7 +2,7 @@ import { Chip } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
 import { zTransportTypeEnum, type TransportTypeEnum } from "../../../api/sdk";
-import { TransportLabel } from "../../../components/TransportLabel";
+import { TransportLabel } from "../TransportLabel";
 
 interface TransportChipsProps {
   transportTypes: readonly TransportTypeEnum[];

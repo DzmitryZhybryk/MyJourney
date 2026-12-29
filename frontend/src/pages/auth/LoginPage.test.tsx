@@ -1,8 +1,8 @@
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeAccessToken, server, TEST_ACCESS_TOKEN } from "../test/handlers";
-import { makeAuthValue, renderRoutes, screen } from "../test/render";
+import { makeAccessToken, server, TEST_ACCESS_TOKEN } from "../../test/handlers";
+import { makeAuthValue, renderRoutes, screen } from "../../test/render";
 import { LoginPage } from "./LoginPage";
 
 /** Mounts LoginPage at /login with a "/" landing marker to observe navigation. */

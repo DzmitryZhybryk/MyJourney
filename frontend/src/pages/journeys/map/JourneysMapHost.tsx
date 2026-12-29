@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 
 import { prefersReducedMotion } from "../../../components/reducedMotion";
-import type { WorldMapLayer } from "../../../components/WorldMap";
 import { useJourneysMapScene, type JourneysMapScene } from "./journeysMapScene";
+import type { WorldMapLayer } from "./WorldMap";
 
 /*
  * The map itself (country borders) is a separate chunk: /journeys/add opened directly never loads

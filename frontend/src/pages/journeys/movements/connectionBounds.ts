@@ -1,4 +1,4 @@
-import type { ViewBox } from "../../../components/worldProjection";
+import type { ViewBox } from "../map/worldProjection";
 import type { ArcPieces } from "./movementGeometry";
 
 /**

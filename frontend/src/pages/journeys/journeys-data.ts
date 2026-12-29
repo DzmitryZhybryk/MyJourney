@@ -1,4 +1,4 @@
-import type { WorldMapTone } from "../../components/WorldMap";
+import type { WorldMapTone } from "./map/WorldMap";
 
 /*
  * Map status palette on the night surface.

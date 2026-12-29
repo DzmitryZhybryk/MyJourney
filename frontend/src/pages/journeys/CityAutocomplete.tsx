@@ -4,9 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { searchCitiesOptions, type CitySearchItem } from "../api/sdk";
-import pinIcon from "../assets/emoji/pin.svg";
-import { toApiLanguage } from "../i18n/apiLanguage";
+import { searchCitiesOptions, type CitySearchItem } from "../../api/sdk";
+import pinIcon from "../../assets/emoji/pin.svg";
+import { toApiLanguage } from "../../i18n/apiLanguage";
 import "./city-autocomplete.css";
 
 const PIN_ICON_SIZE = 20;

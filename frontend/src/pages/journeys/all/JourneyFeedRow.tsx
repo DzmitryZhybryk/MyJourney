@@ -6,7 +6,7 @@ import { Link } from "react-router";
 
 import { cityLabel, type CityNameLookup } from "../../../api/cityNames";
 import type { JourneyFeedEntry } from "../../../api/sdk";
-import { TRANSPORT_ICONS } from "../../../components/transportIcons";
+import { TRANSPORT_ICONS } from "../transportIcons";
 import { journeyCardPath } from "./journeyCardPath";
 import { useAnimatedNumber } from "./motion";
 

@@ -50,8 +50,8 @@ const AuthConfigPage = lazy(() =>
   import("./admin/auth-config/AuthConfigPage").then((m) => ({ default: m.AuthConfigPage })),
 );
 const AccountsPage = lazy(() => import("./admin/accounts/AccountsPage").then((m) => ({ default: m.AccountsPage })));
-const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const SignUpPage = lazy(() => import("./pages/SignUpPage").then((m) => ({ default: m.SignUpPage })));
+const LoginPage = lazy(() => import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
+const SignUpPage = lazy(() => import("./pages/auth/SignUpPage").then((m) => ({ default: m.SignUpPage })));
 
 // App-global globe background. Mounted once at the root (sibling of <Routes>) and survives ANY
 // navigation, including login -> home: the WebGL instance is not reloaded, the camera just flies

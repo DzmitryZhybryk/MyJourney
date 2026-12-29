@@ -2,10 +2,10 @@ import { fireEvent } from "@testing-library/react";
 import { useRef } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { stubScreenLayout, type ScreenRect } from "../test/layout";
-import { preferReducedMotion } from "../test/motion";
-import { renderWithProviders, screen, waitFor } from "../test/render";
-import { countriesWithFill, WORLD_MAP_RECTS } from "../test/worldMap";
+import { stubScreenLayout, type ScreenRect } from "../../../test/layout";
+import { preferReducedMotion } from "../../../test/motion";
+import { renderWithProviders, screen, waitFor } from "../../../test/render";
+import { countriesWithFill, WORLD_MAP_RECTS } from "../../../test/worldMap";
 import type { MapCountry, WorldMapTone } from "./WorldMap";
 import { WorldMap } from "./WorldMap";
 import { WORLD_VIEW_BOX, type ViewBox } from "./worldProjection";

@@ -47,10 +47,11 @@ make test-e2e-dev     # из КОРНЯ: по УЖЕ поднятому дев-�
 src/
 ├── api/            # HTTP-клиент, доменные вызовы, маппинг ошибок (zod на границе)
 ├── auth/           # токены, jwt, контекст сессии, диалог верификации
-├── components/     # переиспользуемое; globe/ — общая база 3D-глобуса
+├── components/     # только то, что нужно нескольким разделам; globe/ — общая база 3D-глобуса
 ├── i18n/           # конфиг i18next, реестр языков
 ├── locales/<lang>/ # переводы по namespace (common, auth, errors, journeys, landing)
-├── pages/          # экраны; публичная зона (лендинг, login, signup) под общим PublicLayout
+├── pages/          # экраны и то, что нужно только им: auth/ — login и signup, journeys/ — поездки
+│                   # и плоская карта (map/); публичная зона (лендинг, login, signup) под PublicLayout
 ├── test/           # общие сиды тестов: setup, render с провайдерами, MSW-хендлеры
 ├── index.css       # дизайн-токены (:root) — единственный источник значений
 └── theme.ts        # тема Mantine поверх тех же токенов

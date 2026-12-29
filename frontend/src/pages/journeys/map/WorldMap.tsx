@@ -14,9 +14,9 @@ import type { Feature, MultiPolygon, Polygon, Position } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 
-import worldTopology from "../data/world-countries.topo.json";
+import { prefersReducedMotion } from "../../../components/reducedMotion";
+import worldTopology from "../../../data/world-countries.topo.json";
 import { fitView } from "./fitView";
-import { prefersReducedMotion } from "./reducedMotion";
 import { useMapZoom } from "./useMapZoom";
 import { useViewTransition, type ViewFlight } from "./useViewTransition";
 import {

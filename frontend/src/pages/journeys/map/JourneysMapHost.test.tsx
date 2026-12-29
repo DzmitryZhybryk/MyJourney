@@ -1,8 +1,6 @@
 import { fireEvent, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { MapCountry } from "../../../components/WorldMap";
-import { WORLD_VIEW_BOX } from "../../../components/worldProjection";
 import { renderJourneysTabs, type JourneysTab } from "../../../test/journeysMap";
 import { stubScreenLayout } from "../../../test/layout";
 import { preferReducedMotion } from "../../../test/motion";
@@ -11,6 +9,8 @@ import { WORLD_MAP_RECTS } from "../../../test/worldMap";
 import { MAP_TONE } from "../journeys-data";
 import { useJourneysMapScene, useJourneysMapSceneActions, type JourneysMapScene } from "./journeysMapScene";
 import { usePublishMapScene } from "./usePublishMapScene";
+import type { MapCountry } from "./WorldMap";
+import { WORLD_VIEW_BOX } from "./worldProjection";
 
 const VISITED: readonly MapCountry[] = [
   { id: "RU", status: "visited", cities: [{ id: "moscow", lat: 55.75, lng: 37.62, years: [2020] }] },

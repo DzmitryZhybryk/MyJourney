@@ -1,4 +1,4 @@
-import { clamp } from "./globe/route";
+import { clamp } from "../../../components/globe/route";
 
 /*
  * Flat world map projection: geographic coordinates -> SVG canvas coordinates, plus the visible
