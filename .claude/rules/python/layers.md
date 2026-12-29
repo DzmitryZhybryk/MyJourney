@@ -1,7 +1,6 @@
 ---
 paths:
   - "backend/app/**"
-  - "backend/tests/fakes/**"
 ---
 # Layers of a Python domain
 
@@ -44,9 +43,7 @@ A small domain gets the same packages — one layout everywhere is worth more th
 - **A helper that is not a use case** — a collaborator the services share or delegate to
   (`TokenIssuer`) — lives in `services/` beside them, under its own name. Presentation only
   constructs it; it never gets a package of its own. It holds no unit of work: whatever needs the
-  store is a service with use cases of its own. Pure logic with no dependencies goes to
-  `shared/utils` when several domains need it; logic only one module needs stays a private
-  function in that module.
+  store is a service with use cases of its own. Where pure logic goes — `use-case-helpers.md`.
 - **Task names** are the contract between the use case that defers a task through the shared task
   bus and the `infra` handler registered under that name — the same `infra → application`
   direction as a port, so they live in `ports/tasks.py`.

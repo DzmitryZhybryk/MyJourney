@@ -22,14 +22,7 @@ Decide by one question: **is there anything to close on shutdown?**
 **Do not wrap a stateless object in a component.** Once a project has a DI container, the pull
 to route everything through it is strong, and the result is classes with empty `startup`/
 `shutdown` bodies — ceremony that hides which objects actually own a resource. A module-level
-`@cache`d factory next to the class is the whole solution:
-
-```python
-@cache
-def get_jwt_service() -> JWTService:
-    """Process-wide singleton. Stateless and immutable, so per-request instances are waste."""
-    return JWTService(...)
-```
+`@cache`d factory next to the class (`get_jwt_service()`) is the whole solution.
 
 Testability does not justify a component either: override at the presentation seam
 (`app.dependency_overrides` in FastAPI, or whatever the framework's equivalent is), not by
@@ -37,12 +30,10 @@ making the object lifecycle-managed.
 
 ## 2. Initialization order belongs to the composition root
 
-One place — the app factory — builds components in dependency order and starts them. A
-component that needs another one reads it from the registry during its own startup, which is
-exactly what a plain cached factory cannot express: a factory knows nothing about ordering.
-
-Ordering lives in the composition root, not in import side effects, and not in module-level
-globals constructed at import time.
+One place — the app factory — builds components in dependency order and starts them, never import
+side effects or module-level globals. A component that needs another one reads it from the registry
+during its own startup, which is exactly what a plain cached factory cannot express: a factory
+knows nothing about ordering.
 
 ## 3. Use a class as the registry key
 
