@@ -1,6 +1,6 @@
 """Исключения для компонентов инфраструктуры."""
 
-from app.shared.exceptions.base import InvariantViolationError
+from app.shared.exceptions import InvariantViolationError
 
 
 class ComponentNotRegisteredError(InvariantViolationError):

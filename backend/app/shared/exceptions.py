@@ -22,7 +22,6 @@ class ErrorCategoryEnum(Enum):
     NOT_FOUND = "not_found"
     CONFLICT = "conflict"
     GONE = "gone"
-    UNPROCESSABLE = "unprocessable"
     RATE_LIMITED = "rate_limited"
     TEMPORARY = "temporary"
     INTERNAL = "internal"
@@ -132,14 +131,6 @@ class GoneError(AppError):
     category = ErrorCategoryEnum.GONE
     code = "gone"
     message = "Ресурс больше недоступен"
-
-
-class UnprocessableError(AppError):
-    """Базовое исключение для ошибок обработки корректно сформированной сущности."""
-
-    category = ErrorCategoryEnum.UNPROCESSABLE
-    code = "unprocessable"
-    message = "Невозможно обработать запрос"
 
 
 class RateLimitedError(AppError):

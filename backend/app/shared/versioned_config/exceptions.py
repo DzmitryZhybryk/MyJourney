@@ -1,4 +1,4 @@
-from app.shared.exceptions.base import ConflictError, InvariantViolationError
+from app.shared.exceptions import ConflictError, InvariantViolationError
 
 
 class ConfigMissingError(InvariantViolationError):

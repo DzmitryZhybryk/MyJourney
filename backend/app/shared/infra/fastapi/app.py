@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.shared.exceptions.openapi import rewrite_validation_responses
+from app.shared.infra.fastapi.errors.openapi import rewrite_validation_responses
 from app.shared.infra.fastapi.openapi import add_extra_schemas
 from app.shared.types import DictStrAny
 

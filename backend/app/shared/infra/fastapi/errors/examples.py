@@ -1,6 +1,6 @@
 """Утилиты для описания ошибок API."""
 
-from app.shared.exceptions.base import AppError
+from app.shared.exceptions import AppError
 from app.shared.types import DictStrAny
 
 
