@@ -3,9 +3,8 @@ Worker entrypoint для procrastinate-задач.
 
 Поднимает только те компоненты, которые нужны исполнителю tasks:
 ``SqlAlchemyComponent`` (даёт ``SessionMaker`` задачам, которые пишут в БД),
-``ResendComponent`` (даёт ``EmailTransportPort``), ``CentrifugoComponent``
-(даёт ``BrowserChannelTransportPort``), ``MediaStorageComponent`` (хранилища бакетов media) и ``ProcrastinateComponent``
-(App + подключённые blueprint'ы доменов).
+``ResendComponent`` (даёт ``EmailTransportPort``), ``MediaStorageComponent`` (хранилища бакетов media) и
+``ProcrastinateComponent`` (App + подключённые blueprint'ы доменов).
 
 Таски получают зависимости из реестра компонентов: он целиком лежит в
 ``additional_context`` под ``WORKER_REGISTRY_KEY``.
@@ -23,7 +22,6 @@ import asyncio
 from app.composition.tasks import TASK_BLUEPRINTS
 from app.media.infra.component import MediaStorageComponent
 from app.shared.enums import AppEnvEnum
-from app.shared.infra.centrifugo.component import CentrifugoComponent
 from app.shared.infra.db.postgres.component import SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components
@@ -49,7 +47,6 @@ async def run_worker() -> None:  # pragma: no cover — entry-point обвязк
     components: list[BaseComponent] = [
         SqlAlchemyComponent(settings),
         ResendComponent(settings),
-        CentrifugoComponent(settings),
         MediaStorageComponent(settings),
         ProcrastinateComponent(settings=settings, blueprints=TASK_BLUEPRINTS),
     ]

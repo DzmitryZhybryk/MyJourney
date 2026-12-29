@@ -26,7 +26,7 @@ from app.shared.infra.kafka import KafkaSubscription, KafkaTopic
 from app.shared.infra.kafka.admin import ensure_topics
 from app.shared.infra.kafka.component import KafkaProducerComponent
 from app.shared.infra.kafka.consumer import KafkaGroupConsumer
-from app.shared.infra.kafka.outbox_sender import OutboxSender
+from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
 from app.shared.settings import KafkaSettings
 from tests.fakes import FakeKafkaBroker, FakeKafkaProducer
 
@@ -155,34 +155,17 @@ def fake_kafka_broker() -> FakeKafkaBroker:
 def send_until_pause(
     component_registry: ComponentRegistry,
     fake_kafka_broker: FakeKafkaBroker,
-    monkeypatch: pytest.MonkeyPatch,
+    run_until_pause: Callable[..., Awaitable[list[float]]],
 ) -> Callable[..., Awaitable[None]]:
-    """
-    ``await send_until_pause()`` — отправитель outbox домена auth работает до первой паузы, с ``pause_count`` — дольше.
-
-    Пауза значит, что отправлять больше нечего или проход не удался.
-    """
-
-    class _PauseReachedError(Exception):
-        pass
+    """``await send_until_pause()`` — отправитель событий домена auth работает до паузы (``run_until_pause``)."""
 
     async def _send(*, pause_count: int = 1) -> None:
-        pauses: list[float] = []
-
-        async def _pause(delay: float) -> None:
-            pauses.append(delay)
-            if len(pauses) == pause_count:
-                raise _PauseReachedError
-
-        outbox_sender = OutboxSender(
+        outbox_event_sender = OutboxEventSender(
             session_maker=component_registry.get(SessionMaker),
             producer=FakeKafkaProducer(fake_kafka_broker),
             outbox_model=AuthOutboxEvent,
         )
-        with monkeypatch.context() as patch:
-            patch.setattr(asyncio, "sleep", _pause)
-            with pytest.raises(_PauseReachedError):
-                await outbox_sender.run()
+        await run_until_pause(run=outbox_event_sender.run, pause_count=pause_count)
 
     return _send
 

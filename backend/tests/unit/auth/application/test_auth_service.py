@@ -28,7 +28,7 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeEmailVerificationService,
@@ -90,7 +90,7 @@ async def test_register_persists_credentials_calls_users_and_requests_verificati
 async def test_register_records_account_changed_with_first_version(
     auth_service: AuthService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
 ) -> None:
     """До коммита в outbox ложится событие о новой учётной записи с версией 1."""
     command = RegisterCommand(
@@ -105,7 +105,7 @@ async def test_register_records_account_changed_with_first_version(
     stored = next(iter(fake_user_credentials_repository.by_user_id.values()))
     assert [
         (account.user_id, account.email, account.username, account.version)
-        for account in fake_auth_outbox_repository.changed_accounts
+        for account in fake_auth_outbox_event_repository.changed_accounts
     ] == [(stored.user_id, "neo@example.com", "neo", 1)]
 
 

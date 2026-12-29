@@ -1,7 +1,7 @@
 """
 CentrifugoComponent — lifecycle обёртка над CentrifugoClient.
 
-Создаёт клиент из настроек, регистрирует в registry под ключом BrowserChannelTransportPort (код задач зависит
+Создаёт клиент из настроек, регистрирует в registry под ключом BrowserChannelTransportPort (отправитель зависит
 только от Protocol). На shutdown закрывает httpx-пул.
 """
 

@@ -31,7 +31,8 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxBrowserMessageRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
     FakeTaskBus,
@@ -367,7 +368,7 @@ async def test_verify_email_records_account_changed_with_verified_state_and_next
     email_verification_service: EmailVerificationService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
     """До коммита в outbox ложится событие с датой подтверждения и версией на единицу выше."""
@@ -390,19 +391,18 @@ async def test_verify_email_records_account_changed_with_verified_state_and_next
     assert stored_credentials.email_verified_at is not None
     assert [
         (account.user_id, account.email_verified_at, account.version)
-        for account in fake_auth_outbox_repository.changed_accounts
+        for account in fake_auth_outbox_event_repository.changed_accounts
     ] == [(user_credentials_entity.user_id, stored_credentials.email_verified_at, 3)]
 
 
 async def test_verify_email_signals_token_stale_to_verified_user(
     email_verification_service: EmailVerificationService,
-    fake_auth_uow: FakeAuthUnitOfWork,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_task_bus: FakeTaskBus,
+    fake_auth_outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
-    """В сессии UoW ставится один сигнал «токен устарел» в канал пользователя, подтвердившего email."""
+    """Подтвердившему email уходит один сигнал «токен устарел», и коммитится он вместе с подтверждением."""
     user_credentials_entity = make_user_credentials(email_verified_at=None)
     await fake_user_credentials_repository.insert_user_credentials(user_credentials_entity)
     await fake_challenge_repository.insert_challenge(
@@ -418,18 +418,15 @@ async def test_verify_email_signals_token_stale_to_verified_user(
         command=VerifyEmailCommand(code=SecretStr("123456")),
     )
 
-    assert fake_task_bus.bound_session is fake_auth_uow.session
-    assert [deferred.kwargs for deferred in fake_task_bus.bound.deferred] == [
-        {"channel": f"signals:#{user_credentials_entity.user_id}", "data": {"type": "auth.token_stale"}},
-    ]
+    assert fake_auth_outbox_browser_message_repository.token_stale_user_ids == [user_credentials_entity.user_id]
 
 
 async def test_verify_email_wrong_code_publishes_nothing(
     email_verification_service: EmailVerificationService,
     fake_user_credentials_repository: FakeUserCredentialsRepository,
     fake_challenge_repository: FakeChallengeRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
-    fake_task_bus: FakeTaskBus,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
+    fake_auth_outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
     secret_cipher: FernetSecretCipher,
 ) -> None:
     """Неверный код не меняет учётную запись, поэтому нет ни события, ни сигнала вкладкам."""
@@ -449,8 +446,8 @@ async def test_verify_email_wrong_code_publishes_nothing(
             command=VerifyEmailCommand(code=SecretStr("000000")),
         )
 
-    assert fake_auth_outbox_repository.changed_accounts == []
-    assert fake_task_bus.bound.deferred == []
+    assert fake_auth_outbox_event_repository.changed_accounts == []
+    assert fake_auth_outbox_browser_message_repository.token_stale_user_ids == []
 
 
 async def test_verify_email_wrong_code_counts_attempt_and_raises_code_invalid(

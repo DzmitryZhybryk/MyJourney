@@ -108,7 +108,7 @@ class AuthService:
                 client_metadata=client_metadata,
             )
             await self._uow.refresh_token_repository.insert_refresh_token(refresh_token_entity)
-            await self._uow.outbox_repository.insert_account_changed(user_credentials_entity)
+            await self._uow.outbox_event_repository.insert_account_changed(user_credentials_entity)
             await self._uow.commit()
 
         await self._email_verification_service.send_email_verification(user_credentials_entity.user_id)

@@ -18,7 +18,9 @@
 """
 
 import os
+from collections.abc import Callable
 from typing import Final
+from uuid import UUID
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -53,9 +55,11 @@ for _key, _value in _TEST_ENV_DEFAULTS.items():
 # Импорты app/tests.fakes — строго ПОСЛЕ env-bootstrap: ``app`` на импорте строит
 # синглтон ``settings``, которому нужны заполненные env-поля (E402 осознанно).
 from app.auth.domain.value_objects import AuthConfigSnapshot  # noqa: E402
+from app.auth.infra.access_token_signer import get_access_token_signer  # noqa: E402
 from app.shared.infra.crypto import get_fernet_secret_cipher  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
+from app.shared.infra.jwt import AccessTokenClaims  # noqa: E402
 from tests.builders import (  # noqa: E402
     LONDON_POINT,
     MOSCOW_POINT,
@@ -66,10 +70,12 @@ from tests.builders import (  # noqa: E402
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxBrowserMessageRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeBackofficeUnitOfWork,
+    FakeBrowserChannelTransport,
     FakeChallengeRepository,
     FakeCitiesClient,
     FakeCityRepository,
@@ -84,7 +90,7 @@ from tests.fakes import (  # noqa: E402
     FakeUserCredentialsRepository,
     FakeUserRepository,
     FakeUsersClient,
-    FakeUsersOutboxRepository,
+    FakeUsersOutboxEventRepository,
     FakeUserUnitOfWork,
 )
 
@@ -190,8 +196,13 @@ def fake_auth_config_repository(auth_config_snapshot: AuthConfigSnapshot) -> Fak
 
 
 @pytest.fixture
-def fake_auth_outbox_repository() -> FakeAuthOutboxRepository:
-    return FakeAuthOutboxRepository()
+def fake_auth_outbox_event_repository() -> FakeAuthOutboxEventRepository:
+    return FakeAuthOutboxEventRepository()
+
+
+@pytest.fixture
+def fake_auth_outbox_browser_message_repository() -> FakeAuthOutboxBrowserMessageRepository:
+    return FakeAuthOutboxBrowserMessageRepository()
 
 
 @pytest.fixture
@@ -201,7 +212,8 @@ def fake_auth_uow(
     fake_refresh_token_repository: FakeRefreshTokenRepository,
     fake_challenge_repository: FakeChallengeRepository,
     fake_auth_config_repository: FakeAuthConfigRepository,
-    fake_auth_outbox_repository: FakeAuthOutboxRepository,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
+    fake_auth_outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
 ) -> FakeAuthUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id/.challenges).
@@ -211,7 +223,8 @@ def fake_auth_uow(
         refresh_token_repository=fake_refresh_token_repository,
         challenge_repository=fake_challenge_repository,
         auth_config_repository=fake_auth_config_repository,
-        outbox_repository=fake_auth_outbox_repository,
+        outbox_event_repository=fake_auth_outbox_event_repository,
+        outbox_browser_message_repository=fake_auth_outbox_browser_message_repository,
     )
 
 
@@ -226,20 +239,20 @@ def fake_user_repository() -> FakeUserRepository:
 
 
 @pytest.fixture
-def fake_users_outbox_repository() -> FakeUsersOutboxRepository:
-    return FakeUsersOutboxRepository()
+def fake_users_outbox_event_repository() -> FakeUsersOutboxEventRepository:
+    return FakeUsersOutboxEventRepository()
 
 
 @pytest.fixture
 def fake_user_uow(
     fake_user_repository: FakeUserRepository,
-    fake_users_outbox_repository: FakeUsersOutboxRepository,
+    fake_users_outbox_event_repository: FakeUsersOutboxEventRepository,
 ) -> FakeUserUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id).
     return FakeUserUnitOfWork(
         user_repository=fake_user_repository,
-        outbox_repository=fake_users_outbox_repository,
+        outbox_event_repository=fake_users_outbox_event_repository,
     )
 
 
@@ -311,3 +324,39 @@ def fake_journey_uow(fake_journey_repository: FakeJourneyRepository) -> FakeJour
     # Репозиторий — отдельная фикстура того же инстанса: тест сидит/ассертит его состояние
     # по конкретному типу (на uow он под port-типом, без .journeys).
     return FakeJourneyUnitOfWork(fake_journey_repository)
+
+
+@pytest.fixture
+def mint_access_token() -> Callable[..., str]:
+    """
+    Фабрика валидных access-токенов через реальный ``get_access_token_signer()``.
+
+    Токен подписывается закрытым ключом из ``settings``, а приложение и Centrifugo проверяют его
+    открытым ключом оттуда же, поэтому токен проходит настоящую проверку без override'а.
+    """
+    access_token_signer = get_access_token_signer()
+
+    def _mint(
+        *,
+        user_id: UUID,
+        role: str = "user",
+        plan: str = "free",
+        permissions: frozenset[str] = frozenset(),
+        email_verified: bool = False,
+    ) -> str:
+        return access_token_signer.sign_access_token(
+            AccessTokenClaims(
+                user_id=user_id,
+                role=role,
+                plan=plan,
+                permissions=permissions,
+                email_verified=email_verified,
+            ),
+        )
+
+    return _mint
+
+
+@pytest.fixture
+def fake_browser_channel_transport() -> FakeBrowserChannelTransport:
+    return FakeBrowserChannelTransport()

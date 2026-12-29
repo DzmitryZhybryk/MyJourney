@@ -12,6 +12,7 @@
                                                   └─ /*     ▶ frontend:8080 (nginx + SPA)
                      app/worker ▶ myjourney_pg (Postgres, НЕ виден снаружи)
                      myjourney_events ▶ myjourney_pg + kafka:9092 (брокер событий, НЕ виден снаружи)
+                     myjourney_browser_messages ▶ myjourney_pg + centrifugo:8000 (HTTP API)
                      myjourney_pg_backup ▶ pg_dump по расписанию
                      loki/alloy/grafana — логирование (наружу не публикуется)
 ```
@@ -30,14 +31,16 @@
 - **`myjourney_events`** отправляет события доменов в Kafka и читает их; больше к Kafka не подключается никто. Лежит
   он или Kafka — сайт работает, отстаёт только список аккаунтов в админке, и после запуска он догоняет сам. Что делать
   с событиями, которые не обработались, — раздел 10.
+- **`myjourney_browser_messages`** отправляет сообщения открытым вкладкам через HTTP API Centrifugo. Лежит он или
+  Centrifugo — сайт работает, но открытая вкладка узнаёт о смене роли не сразу. Kafka ему не нужна.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
-- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker/events.
+- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker/events/browser_messages.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
 
 ## Предпосылки
 
-- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + events + frontend + loki + alloy +
-  grafana + caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
+- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + events + browser_messages + frontend +
+  loki + alloy + grafana + caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
   `ops/docker-compose.base.yaml`).
 - **Домен** с возможностью править DNS.
 - Аккаунт **Resend** для отправки email (верификация домена-отправителя).
@@ -313,12 +316,12 @@ docker exec -i myjourney_pg sh -c \
 
 # события, которые дамп считает отправленными, уйдут в новые топики ещё раз; повтор безвреден
 docker exec myjourney_pg sh -c \
-  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE auth.outbox SET sent_at = NULL; UPDATE users.outbox SET sent_at = NULL"'
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE auth.outbox_events SET sent_at = NULL; UPDATE users.outbox_events SET sent_at = NULL"'
 
 make prod-up
 ```
 
-В новых топиках будут только события последней недели: старше `outbox` не хранит. Списку аккаунтов этого достаточно, он
+В новых топиках будут только события последней недели: старше `outbox_events` не хранит. Списку аккаунтов этого достаточно, он
 сам лежит в дампе; новый подписчик, который читает топик с начала, остальных аккаунтов в нём не найдёт.
 
 > ⚠️ Дампы лежат на диске сервера — это защита от логической порчи, **не от гибели диска**.

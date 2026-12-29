@@ -2,12 +2,12 @@ from typing import Protocol
 
 from app.auth.domain.entities import UserCredentialsEntity
 
-__all__ = ["AuthOutboxRepositoryPort"]
+__all__ = ["AuthOutboxEventRepositoryPort"]
 
 
-class AuthOutboxRepositoryPort(Protocol):
+class AuthOutboxEventRepositoryPort(Protocol):
     """
-    Контракт outbox auth: запись событий для других модулей, по методу на событие.
+    Контракт записи событий auth для других модулей, по методу на событие.
 
     Use case передаёт сущность, а не событие: снимок для подписчиков собирается в одном месте, и путь,
     меняющий сущность, не может записать его неполным.

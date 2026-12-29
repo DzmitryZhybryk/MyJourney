@@ -1,12 +1,13 @@
 """
 Переиспользуемые in-memory фейки, модуль на владельца порта: домен (``auth``, ``backoffice``, ``geo``,
-``journeys``, ``media``, ``users``) или shared-вертикаль (``centrifugo``, ``crypto``, ``di``, ``email``,
+``journeys``, ``media``, ``users``) или shared-вертикаль (``centrifugo``, ``crypto``, ``db``, ``di``, ``email``,
 ``kafka``, ``procrastinate``). ``session`` — деталь самих фейков: сессия с откатом, общая для UoW, шины и outbox.
 """
 
 from tests.fakes.auth import (
     FakeAuthConfigRepository,
-    FakeAuthOutboxRepository,
+    FakeAuthOutboxBrowserMessageRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
@@ -18,6 +19,7 @@ from tests.fakes.auth import (
 from tests.fakes.backoffice import AccountsPageQuery, FakeAccountRepository, FakeBackofficeUnitOfWork
 from tests.fakes.centrifugo import FakeBrowserChannelTransport
 from tests.fakes.crypto import FakeSaltedHasher
+from tests.fakes.db import FakeFailingSessionMaker, FakeSilentSessionMaker
 from tests.fakes.di import FakeComponent
 from tests.fakes.email import FakeEmailTransport
 from tests.fakes.geo import FakeCityRepository, FakeGeoUnitOfWork
@@ -25,14 +27,15 @@ from tests.fakes.journeys import FakeCitiesClient, FakeJourneyRepository, FakeJo
 from tests.fakes.kafka import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
 from tests.fakes.media import FakeMediaConfigRepository, FakeMediaUnitOfWork, FakeS3ResponseStream
 from tests.fakes.procrastinate import DeferredTask, FakeSessionBoundTaskBus, FakeTaskBus
-from tests.fakes.users import FakeUserRepository, FakeUsersOutboxRepository, FakeUserUnitOfWork
+from tests.fakes.users import FakeUserRepository, FakeUsersOutboxEventRepository, FakeUserUnitOfWork
 
 __all__ = [
     "AccountsPageQuery",
     "DeferredTask",
     "FakeAccountRepository",
     "FakeAuthConfigRepository",
-    "FakeAuthOutboxRepository",
+    "FakeAuthOutboxBrowserMessageRepository",
+    "FakeAuthOutboxEventRepository",
     "FakeAuthSessionRepository",
     "FakeAuthUnitOfWork",
     "FakeBackofficeUnitOfWork",
@@ -43,6 +46,7 @@ __all__ = [
     "FakeComponent",
     "FakeEmailTransport",
     "FakeEmailVerificationService",
+    "FakeFailingSessionMaker",
     "FakeGeoUnitOfWork",
     "FakeJourneyRepository",
     "FakeJourneyUnitOfWork",
@@ -56,11 +60,12 @@ __all__ = [
     "FakeS3ResponseStream",
     "FakeSaltedHasher",
     "FakeSessionBoundTaskBus",
+    "FakeSilentSessionMaker",
     "FakeTaskBus",
     "FakeUserCredentialsRepository",
     "FakeUserRepository",
     "FakeUserUnitOfWork",
     "FakeUsersClient",
-    "FakeUsersOutboxRepository",
+    "FakeUsersOutboxEventRepository",
     "MovementConnectionQuery",
 ]

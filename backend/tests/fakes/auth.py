@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.application.ports.auth_session_repository import AuthSessionRepositoryPort
 from app.auth.application.ports.challenge_repository import ChallengeRepositoryPort
-from app.auth.application.ports.outbox_repository import AuthOutboxRepositoryPort
+from app.auth.application.ports.outbox_browser_message_repository import AuthOutboxBrowserMessageRepositoryPort
+from app.auth.application.ports.outbox_event_repository import AuthOutboxEventRepositoryPort
 from app.auth.application.ports.refresh_token_repository import RefreshTokenRepositoryPort
 from app.auth.application.ports.unit_of_work import AuthUnitOfWorkPort
 from app.auth.application.ports.user_credentials_repository import UserCredentialsRepositoryPort
@@ -207,7 +208,7 @@ class FakeAuthConfigRepository(AuthConfigRepositoryPort):
         self.versions[auth_config_entity.version] = auth_config_entity
 
 
-class FakeAuthOutboxRepository(AuthOutboxRepositoryPort):
+class FakeAuthOutboxEventRepository(AuthOutboxEventRepositoryPort):
     """
     Фейк outbox: копия учётной записи на каждое событие, в порядке записи.
 
@@ -225,6 +226,23 @@ class FakeAuthOutboxRepository(AuthOutboxRepositoryPort):
             self.session.on_rollback(lambda: self.changed_accounts.remove(changed_account))
 
 
+class FakeAuthOutboxBrowserMessageRepository(AuthOutboxBrowserMessageRepositoryPort):
+    """
+    Фейк outbox сообщений браузеру: получатель каждого сигнала «токен устарел», в порядке записи.
+
+    Сессию ставит UoW: сигнал, записанный в ней без последующего ``commit``, исчезает при ``rollback``.
+    """
+
+    def __init__(self) -> None:
+        self.token_stale_user_ids: list[UUID] = []
+        self.session: FakeSession | None = None
+
+    async def insert_token_stale(self, user_id: UUID) -> None:
+        self.token_stale_user_ids.append(user_id)
+        if self.session is not None:
+            self.session.on_rollback(lambda: self.token_stale_user_ids.remove(user_id))
+
+
 class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     """
     In-memory UoW.
@@ -232,7 +250,7 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
     Репозитории передаются снаружи (фикстуры держат те же инстансы, чтобы тест
     мог проверять их состояние), ``commit``/``flush`` — ``AsyncMock``
     (``commit_mock``/``flush_mock``) для проверки факта фиксации/сброса,
-    ``session`` — ``FakeSession``: на выходе из ``transaction`` задачи и события, поставленные
+    ``session`` — ``FakeSession``: на выходе из ``transaction`` задачи, события и сообщения браузеру, поставленные
     в ней после последнего ``commit``, пропадают, как в бою. Записи остальных репозиториев не откатываются:
     rollback реальной сессии проверяется в integration. Порядок INSERT'ов на
     ``flush`` (FK-зависимости) виден только на реальном стеке: e2e входа и регистрации.
@@ -246,7 +264,8 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         refresh_token_repository: RefreshTokenRepositoryPort,
         challenge_repository: ChallengeRepositoryPort,
         auth_config_repository: AuthConfigRepositoryPort,
-        outbox_repository: FakeAuthOutboxRepository,
+        outbox_event_repository: FakeAuthOutboxEventRepository,
+        outbox_browser_message_repository: FakeAuthOutboxBrowserMessageRepository,
     ) -> None:
         self.user_credentials_repository = user_credentials_repository
         self.auth_session_repository = auth_session_repository
@@ -256,8 +275,10 @@ class FakeAuthUnitOfWork(AuthUnitOfWorkPort):
         self.commit_mock = AsyncMock()
         self.flush_mock = AsyncMock()
         self._session = FakeSession()
-        outbox_repository.session = self._session
-        self.outbox_repository = outbox_repository
+        outbox_event_repository.session = self._session
+        self.outbox_event_repository = outbox_event_repository
+        outbox_browser_message_repository.session = self._session
+        self.outbox_browser_message_repository = outbox_browser_message_repository
 
     @property
     def session(self) -> AsyncSession:

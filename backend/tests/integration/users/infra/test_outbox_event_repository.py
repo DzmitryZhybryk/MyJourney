@@ -24,7 +24,7 @@ async def test_insert_profile_changed_writes_every_field_to_payload(
     async with session_factory() as session:
         uow = UserUnitOfWork(session)
         async with uow.transaction():
-            await uow.outbox_repository.insert_profile_changed(user_entity)
+            await uow.outbox_event_repository.insert_profile_changed(user_entity)
             await uow.commit()
 
     async with session_factory() as reader:

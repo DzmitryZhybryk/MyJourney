@@ -40,20 +40,6 @@ def fake_kafka_producer(fake_kafka_broker: FakeKafkaBroker) -> FakeKafkaProducer
 
 
 @pytest.fixture
-def recorded_pauses(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """Длины пауз, которые выдержал код; сами паузы не ждём."""
-    pauses: list[float] = []
-    original_sleep = asyncio.sleep
-
-    async def _sleep(delay: float) -> None:
-        pauses.append(delay)
-        await original_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", _sleep)
-    return pauses
-
-
-@pytest.fixture
 def make_group_consumer(
     kafka_settings: KafkaSettings,
     fake_kafka_producer: FakeKafkaProducer,

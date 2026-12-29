@@ -36,6 +36,7 @@ from app.journeys.domain.value_objects import GeoPoint
 from app.media.domain.entities import MediaConfigEntity
 from app.media.domain.enums import ImageFormatEnum, VideoFormatEnum
 from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
+from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
 from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
@@ -320,6 +321,15 @@ def make_outbox_event[ModelT: BaseOutboxEventModel](
         created_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
         sent_at=sent_at,
     )
+
+
+def make_outbox_browser_message[ModelT: BaseOutboxBrowserMessageModel](
+    *,
+    model: type[ModelT],
+    channel: str,
+    expires_at: dt.datetime | None = None,
+) -> ModelT:
+    return model(channel=channel, data={"type": "test.something_changed"}, expires_at=expires_at)
 
 
 def make_consumer_record(

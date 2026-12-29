@@ -176,18 +176,18 @@ test-integration: ## Backend integration (testcontainers → Docker-демон)
 # Поднимает одноразовый e2e-стек (tmpfs-Postgres, дев-база не трогается), гоняет Playwright и сносит
 # всё начисто. Защитный `down` ПЕРЕД `up` подчищает хвосты прерванного прошлого прогона (Ctrl-C до
 # teardown'а). Финальный `down` выполняется всегда (даже при падении тестов), exit-код — от тестов.
-# `--wait frontend myjourney_worker myjourney_events` (а не голый `--wait`) ждёт healthcheck фронта по
-# цепочке и не спотыкается о штатный выход one-shot'а migrate. worker и events названы явно: от них никто
-# не зависит, по цепочке они не поднимутся.
+# `--wait frontend myjourney_worker …` (а не голый `--wait`) ждёт healthcheck фронта по цепочке и не
+# спотыкается о штатный выход one-shot'а migrate. Фоновые процессы названы явно: от них никто не зависит,
+# по цепочке они не поднимутся.
 test-e2e: ## Frontend e2e (Playwright; сам собирает образы, поднимает одноразовый стек и полностью сносит его после — docker compose up НЕ нужен)
 	@echo "${GREEN}INFO :  ${AZURE}Up ephemeral e2e stack (${PURPLE}ops/docker-compose.e2e.yaml${AZURE})${RESET}"
 	@$(COMPOSE_E2E) down -v --remove-orphans 2>/dev/null || true
-	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_worker myjourney_events && \
+	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_worker myjourney_events myjourney_browser_messages && \
 	   E2E_BASE_URL=http://localhost:5273 E2E_HAS_ADMIN=1 $(MAKE) -C frontend test-e2e; }; \
 	status=$$?; \
 	if [ $$status -ne 0 ]; then \
 		echo "${GREEN}INFO :  ${AZURE}e2e failed (exit $$status) — tail логов сервисов перед сносом${RESET}"; \
-		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_worker kafka myjourney_events app centrifugo frontend 2>/dev/null || true; \
+		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_worker kafka myjourney_events myjourney_browser_messages app centrifugo frontend 2>/dev/null || true; \
 	fi; \
 	echo "${GREEN}INFO :  ${AZURE}Tearing down ephemeral e2e stack (containers + network + volumes)${RESET}"; \
 	$(COMPOSE_E2E) down -v --remove-orphans; \

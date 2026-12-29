@@ -12,7 +12,7 @@ import sys
 
 from aiokafka import AIOKafkaProducer
 
-from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_MODELS
+from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_MODELS
 from app.shared.enums import AppEnvEnum
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
@@ -22,7 +22,7 @@ from app.shared.infra.kafka.admin import ensure_topics
 from app.shared.infra.kafka.component import KafkaProducerComponent
 from app.shared.infra.kafka.consumer import KafkaGroupConsumer
 from app.shared.infra.kafka.dead_letters import report_parked_messages
-from app.shared.infra.kafka.outbox_sender import OutboxSender
+from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
 from app.shared.logging import configure_logging, get_logger
 from app.shared.settings import settings
 
@@ -55,12 +55,12 @@ async def run_event_worker() -> None:  # pragma: no cover — entry-point обв
         components: list[BaseComponent] = [SqlAlchemyComponent(settings), KafkaProducerComponent(settings)]
         async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
             outbox_senders = [
-                OutboxSender(
+                OutboxEventSender(
                     session_maker=registry.get(SessionMaker),
                     producer=registry.get(AIOKafkaProducer),
                     outbox_model=outbox_model,
                 )
-                for outbox_model in OUTBOX_MODELS
+                for outbox_model in OUTBOX_EVENT_MODELS
             ]
             group_consumers = [
                 KafkaGroupConsumer(

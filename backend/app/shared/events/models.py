@@ -11,22 +11,22 @@ from app.shared.types import DictStrAny
 
 class BaseOutboxEventModel(BaseDBModel):
     """
-    База таблицы outbox домена: событие, записанное в одной транзакции с изменением, о котором оно сообщает.
+    База таблицы событий домена: событие, записанное в одной транзакции с изменением, о котором оно сообщает.
 
     Строку отправляет отдельный процесс и ставит ей ``sent_at``, когда брокер подтвердил запись. ``id`` выдаёт
     база, а не код: по нему строки отправляются, и порядок не должен зависеть от часов процесса. Отправленная
     строка хранится для отладки, потом её удаляет чистка.
 
     Индексы:
-        ix_outbox_unsent: отправка раз в секунду берёт первые неотправленные строки по ``id``. Частичный:
+        ix_outbox_events_unsent: отправка раз в секунду берёт первые неотправленные строки по ``id``. Частичный:
             неотправленных строк единицы, отправленных — все остальные. Чистка отправленных по ``sent_at`` им не
             пользуется, она читает таблицу целиком раз в сутки.
     """
 
     __abstract__ = True
-    __tablename__ = "outbox"
+    __tablename__ = "outbox_events"
 
-    UNSENT_INDEX_NAME: Final[str] = "ix_outbox_unsent"
+    UNSENT_INDEX_NAME: Final[str] = "ix_outbox_events_unsent"
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(always=True), primary_key=True)
     event_name: Mapped[str] = mapped_column(sa.Text)

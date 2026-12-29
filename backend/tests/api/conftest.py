@@ -1,7 +1,6 @@
 import datetime as dt
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Final
-from uuid import UUID
 
 import pytest
 from fastapi import APIRouter
@@ -14,7 +13,6 @@ from app.main import create_app, create_default_app
 from app.shared.exceptions.handlers import register_exception_handlers
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.infra.fastapi.app import BFastAPI
-from app.shared.infra.jwt import AccessTokenClaims
 from app.shared.types import DictStrAny
 from tests.builders import make_auth_session
 
@@ -107,37 +105,6 @@ def find_set_cookie() -> Callable[..., str | None]:
 def past() -> dt.datetime:
     """Фиксированная дата в прошлом для просроченных/отозванных сущностей в api-сценариях."""
     return dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
-
-
-@pytest.fixture
-def mint_access_token() -> Callable[..., str]:
-    """
-    Фабрика валидных access-токенов через реальный ``get_access_token_signer()``.
-
-    Токен подписывается закрытым ключом из ``settings``, а приложение проверяет его открытым ключом
-    оттуда же, поэтому Bearer проходит настоящий ``current_user_id_dependency`` без override'а.
-    """
-    access_token_signer = get_access_token_signer()
-
-    def _mint(
-        *,
-        user_id: UUID,
-        role: str = "user",
-        plan: str = "free",
-        permissions: frozenset[str] = frozenset(),
-        email_verified: bool = False,
-    ) -> str:
-        return access_token_signer.sign_access_token(
-            AccessTokenClaims(
-                user_id=user_id,
-                role=role,
-                plan=plan,
-                permissions=permissions,
-                email_verified=email_verified,
-            ),
-        )
-
-    return _mint
 
 
 @pytest.fixture

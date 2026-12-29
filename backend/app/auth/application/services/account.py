@@ -10,7 +10,6 @@ from app.auth.application.schemas.results import (
     GetCurrentAccountResult,
     UpdateAccountRoleResult,
 )
-from app.auth.application.schemas.signals import AuthSignalTypeEnum, TokenStaleSignal
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.permissions import expand_permissions
 from app.auth.domain.role_transitions import ROLE_TRANSITIONS
@@ -20,21 +19,14 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
-from app.shared.infra.centrifugo import BrowserChannelPublisherPort, PersonalSignal
 from app.shared.infra.jwt import PermissionEnum, PermissionRequiredError
 
 
 class AccountService:
     """Учётная запись: то, по чему пользователь входит в систему."""
 
-    def __init__(
-        self,
-        *,
-        uow: AuthUnitOfWorkPort,
-        browser_channel_publisher: BrowserChannelPublisherPort,
-    ) -> None:
+    def __init__(self, uow: AuthUnitOfWorkPort) -> None:
         self._uow = uow
-        self._browser_channel_publisher = browser_channel_publisher
 
     async def get_current_account(self, user_id: UUID) -> GetCurrentAccountResult:
         """
@@ -201,10 +193,8 @@ class AccountService:
             await self._uow.user_credentials_repository.update_user_credentials_by_user_id(
                 target_account_credentials_entity,
             )
-            await self._uow.outbox_repository.insert_account_changed(target_account_credentials_entity)
-            await self._browser_channel_publisher.bind_to(self._uow.session).publish(
-                PersonalSignal(user_id=account_id, signal=TokenStaleSignal(type=AuthSignalTypeEnum.TOKEN_STALE)),
-            )
+            await self._uow.outbox_event_repository.insert_account_changed(target_account_credentials_entity)
+            await self._uow.outbox_browser_message_repository.insert_token_stale(account_id)
             await self._uow.commit()
 
         return UpdateAccountRoleResult(

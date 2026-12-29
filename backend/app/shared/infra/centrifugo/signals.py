@@ -1,10 +1,6 @@
-from dataclasses import dataclass
 from enum import StrEnum
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-
-from app.shared.infra.centrifugo.ports import Publication
 
 
 class Signal(BaseModel):
@@ -20,19 +16,3 @@ class Signal(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: StrEnum
-
-
-@dataclass(frozen=True, slots=True)
-class PersonalSignal(Publication):
-    """Сигнал во все открытые вкладки пользователя: на его канал подписывается только соединение этого пользователя."""
-
-    user_id: UUID
-    signal: Signal
-
-    @property
-    def channel(self) -> str:
-        return f"signals:#{self.user_id}"
-
-    @property
-    def data(self) -> Signal:
-        return self.signal
