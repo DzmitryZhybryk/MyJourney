@@ -1,5 +1,5 @@
 from app.auth.infra.models.base import AuthBaseDBModel
-from app.shared.events.models import BaseOutboxEventModel
+from app.shared.outbox.events.models import BaseOutboxEventModel
 
 
 class AuthOutboxEvent(BaseOutboxEventModel, AuthBaseDBModel):

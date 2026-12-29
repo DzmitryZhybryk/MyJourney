@@ -15,6 +15,7 @@ import pytest
 # tests/unit/shared/<этот файл> → backend/
 _TACH_TOML: Final[Path] = Path(__file__).resolve().parents[3] / "tach.toml"
 _SHARED: Final[str] = "app.shared"
+_OUTBOX: Final[str] = "app.shared.outbox"
 _DEVTOOLS: Final[str] = "devtools"
 
 _OWN_DOMAIN_TARGETS: Final[dict[str, frozenset[str]]] = {
@@ -52,11 +53,17 @@ def _is_allowed(*, source: str, target: str) -> bool:
     if target == _SHARED:
         return True
 
+    if source == _OUTBOX:
+        return False
+
     target_domain, target_layer = _split_domain_layer(target)
     if source == _DEVTOOLS:
         return target_layer in _DEVTOOLS_TARGETS
 
     source_domain, source_layer = _split_domain_layer(source)
+    if target == _OUTBOX:
+        return source_layer == "infra"
+
     if source_domain == target_domain:
         return target_layer in _OWN_DOMAIN_TARGETS[source_layer]
 
@@ -78,7 +85,12 @@ def test_tach_edge_declared_in_toml_follows_layer_rules(source: str, target: str
         ("app.media.infra", "app.users.infra"),
         ("app.journeys.infra", "app.geo.presentation"),
         ("app.shared", "app.media.domain"),
+        ("app.shared", "app.shared.outbox"),
+        ("app.shared.outbox", "app.auth.infra"),
+        ("app.auth.application", "app.shared.outbox"),
+        ("app.auth.presentation", "app.shared.outbox"),
         ("devtools", "app.geo.presentation"),
+        ("devtools", "app.shared.outbox"),
     ],
 )
 def test_tach_edge_breaking_layer_rules_is_rejected(source: str, target: str) -> None:

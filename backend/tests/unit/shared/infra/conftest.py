@@ -3,7 +3,6 @@
 подменяется конструктор ``httpx.AsyncClient``.
 """
 
-import asyncio
 from collections.abc import Callable
 
 import httpx
@@ -30,24 +29,3 @@ def install_mock_transport(monkeypatch: pytest.MonkeyPatch) -> InstallTransport:
         monkeypatch.setattr(httpx, "AsyncClient", patched)
 
     return _install
-
-
-@pytest.fixture
-def recorded_pauses(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """Длины пауз, которые выдержал код; сами паузы не ждём."""
-    pauses: list[float] = []
-    original_sleep = asyncio.sleep
-
-    async def _sleep(delay: float) -> None:
-        pauses.append(delay)
-        await original_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", _sleep)
-    return pauses
-
-
-@pytest.fixture
-def shortened_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Предел ``asyncio.timeout`` наступает в тысячу раз раньше: секунды кода — миллисекунды теста."""
-    original_timeout = asyncio.timeout
-    monkeypatch.setattr(asyncio, "timeout", lambda seconds: original_timeout(seconds / 1000))

@@ -91,7 +91,7 @@
 ## An event is written only through the outbox repository of the domain's unit of work, which builds it from the entity
 - One `<Domain>OutboxEventRepositoryPort` per domain, one method per event taking the entity
   (`uow.outbox_event_repository.insert_account_changed`). A use case never builds an event; `application` and `domain`
-  do not import `app.shared.events`.
+  import neither `app.shared.events` nor `app.shared.outbox`.
 - Why: every path that changes an aggregate publishes the same snapshot. Copies built in each use case drift: a
   field with a default added to one copy, the other publishes the default under a newer version and the
   subscriber overwrites the right value. The contract also stays out of `application`.
@@ -120,6 +120,19 @@
 - Rejected: a delivery service or `notifications` sending on behalf of other domains — after the split a gateway
   and a point of failure in front of Centrifugo, with an outbox still needed in every caller.
 - Source: PR #301, 2026-12-22; PR #325, 2026-12-24; signals through the outbox (#113), 2026-12-28
+
+## What leaves through a domain's outbox table lives in `shared/outbox/`; of the domains only `infra` imports it
+- `events/` and `browser_messages/`, each with the base model, the repository and the sender. It is a tach module of
+  its own: it uses the verticals in `shared/infra/`, and none of them imports it. Email and tasks stay out.
+- Why: the two outboxes are one mechanism. Spread over four packages, two of which imported each other, neither the
+  mechanism nor its direction of dependency was visible, and nothing stopped a new import back.
+- Rejected: `transport/` holding Kafka and Centrifugo — the name fits email too, Kafka stores and rereads events rather
+  than only delivering them, and `Transport` already names ports.
+- Rejected: `messaging/` — too broad: email, notifications, chat.
+- Rejected: `kafka/` and `centrifugo/` inside `outbox/` — most of `kafka/` is about reading, and a message can go to
+  Centrifugo past the table.
+- Rejected: two packages named `events`, one for the contracts and one for the sending — they get confused.
+- Source: PR #331, 2026-12-28
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's

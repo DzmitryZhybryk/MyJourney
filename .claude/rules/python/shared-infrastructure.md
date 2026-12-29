@@ -9,7 +9,7 @@ paths:
 `shared/` is sliced by **vertical**: each technical integration is a self-contained package.
 Before writing DB access, an HTTP client, email, background tasks, events between modules, JWT,
 hashing, pagination, manual ordering, logging, tracing, an exception base, operator-edited config
-(`versioned_config/`) or a message to the browser (`browser_messages/`), reuse what is there.
+(`versioned_config/`) or a message to the browser, reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
   a pool-owning component to copy from — `infra/db/postgres/component.py`.
@@ -24,6 +24,9 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 - Manual row order (`fractional_index/`): the domain supplies only a frozen scope dataclass and the
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
+- `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
+  with its model, repository and sender. Email and tasks do not go there. Only a domain's `infra` imports it;
+  a vertical in `infra/` never does.
 - A domain repository subclasses `BaseDBRepository`; an external API client subclasses
   `BaseHTTPClient`.
 - A stateless object is a `@cache` factory `get_<name>()` next to its class; a presentation

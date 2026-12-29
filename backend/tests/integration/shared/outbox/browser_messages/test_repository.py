@@ -5,7 +5,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.infra.models import AuthOutboxBrowserMessage
-from app.shared.browser_messages.repository import OutboxBrowserMessageRepository
+from app.shared.outbox.browser_messages.repository import OutboxBrowserMessageRepository
 from tests.builders import make_outbox_browser_message
 
 

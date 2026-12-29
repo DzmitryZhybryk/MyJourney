@@ -19,10 +19,10 @@ from structlog.testing import capture_logs
 from app.auth.infra.models import AuthOutboxBrowserMessage
 from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
-from app.shared.infra.centrifugo.outbox_browser_message_sender import OutboxBrowserMessageSender
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
+from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
 from app.shared.types import DictStrAny
 from tests.builders import THRESHOLD_MARGIN, make_database_unavailable_error, make_outbox_browser_message
 from tests.fakes import FakeBrowserChannelTransport

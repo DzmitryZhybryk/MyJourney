@@ -13,12 +13,12 @@ from app.composition.browser_messages import OUTBOX_BROWSER_MESSAGE_MODELS
 from app.shared.enums import AppEnvEnum
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.centrifugo.component import CentrifugoComponent
-from app.shared.infra.centrifugo.outbox_browser_message_sender import OutboxBrowserMessageSender
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.logging import configure_logging, get_logger
+from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
 from app.shared.settings import settings
 
 logger = get_logger(__name__)

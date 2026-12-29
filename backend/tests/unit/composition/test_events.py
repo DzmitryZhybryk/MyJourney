@@ -9,8 +9,8 @@ from types import ModuleType
 
 from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_MODELS
 from app.shared.events import IntegrationEvent
-from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.kafka import KafkaTopic
+from app.shared.outbox.events.models import BaseOutboxEventModel
 
 
 def test_consumer_groups_include_every_event_handler(

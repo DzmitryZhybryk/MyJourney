@@ -29,6 +29,8 @@ Presentation-схемы отделены от application-DTO, чтобы не �
 
 `backend/app/shared/` нарезана **по вертикалям-интеграциям** (postgres, procrastinate, kafka, centrifugo, email, http, jwt, crypto, di, logging, telemetry) — каждая интеграция самодостаточный пакет с lifecycle-компонентом, клиентами и протоколами. Состав вертикали — её `__init__.py`; критерий «Component+Registry vs `@cache`-factory» — в `.claude/rules/python/component-lifecycle.md`, правила работы с `shared/` — в `.claude/rules/python/shared-infrastructure.md`.
 
+Отдельно от вертикалей лежит `shared/outbox/` — как сообщение уходит из домена через таблицу в его базе: `events/` для других доменов, `browser_messages/` для вкладок браузера. В каждой папке базовая модель таблицы, репозиторий и отправитель. Outbox пользуется вертикалями, а они о нём не знают; из доменов его импортирует только `infra`. За этим следит `tach`.
+
 ## События между доменами
 
 Домен сообщает другим о своём изменении событием, не зная, кто его читает: `auth` — `AccountChangedEvent`, `users` — `ProfileChangedEvent`, `backoffice` собирает из них список аккаунтов для админки.

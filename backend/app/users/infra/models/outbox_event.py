@@ -1,4 +1,4 @@
-from app.shared.events.models import BaseOutboxEventModel
+from app.shared.outbox.events.models import BaseOutboxEventModel
 from app.users.infra.models.base import UsersBaseDBModel
 
 

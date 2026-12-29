@@ -7,13 +7,13 @@ from typing import NoReturn
 import sqlalchemy as sa
 from sqlalchemy.exc import OperationalError
 
-from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
-from app.shared.browser_messages.repository import OutboxBrowserMessageRepository
-from app.shared.infra.centrifugo.ports import BrowserChannelTransportPort
+from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
 from app.shared.logging import get_logger
+from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
+from app.shared.outbox.browser_messages.repository import OutboxBrowserMessageRepository
 
 logger = get_logger(__name__)
 

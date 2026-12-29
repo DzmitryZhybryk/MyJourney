@@ -1,9 +1,53 @@
+"""
+Читатель Kafka и возврат отложенных сами создают клиентов aiokafka и не дают их подставить, поэтому подменяются имена
+классов в их модулях.
+"""
+
+import asyncio
 from collections.abc import Callable
+from functools import partial
 from types import ModuleType
 
 import pytest
 
 from app.shared.infra.centrifugo import Signal
+from app.shared.infra.kafka import consumer, dead_letters
+from tests.fakes import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
+
+
+@pytest.fixture
+def recorded_pauses(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Длины пауз, которые выдержал код; сами паузы не ждём."""
+    pauses: list[float] = []
+    original_sleep = asyncio.sleep
+
+    async def _sleep(delay: float) -> None:
+        pauses.append(delay)
+        await original_sleep(0)
+
+    monkeypatch.setattr(asyncio, "sleep", _sleep)
+    return pauses
+
+
+@pytest.fixture
+def shortened_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Предел ``asyncio.timeout`` наступает в тысячу раз раньше: секунды кода — миллисекунды теста."""
+    original_timeout = asyncio.timeout
+    monkeypatch.setattr(asyncio, "timeout", lambda seconds: original_timeout(seconds / 1000))
+
+
+@pytest.fixture
+def fake_kafka_broker(monkeypatch: pytest.MonkeyPatch) -> FakeKafkaBroker:
+    broker = FakeKafkaBroker()
+    monkeypatch.setattr(consumer, "AIOKafkaConsumer", partial(FakeKafkaConsumer, broker))
+    monkeypatch.setattr(dead_letters, "AIOKafkaConsumer", partial(FakeKafkaConsumer, broker))
+    monkeypatch.setattr(dead_letters, "AIOKafkaAdminClient", partial(FakeKafkaAdminClient, broker))
+    return broker
+
+
+@pytest.fixture
+def fake_kafka_producer(fake_kafka_broker: FakeKafkaBroker) -> FakeKafkaProducer:
+    return FakeKafkaProducer(fake_kafka_broker)
 
 
 @pytest.fixture(scope="module")

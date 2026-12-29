@@ -1,6 +1,6 @@
 """
-Отправку и удаление строк проверяет ``integration/shared/infra/centrifugo/test_outbox_browser_message_sender.py`` на
-настоящей базе; здесь — чем заканчивается каждый сбой прохода.
+Отправку и удаление строк проверяет ``integration/shared/outbox/browser_messages/test_outbox_browser_message_sender.py``
+на настоящей базе; здесь — чем заканчивается каждый сбой прохода.
 """
 
 import itertools
@@ -8,8 +8,8 @@ import itertools
 import pytest
 
 from app.auth.infra.models import AuthOutboxBrowserMessage
-from app.shared.infra.centrifugo.outbox_browser_message_sender import OutboxBrowserMessageSender
 from app.shared.infra.http.exceptions import ExternalAPITemporaryError
+from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
 from tests.builders import make_database_unavailable_error
 from tests.fakes import FakeBrowserChannelTransport, FakeFailingSessionMaker, FakeSilentSessionMaker
 

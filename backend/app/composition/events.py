@@ -4,8 +4,8 @@ from typing import Any, Final
 from app.auth.infra.events.published_topics import AUTH_PUBLISHED_TOPICS
 from app.auth.infra.models import AuthOutboxEvent
 from app.backoffice.infra.events.subscriptions import BACKOFFICE_SUBSCRIPTIONS
-from app.shared.events.models import BaseOutboxEventModel
 from app.shared.infra.kafka import KafkaSubscription, KafkaTopic
+from app.shared.outbox.events.models import BaseOutboxEventModel
 from app.users.infra.events.published_topics import USERS_PUBLISHED_TOPICS
 from app.users.infra.models import UsersOutboxEvent
 

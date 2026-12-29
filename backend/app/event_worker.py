@@ -22,8 +22,8 @@ from app.shared.infra.kafka.admin import ensure_topics
 from app.shared.infra.kafka.component import KafkaProducerComponent
 from app.shared.infra.kafka.consumer import KafkaGroupConsumer
 from app.shared.infra.kafka.dead_letters import report_parked_messages
-from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
 from app.shared.logging import configure_logging, get_logger
+from app.shared.outbox.events.sender import OutboxEventSender
 from app.shared.settings import settings
 
 logger = get_logger(__name__)

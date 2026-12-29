@@ -1,42 +1,22 @@
-"""
-Читатель и возврат отложенных сами создают клиентов aiokafka и не дают их подставить, поэтому подменяются имена
-классов в их модулях.
-"""
-
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
-from functools import partial
 from typing import Any
 
 import pytest
 from pydantic import SecretStr
 
 from app.shared.infra.di.registry import ComponentRegistry
-from app.shared.infra.kafka import KafkaSubscription, consumer, dead_letters
+from app.shared.infra.kafka import KafkaSubscription
 from app.shared.infra.kafka.consumer import KafkaGroupConsumer
 from app.shared.settings import KafkaSettings
 from tests.builders import KAFKA_GROUP, KAFKA_TOPIC
-from tests.fakes import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
+from tests.fakes import FakeKafkaBroker, FakeKafkaProducer
 
 
 @pytest.fixture
 def kafka_settings() -> KafkaSettings:
     return KafkaSettings(KAFKA_PASSWORD=SecretStr("test-password"))
-
-
-@pytest.fixture
-def fake_kafka_broker(monkeypatch: pytest.MonkeyPatch) -> FakeKafkaBroker:
-    broker = FakeKafkaBroker()
-    monkeypatch.setattr(consumer, "AIOKafkaConsumer", partial(FakeKafkaConsumer, broker))
-    monkeypatch.setattr(dead_letters, "AIOKafkaConsumer", partial(FakeKafkaConsumer, broker))
-    monkeypatch.setattr(dead_letters, "AIOKafkaAdminClient", partial(FakeKafkaAdminClient, broker))
-    return broker
-
-
-@pytest.fixture
-def fake_kafka_producer(fake_kafka_broker: FakeKafkaBroker) -> FakeKafkaProducer:
-    return FakeKafkaProducer(fake_kafka_broker)
 
 
 @pytest.fixture

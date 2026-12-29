@@ -1,13 +1,13 @@
 """
-Отправку и отметку событий проверяет ``integration/shared/infra/kafka/test_outbox_event_sender.py`` на настоящей базе;
-здесь — чем заканчивается каждый сбой прохода.
+Отправку и отметку событий проверяет ``integration/shared/outbox/events/test_outbox_event_sender.py`` на настоящей
+базе; здесь — чем заканчивается каждый сбой прохода.
 """
 
 import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.auth.infra.models import AuthOutboxEvent
-from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
+from app.shared.outbox.events.sender import OutboxEventSender
 from tests.builders import make_database_unavailable_error
 from tests.fakes import FakeFailingSessionMaker, FakeKafkaProducer, FakeSilentSessionMaker
 

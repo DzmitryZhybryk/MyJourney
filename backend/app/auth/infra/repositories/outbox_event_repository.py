@@ -4,7 +4,7 @@ from app.auth.application.ports.outbox_event_repository import AuthOutboxEventRe
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.events import AccountChangedEvent
-from app.shared.events.repository import OutboxEventRepository
+from app.shared.outbox.events.repository import OutboxEventRepository
 
 
 class AuthOutboxEventRepository(OutboxEventRepository[AuthOutboxEvent], AuthOutboxEventRepositoryPort):
