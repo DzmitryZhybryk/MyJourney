@@ -69,9 +69,11 @@ async def test_run_outbox_loop_non_empty_pass_continues_without_pause(recorded_p
     assert recorded_pauses == [1]
 
 
-@pytest.mark.usefixtures("shortened_timeouts")
-async def test_run_outbox_loop_silent_pass_is_interrupted_and_retried(recorded_pauses: list[float]) -> None:
-    """Проход замолчал без ошибки — он прерывается по времени и повторяется, а не висит вечно."""
+async def test_run_outbox_loop_silent_pass_is_interrupted_and_retried(
+    recorded_pauses: list[float],
+    shortened_timeouts: list[float],
+) -> None:
+    """Проход замолчал без ошибки — через минуту он прерывается и повторяется, а не висит вечно."""
     pass_numbers = itertools.count(1)
 
     async def _run_pass() -> NoReturn:
@@ -88,6 +90,7 @@ async def test_run_outbox_loop_silent_pass_is_interrupted_and_retried(recorded_p
             domain="test",
         )
 
+    assert shortened_timeouts == [60, 60]
     assert recorded_pauses == [1]
 
 

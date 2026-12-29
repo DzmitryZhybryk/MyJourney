@@ -30,10 +30,12 @@ class OutboxEventSender:
         session_maker: SessionMaker,
         producer: AIOKafkaProducer,
         outbox_model: type[BaseOutboxEventModel],
+        cleanup_interval: dt.timedelta = dt.timedelta(days=1),
     ) -> None:
         self._session_maker = session_maker
         self._producer = producer
         self._outbox_model = outbox_model
+        self._cleanup_interval = cleanup_interval
         self._last_cleanup_at: dt.datetime | None = None
 
     async def run(self) -> NoReturn:
@@ -73,7 +75,7 @@ class OutboxEventSender:
         """
         sent_count = await self._send_unsent_events()
         now = dt.datetime.now(tz=dt.UTC)
-        if self._last_cleanup_at is None or now - self._last_cleanup_at >= dt.timedelta(days=1):
+        if self._last_cleanup_at is None or now - self._last_cleanup_at >= self._cleanup_interval:
             # До удаления, а не после: иначе неудачная чистка повторялась бы каждый проход.
             self._last_cleanup_at = now
             await self._delete_expired_events()
