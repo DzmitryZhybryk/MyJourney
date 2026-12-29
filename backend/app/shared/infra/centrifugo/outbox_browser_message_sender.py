@@ -11,6 +11,7 @@ from app.shared.browser_messages.models import BaseOutboxBrowserMessageModel
 from app.shared.browser_messages.repository import OutboxBrowserMessageRepository
 from app.shared.infra.centrifugo.ports import BrowserChannelTransportPort
 from app.shared.infra.db.postgres.component import SessionMaker
+from app.shared.infra.db.postgres.uow import BaseUnitOfWork
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
 from app.shared.logging import get_logger
 
@@ -95,34 +96,39 @@ class OutboxBrowserMessageSender:
             ExternalAPIPersistentError: Сервер каналов не принимает ключ; все строки прохода остались в outbox
             OperationalError: База недоступна
         """
-        async with self._session_maker.begin() as session:
-            # Процесс может пропасть, не закрыв соединение: без предела база держала бы взятые строки часами.
-            await session.execute(sa.text("SET LOCAL idle_in_transaction_session_timeout = '70s'"))
-            outbox_repository = OutboxBrowserMessageRepository(session=session, model=self._outbox_model)
-            messages = await outbox_repository.find_browser_messages_for_update(100)
-            if not messages:
-                return 0
+        async with self._session_maker() as session:
+            uow = BaseUnitOfWork(session)
+            async with uow.transaction():
+                # Процесс может пропасть, не закрыв соединение: без предела база держала бы взятые строки часами.
+                await session.execute(sa.text("SET LOCAL idle_in_transaction_session_timeout = '70s'"))
+                outbox_repository = OutboxBrowserMessageRepository(session=session, model=self._outbox_model)
+                messages = await outbox_repository.find_browser_messages_for_update(100)
+                if not messages:
+                    return 0
 
-            now = dt.datetime.now(tz=dt.UTC)
-            live_messages = [message for message in messages if message.expires_at is None or message.expires_at > now]
-            sent_count = 0
-            for message in live_messages:
-                try:
-                    await self._transport.send(channel=message.channel, data=message.data)
-                except ExternalAPIPersistentError as exc:
-                    if exc.status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
-                        raise
+                now = dt.datetime.now(tz=dt.UTC)
+                live_messages = [
+                    message for message in messages if message.expires_at is None or message.expires_at > now
+                ]
+                sent_count = 0
+                for message in live_messages:
+                    try:
+                        await self._transport.send(channel=message.channel, data=message.data)
+                    except ExternalAPIPersistentError as exc:
+                        if exc.status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+                            raise
 
-                    logger.exception(
-                        "outbox.browser_message_rejected",
-                        domain=self._outbox_model.metadata.schema,
-                        channel=message.channel,
-                        status=exc.status,
-                    )
-                else:
-                    sent_count += 1
+                        logger.exception(
+                            "outbox.browser_message_rejected",
+                            domain=self._outbox_model.metadata.schema,
+                            channel=message.channel,
+                            status=exc.status,
+                        )
+                    else:
+                        sent_count += 1
 
-            await outbox_repository.delete_browser_messages([message.id for message in messages])
+                await outbox_repository.delete_browser_messages([message.id for message in messages])
+                await uow.commit()
 
         expired_count = len(messages) - len(live_messages)
         if expired_count:

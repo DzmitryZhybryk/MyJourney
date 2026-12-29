@@ -7,7 +7,6 @@ import datetime as dt
 import itertools
 import json
 from collections.abc import Awaitable, Callable
-from contextlib import AbstractAsyncContextManager
 
 import pytest
 import sqlalchemy as sa
@@ -18,6 +17,7 @@ from structlog.testing import capture_logs
 from app.auth.infra.models import AuthOutboxEvent
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
+from app.shared.infra.kafka.outbox_event_sender import OutboxEventSender
 from tests.builders import (
     DELETED_AT,
     KAFKA_TOPIC,
@@ -25,7 +25,7 @@ from tests.builders import (
     make_database_unavailable_error,
     make_outbox_event,
 )
-from tests.fakes import FakeKafkaBroker
+from tests.fakes import FakeKafkaBroker, FakeKafkaProducer
 
 
 async def _find_event_keys(session_factory: async_sessionmaker[AsyncSession]) -> set[str]:
@@ -109,7 +109,6 @@ async def test_run_deletes_only_events_sent_before_retention(
 
 async def test_run_failed_cleanup_is_not_repeated_on_next_pass(
     session_factory: async_sessionmaker[AsyncSession],
-    component_registry: ComponentRegistry,
     send_until_pause: Callable[..., Awaitable[None]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -118,20 +117,52 @@ async def test_run_failed_cleanup_is_not_repeated_on_next_pass(
         writer.add(make_outbox_event(model=AuthOutboxEvent, event_key="past-retention", sent_at=DELETED_AT))
         await writer.commit()
 
-    session_maker = component_registry.get(SessionMaker)
-    original_begin = session_maker.begin
-    transaction_numbers = itertools.count(1)
+    original_call = SessionMaker.__call__
+    session_numbers = itertools.count(1)
 
-    def _begin() -> AbstractAsyncContextManager[AsyncSession]:
-        # Первая транзакция — отправка, вторая — чистка.
-        if next(transaction_numbers) == 2:
+    def _open_session(session_maker: SessionMaker) -> AsyncSession:
+        # Первая сессия — отправка, вторая — чистка.
+        if next(session_numbers) == 2:
             raise make_database_unavailable_error()
 
-        return original_begin()
+        return original_call(session_maker)
 
-    monkeypatch.setattr(session_maker, "begin", _begin)
+    monkeypatch.setattr(SessionMaker, "__call__", _open_session)
 
     await send_until_pause(pause_count=2)
 
-    assert next(transaction_numbers) > 3
+    assert next(session_numbers) > 3
     assert await _find_event_keys(session_factory) == {"past-retention"}
+
+
+@pytest.mark.parametrize(
+    ("command", "event_keys"),
+    [
+        pytest.param("commit", ["waiting"], id="commit"),
+        pytest.param("rollback", [], id="rollback-of-empty-pass"),
+        # Пустой проход не коммитит, поэтому первый COMMIT — чистки.
+        pytest.param("commit", [], id="commit-of-cleanup"),
+    ],
+)
+async def test_run_silent_database_at_transaction_end_is_cancellable(
+    command: str,
+    event_keys: list[str],
+    session_factory: async_sessionmaker[AsyncSession],
+    component_registry: ComponentRegistry,
+    fake_kafka_broker: FakeKafkaBroker,
+    cancel_on_silent_database: Callable[..., Awaitable[bool]],
+) -> None:
+    """База замолчала на COMMIT или ROLLBACK — проход прерывается, а значит, предел времени на нём срабатывает."""
+    async with session_factory() as writer:
+        for event_key in event_keys:
+            writer.add(make_outbox_event(model=AuthOutboxEvent, event_key=event_key))
+
+        await writer.commit()
+
+    outbox_event_sender = OutboxEventSender(
+        session_maker=component_registry.get(SessionMaker),
+        producer=FakeKafkaProducer(fake_kafka_broker),
+        outbox_model=AuthOutboxEvent,
+    )
+
+    assert await cancel_on_silent_database(run=outbox_event_sender.run, command=command)

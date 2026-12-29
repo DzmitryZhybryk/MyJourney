@@ -51,7 +51,9 @@
 ## A browser message is a row in the domain's `outbox_browser_messages`; a process of its own sends it to Centrifugo over HTTP
 - `app/browser_message_worker.py` needs only Postgres and Centrifugo, and deletes a row once it is sent.
 - One table per domain for every kind of message; the kinds differ in `expires_at`. A signal is dropped after five
-  minutes, a message with no `expires_at` is sent however late.
+  minutes, a message with no `expires_at` waits however long the outage lasts.
+- A message of any kind that Centrifugo refuses (an unknown namespace) is deleted with an ERROR log line: a retry
+  would not save it.
 - Why: the message commits or rolls back with the change and waits out a Centrifugo outage. The same path will
   carry chat and notifications, so a Kafka outage must not stop it, nor a Centrifugo outage stop the events.
 - Rejected: through Kafka, read by Centrifugo's own consumer — one process fewer, but with Kafka down everything
@@ -60,6 +62,8 @@
 - Rejected: a procrastinate job (`centrifugo.send_publication`, until 2026-12-28) — lost after three retries, that is
   within seconds.
 - Rejected: separate tables for signals and for messages — both go to the same Centrifugo and fail together with it.
+- Rejected: stopping the process on a refused message — one domain's unknown namespace would stop the messages of
+  every domain.
 - Source: signals through the outbox (#113), 2026-12-28
 
 ## Personal signals of every domain share one channel `signals:#<user_id>`; the inbox belongs to `notifications`, group channels to their domain

@@ -4,6 +4,8 @@
 """
 
 import datetime as dt
+import itertools
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from uuid import UUID, uuid4
@@ -17,9 +19,12 @@ from structlog.testing import capture_logs
 from app.auth.infra.models import AuthOutboxBrowserMessage
 from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
+from app.shared.infra.centrifugo.outbox_browser_message_sender import OutboxBrowserMessageSender
+from app.shared.infra.db.postgres.component import SessionMaker
+from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.http.exceptions import ExternalAPIPersistentError, ExternalAPITemporaryError
 from app.shared.types import DictStrAny
-from tests.builders import THRESHOLD_MARGIN, make_outbox_browser_message
+from tests.builders import THRESHOLD_MARGIN, make_database_unavailable_error, make_outbox_browser_message
 from tests.fakes import FakeBrowserChannelTransport
 
 
@@ -189,12 +194,96 @@ async def test_run_rejected_key_raises_and_keeps_messages(
     assert await _find_channels(session_factory) == ["waiting"]
 
 
+async def test_run_successful_pass_resets_retry_pause(
+    fake_browser_channel_transport: FakeBrowserChannelTransport,
+    send_until_pause: Callable[..., Awaitable[list[float]]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Сбой после удачного прохода снова ждёт секунду, а не столько, до скольких пауза выросла раньше."""
+    original_call = SessionMaker.__call__
+    session_numbers = itertools.count(1)
+
+    def _open_session(session_maker: SessionMaker) -> AsyncSession:
+        if next(session_numbers) == 3:
+            return original_call(session_maker)
+
+        raise make_database_unavailable_error()
+
+    monkeypatch.setattr(SessionMaker, "__call__", _open_session)
+
+    pauses = await send_until_pause(fake_browser_channel_transport, pause_count=4)
+
+    # Два сбоя, пустая таблица, снова сбой.
+    assert pauses == [1, 2, 1, 1]
+
+
+async def test_run_failure_after_long_healthy_work_is_retried(
+    fake_browser_channel_transport: FakeBrowserChannelTransport,
+    send_until_pause: Callable[..., Awaitable[list[float]]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Время без удачи считается от последнего удачного прохода, а не от старта: первый же сбой процесс не роняет."""
+    original_call = SessionMaker.__call__
+    session_numbers = itertools.count(1)
+
+    def _open_session(session_maker: SessionMaker) -> AsyncSession:
+        if next(session_numbers) == 2:
+            raise make_database_unavailable_error()
+
+        # Дольше ``stalled_after_seconds``: к сбою отведённое время от старта уже вышло.
+        time.sleep(1.1)
+        return original_call(session_maker)
+
+    monkeypatch.setattr(SessionMaker, "__call__", _open_session)
+
+    pauses = await send_until_pause(fake_browser_channel_transport, pause_count=2, stalled_after_seconds=1)
+
+    # Пустая таблица, затем сбой.
+    assert pauses == [1, 1]
+
+
+@pytest.mark.parametrize(
+    ("command", "channels"),
+    [
+        pytest.param("commit", ["waiting"], id="commit"),
+        pytest.param("rollback", [], id="rollback-of-empty-pass"),
+    ],
+)
+async def test_run_silent_database_at_transaction_end_is_cancellable(
+    command: str,
+    channels: list[str],
+    session_factory: async_sessionmaker[AsyncSession],
+    component_registry: ComponentRegistry,
+    fake_browser_channel_transport: FakeBrowserChannelTransport,
+    cancel_on_silent_database: Callable[..., Awaitable[bool]],
+) -> None:
+    """База замолчала на COMMIT или ROLLBACK — проход прерывается, а значит, предел времени на нём срабатывает."""
+    async with session_factory() as writer:
+        for channel in channels:
+            writer.add(make_outbox_browser_message(model=AuthOutboxBrowserMessage, channel=channel))
+
+        await writer.commit()
+
+    outbox_browser_message_sender = OutboxBrowserMessageSender(
+        session_maker=component_registry.get(SessionMaker),
+        transport=fake_browser_channel_transport,
+        outbox_model=AuthOutboxBrowserMessage,
+    )
+
+    assert await cancel_on_silent_database(run=outbox_browser_message_sender.run, command=command)
+
+
 async def test_run_limits_idle_transaction_on_server(
     db_engine: AsyncEngine,
+    session_factory: async_sessionmaker[AsyncSession],
     fake_browser_channel_transport: FakeBrowserChannelTransport,
     send_until_pause: Callable[[BrowserChannelTransportPort], Awaitable[None]],
 ) -> None:
     """База сама закрывает транзакцию пропавшего процесса: иначе взятые им строки остались бы заняты на часы."""
+    async with session_factory() as writer:
+        writer.add(make_outbox_browser_message(model=AuthOutboxBrowserMessage, channel="waiting"))
+        await writer.commit()
+
     limits: list[str | None] = []
 
     def _record_limit(connection: sa.Connection) -> None:

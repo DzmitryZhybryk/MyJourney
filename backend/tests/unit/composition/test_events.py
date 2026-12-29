@@ -62,7 +62,7 @@ def test_event_topics_include_every_event(
     assert event_names <= {topic.name for topic in EVENT_TOPICS}
 
 
-def test_outbox_models_include_every_outbox_table(
+def test_outbox_event_models_include_every_outbox_table(
     import_app_modules: Callable[[str], tuple[ModuleType, ...]],
 ) -> None:
     """События каждой таблицы outbox кто-то отправляет."""
