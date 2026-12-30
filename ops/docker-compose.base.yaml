@@ -24,7 +24,7 @@ services:
       retries: 10
       start_period: 10s
 
-  # Одноразовый прогон перед стартом app/worker; шаги — в backend/bootstrap.sh. Гейт
+  # Одноразовый прогон перед стартом app и фоновых процессов; шаги — в backend/bootstrap.sh. Гейт
   # service_completed_successfully гарантирует, что всё это готово до старта.
   myjourney_migrate:
     <<: *backend
@@ -53,9 +53,9 @@ services:
       myjourney_geo_load:
         condition: service_completed_successfully
 
-  myjourney_worker:
+  myjourney_tasks:
     <<: *backend
-    command: python -m app.worker
+    command: python -m app.entrypoints.task_worker
     depends_on:
       myjourney_pg:
         condition: service_healthy
@@ -64,7 +64,7 @@ services:
 
   myjourney_events:
     <<: *backend
-    command: python -m app.event_worker
+    command: python -m app.entrypoints.event_worker
     depends_on:
       myjourney_pg:
         condition: service_healthy
@@ -75,7 +75,7 @@ services:
 
   myjourney_browser_messages:
     <<: *backend
-    command: python -m app.browser_message_worker
+    command: python -m app.entrypoints.browser_message_worker
     depends_on:
       myjourney_pg:
         condition: service_healthy

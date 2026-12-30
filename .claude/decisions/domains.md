@@ -39,7 +39,7 @@
   subscriber sees no past messages; RabbitMQ Streams retain by size and age, not the last event per key.
 - Source: PR #322, 2026-12-24
 
-## Only the events process (`app/event_worker.py`) connects to Kafka; the API and the procrastinate worker never do
+## Only the events process (`app/entrypoints/event_worker.py`) connects to Kafka; the API and the procrastinate worker never do
 - One process sends from every outbox and runs every consumer group. A failure of any of them stops it, and Docker
   restarts it. The sender also deletes the rows it sent over a week ago.
 - Why: with Kafka down registration and role changes still work, and events wait in the outbox.

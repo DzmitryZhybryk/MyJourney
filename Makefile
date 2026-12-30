@@ -49,10 +49,10 @@ fe-%: ## Проксировать frontend-таргет: make fe-<target> (fe-de
 # Поэтому стек поднимается через эти таргеты, а не голым `docker compose up` из ops/.
 # Каждый стек — общий base плюс свой override.
 COMPOSE_BASE := docker compose --project-directory . -f ops/docker-compose.base.yaml
-COMPOSE      := $(COMPOSE_BASE) -f ops/docker-compose.yaml
+COMPOSE      := $(COMPOSE_BASE) -f ops/docker-compose.dev.yaml
 COMPOSE_PROD := $(COMPOSE_BASE) -f ops/docker-compose.prod.yaml
 
-run: ## Поднять dev-стек (app+worker+events+pg+kafka+логирование); миграции и газеттир — one-shot'ами до app. Фронт — make fe-dev
+run: ## Поднять dev-стек (app+tasks+events+browser_messages+pg+kafka+логирование); миграции и газеттир — one-shot'ами до app. Фронт — make fe-dev
 	$(COMPOSE) up -d --build --remove-orphans
 
 watch: ## Dev-стек в foreground: пересобирает backend при правке pyproject.toml / uv.lock
@@ -104,7 +104,7 @@ set-admin-role: ## Сделать аккаунт первым админом в 
 
 events-redrive: ## Вернуть отложенные события группы в обработку в дев-стеке: make events-redrive group=<group>
 	@test -n "$(group)" || (echo "usage: make events-redrive group=<group>" && exit 1)
-	@$(COMPOSE) exec myjourney_events python -m app.event_redrive --group "$(group)"
+	@$(COMPOSE) exec myjourney_events python -m app.entrypoints.event_redrive --group "$(group)"
 
 # Пустая строка первой: дописывание в .env без перевода строки в конце не склеит его последнюю строку с ключом.
 # named_curve: LibreSSL (/usr/bin/openssl на macOS) иначе пишет явные параметры кривой, их не разбирает Go (Centrifugo).
@@ -134,7 +134,7 @@ prod-set-admin-role: ## Сделать аккаунт первым админо�
 
 prod-events-redrive: ## Вернуть отложенные события группы в обработку на проде: make prod-events-redrive group=<group>
 	@test -n "$(group)" || (echo "usage: make prod-events-redrive group=<group>" && exit 1)
-	@$(COMPOSE_PROD) exec myjourney_events python -m app.event_redrive --group "$(group)"
+	@$(COMPOSE_PROD) exec myjourney_events python -m app.entrypoints.event_redrive --group "$(group)"
 
 # --- Git hooks: мерж-гейт покрытия без CI ---
 # Разовая активация pre-commit hook'а (.githooks/pre-commit): блокирует commit при покрытии < 90%.
@@ -176,18 +176,18 @@ test-integration: ## Backend integration (testcontainers → Docker-демон)
 # Поднимает одноразовый e2e-стек (tmpfs-Postgres, дев-база не трогается), гоняет Playwright и сносит
 # всё начисто. Защитный `down` ПЕРЕД `up` подчищает хвосты прерванного прошлого прогона (Ctrl-C до
 # teardown'а). Финальный `down` выполняется всегда (даже при падении тестов), exit-код — от тестов.
-# `--wait frontend myjourney_worker …` (а не голый `--wait`) ждёт healthcheck фронта по цепочке и не
+# `--wait frontend myjourney_tasks …` (а не голый `--wait`) ждёт healthcheck фронта по цепочке и не
 # спотыкается о штатный выход one-shot'а migrate. Фоновые процессы названы явно: от них никто не зависит,
 # по цепочке они не поднимутся.
 test-e2e: ## Frontend e2e (Playwright; сам собирает образы, поднимает одноразовый стек и полностью сносит его после — docker compose up НЕ нужен)
 	@echo "${GREEN}INFO :  ${AZURE}Up ephemeral e2e stack (${PURPLE}ops/docker-compose.e2e.yaml${AZURE})${RESET}"
 	@$(COMPOSE_E2E) down -v --remove-orphans 2>/dev/null || true
-	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_worker myjourney_events myjourney_browser_messages && \
+	@{ $(COMPOSE_E2E) up -d --build --wait frontend myjourney_tasks myjourney_events myjourney_browser_messages && \
 	   E2E_BASE_URL=http://localhost:5273 E2E_HAS_ADMIN=1 $(MAKE) -C frontend test-e2e; }; \
 	status=$$?; \
 	if [ $$status -ne 0 ]; then \
 		echo "${GREEN}INFO :  ${AZURE}e2e failed (exit $$status) — tail логов сервисов перед сносом${RESET}"; \
-		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_worker kafka myjourney_events myjourney_browser_messages app centrifugo frontend 2>/dev/null || true; \
+		$(COMPOSE_E2E) logs --tail=50 myjourney_migrate myjourney_geo_load myjourney_s3 myjourney_s3_bootstrap myjourney_e2e_admin myjourney_tasks kafka myjourney_events myjourney_browser_messages app centrifugo frontend 2>/dev/null || true; \
 	fi; \
 	echo "${GREEN}INFO :  ${AZURE}Tearing down ephemeral e2e stack (containers + network + volumes)${RESET}"; \
 	$(COMPOSE_E2E) down -v --remove-orphans; \

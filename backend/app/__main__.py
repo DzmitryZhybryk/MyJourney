@@ -11,7 +11,7 @@ def run_application() -> None:
         - локальный запуск API без Docker
     """
     uvicorn.run(
-        "app.main:create_app",
+        "app.entrypoints.api:create_app",
         host=settings.HOST,
         port=settings.PORT,
         reload=settings.RELOAD,

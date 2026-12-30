@@ -6,7 +6,7 @@ name: myjourney
 #   • НЕТ проброса портов у внутренних сервисов (postgres/kafka/loki/grafana/app/frontend/centrifugo) —
 #     наружу торчит только Caddy (80/443). ВАЖНО: docker `ports:` обходит ufw, поэтому
 #     единственная публичная точка входа — Caddy;
-#   • app/worker/frontend на prod-таргете `final` (без volume-mount и --reload).
+#   • бэкенд и фронт на prod-таргете `final` (без volume-mount и --reload).
 #
 # Пути внутри резолвятся от КОРНЯ репо (запуск через `make prod-*` с --project-directory .),
 # поэтому build-context ./backend и конфиги ./ops/... указаны относительно корня, не ops/.
@@ -76,7 +76,7 @@ services:
     # (172.16.0.0/12 покрывает bridge-сеть myjourney-network) → request.client.host = реальный
     # IP клиента, а не внутренний адрес Caddy. НЕ ставить '*': Caddy аппендит XFF, и с '*'
     # uvicorn берёт leftmost-значение → клиент подделает свой IP в аудите/rate-limit.
-    command: uvicorn app.main:create_app --factory --no-use-colors --host 0.0.0.0 --port 8000 --log-level error --forwarded-allow-ips=172.16.0.0/12
+    command: uvicorn app.entrypoints.api:create_app --factory --no-use-colors --host 0.0.0.0 --port 8000 --log-level error --forwarded-allow-ips=172.16.0.0/12
     healthcheck:
       # slim-образ без curl — пробуем /healthz/ через python; не-200 бросает исключение -> unhealthy.
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz/').read()"]
@@ -86,9 +86,9 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  myjourney_worker:
+  myjourney_tasks:
     <<: *prod-backend
-    container_name: myjourney_worker
+    container_name: myjourney_tasks
     restart: unless-stopped
 
   myjourney_events:

@@ -1,4 +1,4 @@
-"""Возврат отложенных сообщений группы в обработку: ``python -m app.event_redrive --group <group>``."""
+"""Возврат отложенных сообщений группы в обработку: ``python -m app.entrypoints.event_redrive --group <group>``."""
 
 import argparse
 import asyncio

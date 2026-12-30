@@ -1,5 +1,5 @@
 """
-Worker entrypoint для procrastinate-задач.
+Entrypoint процесса фоновых задач: выполняет задачи procrastinate из очереди.
 
 Поднимает только те компоненты, которые нужны исполнителю tasks:
 ``SqlAlchemyComponent`` (даёт ``SessionMaker`` задачам, которые пишут в БД),
@@ -34,7 +34,7 @@ from app.shared.settings import settings
 logger = get_logger(__name__)
 
 
-async def run_worker() -> None:  # pragma: no cover — entry-point обвязка (компоненты+run), не unit-тестируется
+async def run_task_worker() -> None:  # pragma: no cover — entry-point обвязка (компоненты+run), не unit-тестируется
     """
     Поднимает компоненты и запускает procrastinate-worker.
 
@@ -51,7 +51,7 @@ async def run_worker() -> None:  # pragma: no cover — entry-point обвязк
         ProcrastinateComponent(settings=settings, blueprints=TASK_BLUEPRINTS),
     ]
     async with run_components(components=components, registry=registry):
-        logger.info("worker.starting", concurrency=settings.PROCRASTINATE_WORKER_CONCURRENCY)
+        logger.info("task_worker.starting", concurrency=settings.PROCRASTINATE_WORKER_CONCURRENCY)
         await registry.get(ProcrastinateApp).run_worker_async(
             concurrency=settings.PROCRASTINATE_WORKER_CONCURRENCY,
             additional_context={WORKER_REGISTRY_KEY: registry},
@@ -59,4 +59,4 @@ async def run_worker() -> None:  # pragma: no cover — entry-point обвязк
 
 
 if __name__ == "__main__":  # pragma: no cover
-    asyncio.run(run_worker())
+    asyncio.run(run_task_worker())
