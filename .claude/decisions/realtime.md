@@ -84,8 +84,8 @@
 - Rejected: both personal channels owned by `notifications` — an extra hop through the queue, `notifications`
   would know every domain's re-read hints and become a gateway, and after the split one failing service would
   stop live updates everywhere.
-- Rejected: signal types of every domain in `shared`, like event contracts (until 2026-12-22) — an event is read
-  by other domains, a signal is not; `shared` would grow with each domain's types.
+- Rejected: signal types of every domain in `shared` (until 2026-12-22) — `shared` would grow with each domain's
+  types.
 - Rejected: signals in the domain's `application/schemas/` (until 2026-12-30) — no use case builds or reads one, the
   outbox repository in `infra` does.
 - Rejected: one `BrowserChannelPublisherPort` shared by every domain (until 2026-12-28) — over the domain's own table it
@@ -97,7 +97,7 @@
   transaction before commit. Registration sends none.
 - Why: an event is a snapshot for other domains and does not say what changed, so a subscriber cannot tell a
   change of claims from any other change of the account.
-- Rejected: `auth` subscribing to its own `AccountChangedEvent` and signalling from there — a signal on every
+- Rejected: `auth` subscribing to its own `auth.account_changed` and signalling from there — a signal on every
   account change, registration included, with nothing in the snapshot to filter by.
 - Rejected: one shared task subscribed to every domain's events — it would know the rules of all domains.
 - Source: PR #301, 2026-12-21

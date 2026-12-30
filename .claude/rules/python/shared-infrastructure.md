@@ -24,8 +24,9 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 - Manual row order (`fractional_index/`): the domain supplies only a frozen scope dataclass and the
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
-- `contracts/` holds only the bases of what domains exchange (`Signal`), never a concrete message; it imports
-  nothing from `shared`. The messages themselves are in the domain's `contracts/` (`layers.md`).
+- `contracts/` holds only the bases of what domains exchange (`Signal`, `PublishedIntegrationEvent`,
+  `ConsumedIntegrationEvent`); it imports nothing from `shared`. A concrete message is in the domain's
+  `contracts/` (`layers.md`).
 - `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
   with its model, repository and sender; a sender supplies one pass, `loop.py` retries it. Email and tasks do
   not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.
@@ -64,7 +65,7 @@ maps it to text:
   its domain's service on the unit of work and calls one use case
   (`CleanupService(AuthUnitOfWork(session)).delete_expired_sessions()`), never a repository. Deleting rows
   that outlived their retention is a method of the domain's `CleanupService`; create the class only in a
-  domain that has none. Outbox rows are the exception: the process that sends them deletes them.
+  domain that has none. Outbox rows are deleted by the process that sends them.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
 - An event between modules is a row in the domain's `outbox_events`, written before `commit()`:
@@ -72,12 +73,16 @@ maps it to text:
   changes a published field writes it; a missed one leaves the subscriber silently stale. The entity carries
   `VersionedEntityMixin`: read under a row lock, one `_bump_version()` per domain operation, written through
   `_execute_versioned_update`. A subscriber ignores a snapshot not newer than the one it stored.
-- A topic keeps messages of every past shape: a new event field is read with a default, an incompatible change
-  is a new event name.
+- The publisher and each reader of an event have their own classes, compared by `test_event_compatibility.py`.
+  A reader declares only the fields it needs and does not validate values.
+- A topic keeps messages of every past shape. A changed event adds the next samples to `event_samples/<event>/`: one
+  with `null` in every nullable field, then one with every field filled and times to the microsecond. An old sample
+  is never edited, and is deleted only once every row is republished, compaction has passed and every group's `.dlq`
+  is empty. A reader takes a new field with a `None` default. An incompatible change, or a new meaning of an old
+  value, is a new event name.
 - A signal to a user's open tabs is a row in the domain's `outbox_browser_messages`, written before `commit()`:
   `uow.outbox_browser_message_repository.insert_<signal>(user_id)`, a method over `_insert_personal_signal`, which
   knows the channel and the lifetime. `browser_message_worker.py` carries it to Centrifugo.
 - What every module adds to (event topics and subscriptions, browser message tables, task blueprints, schemas outside
   routes) is one list per kind in `app/composition/`, wired once in `main.py` or a worker's entry point: a new module
-  adds a line there, not in the entry points. A domain keeps its own topics, subscriptions and handlers in
-  `infra/events/`.
+  adds a line only there. A domain keeps its topics, subscriptions and handlers in `infra/events/`.

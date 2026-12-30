@@ -1,8 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.shared.events import ProfileChangedEvent
 from app.shared.outbox.events.repository import OutboxEventRepository
 from app.users.application.ports.outbox_event_repository import UsersOutboxEventRepositoryPort
+from app.users.contracts.published_events import PublishedProfileChangedEvent
 from app.users.domain.entities import UserEntity
 from app.users.infra.models import UsersOutboxEvent
 
@@ -13,7 +13,7 @@ class UsersOutboxEventRepository(OutboxEventRepository[UsersOutboxEvent], UsersO
 
     async def insert_profile_changed(self, user_entity: UserEntity) -> None:
         await self._insert_event(
-            ProfileChangedEvent(
+            PublishedProfileChangedEvent(
                 user_id=user_entity.user_id,
                 display_name=user_entity.display_name,
                 marketing_emails_consent=user_entity.marketing_emails_consent,

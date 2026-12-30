@@ -25,7 +25,9 @@ _OUTBOX: Final[str] = "app.shared.outbox"
 _DEVTOOLS: Final[str] = "devtools"
 
 _HTTP_CONTRACTS: Final[frozenset[str]] = frozenset({"contracts.http", "contracts.admin"})
-_MESSAGE_CONTRACTS: Final[frozenset[str]] = frozenset({"contracts.browser_messages"})
+_MESSAGE_CONTRACTS: Final[frozenset[str]] = frozenset(
+    {"contracts.browser_messages", "contracts.published_events", "contracts.consumed_events"}
+)
 _OWN_DOMAIN_TARGETS: Final[dict[str, frozenset[str]]] = {
     "exceptions": frozenset(),
     "domain": frozenset({"exceptions"}),
@@ -111,7 +113,11 @@ def test_tach_edge_declared_in_toml_follows_layer_rules(source: str, target: str
         ("app.auth.infra", "app.auth.contracts.http"),
         ("app.auth.infra", "app.auth.contracts.admin"),
         ("app.auth.presentation", "app.auth.contracts.browser_messages"),
+        ("app.auth.presentation", "app.auth.contracts.published_events"),
         ("app.auth.application", "app.auth.contracts.http"),
+        ("app.auth.application", "app.auth.contracts.published_events"),
+        ("app.backoffice.infra", "app.auth.contracts.published_events"),
+        ("app.backoffice.contracts.consumed_events", "app.auth.contracts.published_events"),
         ("app.auth.domain", "app.auth.contracts.browser_messages"),
         ("app.auth.contracts.browser_messages", "app.auth.contracts.http"),
         ("app.auth.contracts.http", "app.auth.contracts.admin"),

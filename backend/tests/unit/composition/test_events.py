@@ -8,7 +8,7 @@ from collections.abc import Callable
 from types import ModuleType
 
 from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_MODELS
-from app.shared.events import IntegrationEvent
+from app.shared.contracts import PublishedIntegrationEvent
 from app.shared.infra.kafka import KafkaTopic
 from app.shared.outbox.events.models import BaseOutboxEventModel
 
@@ -48,18 +48,29 @@ def test_event_topics_include_every_read_topic_and_dead_letters() -> None:
 
 
 def test_event_topics_include_every_event(
-    import_app_modules: Callable[[str], tuple[ModuleType, ...]],
+    published_event_classes: tuple[type[PublishedIntegrationEvent], ...],
 ) -> None:
     """У каждого события есть топик: сам брокер его не создаст, и событие остановит отправку всех следующих."""
-    event_names = {
-        event.name
-        for module in import_app_modules("shared/events/contracts/*.py")
-        for _, event in inspect.getmembers(module, inspect.isclass)
-        if issubclass(event, IntegrationEvent) and event.__module__ == module.__name__
-    }
+    event_names = {event_class.name for event_class in published_event_classes}
 
     assert event_names
     assert event_names <= {topic.name for topic in EVENT_TOPICS}
+
+
+def test_published_events_have_own_name_prefixed_with_domain(
+    published_event_classes: tuple[type[PublishedIntegrationEvent], ...],
+) -> None:
+    """Имя события — ``<домен>.<имя>``, у каждого своё: с чужим именем событие ушло бы в чужой топик."""
+    names = [event_class.name for event_class in published_event_classes]
+    without_own_domain = [
+        event_class.__name__
+        for event_class in published_event_classes
+        if not event_class.name.startswith(f"{event_class.__module__.split('.')[1]}.")
+    ]
+
+    assert names
+    assert without_own_domain == []
+    assert len(names) == len(set(names))
 
 
 def test_outbox_event_models_include_every_outbox_table(

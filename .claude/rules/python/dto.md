@@ -12,7 +12,8 @@ paths:
 
 | Boundary | Inbound | Outbound |
 |---|---|---|
-| our transport surface (HTTP handlers, consumers) | `*Request` | `*Response` |
+| our transport surface (HTTP handlers) | `*Request` | `*Response` |
+| events between our services | `Consumed*Event` | `Published*Event` |
 | the use case (application service method) | `*Command`, or `*Metadata` for ambient request data | `*Result` |
 | a call we make out (client to another service) | `*Request` | `*Response` |
 | domain | no suffix | no suffix |

@@ -3,7 +3,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 
-from app.shared.events import IntegrationEvent
+from app.shared.contracts import PublishedIntegrationEvent
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 from app.shared.outbox.events.models import BaseOutboxEventModel
 
@@ -15,7 +15,7 @@ class OutboxEventRepository[ModelT: BaseOutboxEventModel](BaseDBRepository[Model
     Запись защищённая: наружу доменный репозиторий отдаёт по методу на событие и собирает его из своей сущности.
     """
 
-    async def _insert_event(self, event: IntegrationEvent) -> None:
+    async def _insert_event(self, event: PublishedIntegrationEvent) -> None:
         """
         Добавляет событие в outbox без коммита: оно уйдёт подписчикам, только если use case закоммитит транзакцию.
 
