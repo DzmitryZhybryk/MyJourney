@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.infra.access_token_signer import get_access_token_signer
-from app.main import create_app, create_default_app
+from app.entrypoints.api import create_app, create_default_app
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
 from app.shared.infra.fastapi.app import BFastAPI
 from app.shared.infra.fastapi.errors.handlers import register_exception_handlers

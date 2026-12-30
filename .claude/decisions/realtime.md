@@ -49,7 +49,7 @@
 - Source: Centrifugo design review (#96), 2026-12-20
 
 ## A browser message is a row in the domain's `outbox_browser_messages`; a process of its own sends it to Centrifugo over HTTP
-- `app/browser_message_worker.py` needs only Postgres and Centrifugo, and deletes a row once it is sent.
+- `app/entrypoints/browser_message_worker.py` needs only Postgres and Centrifugo, and deletes a row once it is sent.
 - One table per domain for every kind of message; the kinds differ in `expires_at`. A signal is dropped after five
   minutes, a message with no `expires_at` waits however long the outage lasts.
 - A message of any kind that Centrifugo refuses (an unknown namespace) is deleted with an ERROR log line: a retry

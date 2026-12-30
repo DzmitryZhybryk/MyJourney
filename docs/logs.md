@@ -21,7 +21,7 @@
 | Метка | Значение |
 |---|---|
 | `app` | всегда `myjourney` |
-| `container` | имя контейнера: `myjourney_app`, `myjourney_worker`, `myjourney_events`, `myjourney_browser_messages`, … |
+| `container` | имя контейнера: `myjourney_app`, `myjourney_tasks`, `myjourney_events`, `myjourney_browser_messages`, … |
 | `stream` | `stdout` или `stderr` |
 | `level` | бэкенд: `debug`, `info`, `warning`, `error`, `critical`; Centrifugo: `debug`, `info`, `warn`, `error`, `fatal` — только у JSON-строк |
 | `logger` | имя логгера: `app.shared.logging.middleware`, `procrastinate.worker`, `uvicorn.error`, … |
@@ -134,10 +134,10 @@ procrastinate: у него событие — `procrastinate.<действие>`
 {app="myjourney"} | json | user_id="<uuid>"
 
 # Фоновые задачи
-{container="myjourney_worker", logger="procrastinate.worker"}
+{container="myjourney_tasks", logger="procrastinate.worker"}
 
 # Упавшие фоновые задачи
-{container="myjourney_worker"} | json | event=~"procrastinate.job_error.*"
+{container="myjourney_tasks"} | json | event=~"procrastinate.job_error.*"
 
 # Отложенные события: не обработаны, ждут возврата
 {container="myjourney_events"} | json | event="kafka.message.parked"

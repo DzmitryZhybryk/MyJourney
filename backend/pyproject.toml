@@ -72,6 +72,7 @@ markers = [
     "media: тесты домена media",
     "backoffice: тесты домена backoffice",
     "composition: тесты сборки приложения (app/composition)",
+    "entrypoints: тесты точек входа (app/entrypoints)",
 ]
 
 [tool.coverage.run]

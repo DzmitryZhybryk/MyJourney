@@ -10,7 +10,7 @@
 Интернет ──443/80──▶ Caddy (TLS, reverse-proxy) ─┬─ /v1/*  ▶ app:8000  (FastAPI)
                                                   ├─ /connection/websocket ▶ centrifugo:8000 (WebSocket)
                                                   └─ /*     ▶ frontend:8080 (nginx + SPA)
-                     app/worker ▶ myjourney_pg (Postgres, НЕ виден снаружи)
+                     app + myjourney_tasks ▶ myjourney_pg (Postgres, НЕ виден снаружи)
                      myjourney_events ▶ myjourney_pg + kafka:9092 (брокер событий, НЕ виден снаружи)
                      myjourney_browser_messages ▶ myjourney_pg + centrifugo:8000 (HTTP API)
                      myjourney_pg_backup ▶ pg_dump по расписанию
@@ -34,12 +34,12 @@
 - **`myjourney_browser_messages`** отправляет сообщения открытым вкладкам через HTTP API Centrifugo. Лежит он или
   Centrifugo — сайт работает, но открытая вкладка узнаёт о смене роли не сразу. Kafka ему не нужна.
 - Образы `myjourney-backend`/`myjourney-frontend` собирает CI и пушит в **GHCR**; сервер их только `pull`-ит.
-- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app/worker/events/browser_messages.
+- Миграции БД прогоняет one-shot `myjourney_migrate` (`backend/bootstrap.sh`: `alembic upgrade head` + схема procrastinate + начальные конфиги media и auth) до старта app, tasks, events и browser_messages.
 - Газеттир загружает one-shot `myjourney_geo_load` (`python -m app.geo.scripts.load_datasets`) после миграций и до старта app: скачивает датасеты из `manifest.toml` (GitHub Release), проверяет sha256 и пропускает уже загруженные версии.
 
 ## Предпосылки
 
-- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + worker + events + browser_messages + frontend +
+- **VPS** (рекомендуется тариф от 8 GB RAM: postgres + kafka + app + tasks + events + browser_messages + frontend +
   loki + alloy + grafana + caddy + centrifugo; потолки памяти Kafka (1 GiB) и Centrifugo (256 MiB) — `mem_limit` в
   `ops/docker-compose.base.yaml`).
 - **Домен** с возможностью править DNS.
@@ -235,8 +235,8 @@ make prod-up`) выкатывают прод. Красные тесты → де
 ### Релиз с новыми переменными окружения
 
 Автодеплой обновляет код и образы, но не `.env` на сервере. Если релиз требует переменную, которой в
-серверном `.env` нет, `myjourney_migrate` падает на чтении настроек, а `app` и `worker` не стартуют — они
-ждут его успешного завершения. Подтверждения перед деплоем нет: он начинается сам после зелёных тестов.
+серверном `.env` нет, `myjourney_migrate` падает на чтении настроек, а `app` и фоновые процессы не стартуют —
+они ждут его успешного завершения. Подтверждения перед деплоем нет: он начинается сам после зелёных тестов.
 Поэтому новые переменные дописываются на сервер **до** мержа релизного PR `dev → main`.
 
 1. Какие переменные стали обязательными, называет CHANGELOG релиза («новая обязательная переменная», «без
@@ -254,7 +254,7 @@ make prod-up`) выкатывают прод. Красные тесты → де
 
 ## 6. Миграции
 
-- Прогоняются автоматически one-shot сервисом `myjourney_migrate` — `app`/`worker`
+- Прогоняются автоматически one-shot сервисом `myjourney_migrate` — `app` и фоновые процессы
   стартуют только после его успешного завершения (`service_completed_successfully`). Он запускает
   `backend/bootstrap.sh`, а тот по порядку выполняет шаги: `alembic upgrade head` (таблицы приложения),
   `python -m app.shared.infra.procrastinate` (таблицы очереди задач), `python -m app.media.scripts.seed_config`
@@ -262,7 +262,7 @@ make prod-up`) выкатывают прод. Красные тесты → де
   подтверждения и сессий); начальные значения — константа `DEFAULT_SNAPSHOT` в каждом скрипте. Первый
   упавший шаг останавливает остальные. Новый шаг
   (например, начальный конфиг другого домена) — строка `step` в скрипте, compose не меняется. Без схемы
-  очереди не работает ни worker, ни регистрация в app: она кладёт письмо в очередь. Без конфига auth не
+  очереди не работает ни `myjourney_tasks`, ни регистрация в app: она кладёт письмо в очередь. Без конфига auth не
   работают вход, регистрация, обновление сессии, отправка и ввод кода, админский экран «Коды и сессии»
   и ночные уборки истёкших сессий и кодов.
 - Начальный конфиг домена записывается, только если в его таблице (`media.media_config`, `auth.auth_config`)

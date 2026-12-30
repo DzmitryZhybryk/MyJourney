@@ -25,8 +25,7 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
 - `contracts/` holds only the bases of what domains exchange (`Signal`, `PublishedIntegrationEvent`,
-  `ConsumedIntegrationEvent`); it imports nothing from `shared`. A concrete message is in the domain's
-  `contracts/` (`layers.md`).
+  `ConsumedIntegrationEvent`); it imports nothing from `shared`.
 - `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
   with its model, repository and sender; a sender supplies one pass, `loop.py` retries it. Email and tasks do
   not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.
@@ -84,5 +83,5 @@ maps it to text:
   `uow.outbox_browser_message_repository.insert_<signal>(user_id)`, a method over `_insert_personal_signal`, which
   knows the channel and the lifetime. `browser_message_worker.py` carries it to Centrifugo.
 - What every module adds to (event topics and subscriptions, browser message tables, task blueprints, schemas outside
-  routes) is one list per kind in `app/composition/`, wired once in `main.py` or a worker's entry point: a new module
+  routes) is one list per kind in `app/composition/`, wired once in its `app/entrypoints/` module: a new domain
   adds a line only there. A domain keeps its topics, subscriptions and handlers in `infra/events/`.

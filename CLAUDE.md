@@ -20,7 +20,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 Монорепо из самодостаточных частей:
 
-- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты), `pyproject.toml`, `uv.lock`, `Dockerfile`, `Makefile`. Домены — каталоги в `backend/app/` (слои `domain/` `application/` `infra/` `contracts/` `presentation/`, у домена — только нужные ему), сборка — `app/composition/`, общая инфраструктура — `backend/app/shared/`.
+- **`backend/`** — FastAPI-сервис: `app`, `migrations`, `tests`, `devtools` (только dev и тесты). Домены — каталоги в `backend/app/` (слои `domain/` `application/` `infra/` `contracts/` `presentation/`, у домена — только нужные ему), процессы — `app/entrypoints/`, списки доменов для них — `app/composition/`, общая инфраструктура — `backend/app/shared/`.
 - **`frontend/`** — Vite/React SPA.
 - **`ops/`** — оркестрация и инфра-конфиги: compose-файлы (общий `base` плюс override dev, prod, e2e), `Caddyfile`, конфиги логирования и Centrifugo. Compose запускается через `make`-таргеты (`--project-directory .`), поэтому пути внутри — от **корня** репо.
 - **Корень** — `.env` / `.env.example`, `Makefile`-оркестратор, `CHANGELOG.md`, `docs/`.
@@ -31,7 +31,7 @@ MyJourney — FastAPI-сервис (Python 3.14+, async), Domain-Driven Design. 
 
 ```bash
 docker network create myjourney-network   # один раз, перед первым up
-make run                                  # dev-стек: сборка + миграции + газеттир + app, worker, events (Kafka), browser_messages (Centrifugo), logging
+make run                                  # dev-стек: сборка + миграции + газеттир + app, tasks, events (Kafka), browser_messages (Centrifugo), logging
 make fe-dev                               # Vite на хосте; стек = run + fe-dev фоном
 make migrate-upgrade | migrate-create msg="…" | geo-load   # дев-база; подробности — skill dev-database
 make be-<target>                          # любой backend-таргет (make be-lint, be-format)

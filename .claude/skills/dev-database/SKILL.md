@@ -27,8 +27,8 @@ Never print or paste credentials; read variable names from `.env` (see global CL
 
 ## Migrations (from the repo root)
 
-`make run` applies pending migrations itself: the one-shot `myjourney_migrate` runs before app and
-worker start. The targets below run a throwaway container of the same service
+`make run` applies pending migrations itself: the one-shot `myjourney_migrate` runs before the API and
+the background processes start. The targets below run a throwaway container of the same service
 (`compose run --rm`), so the stack need not be up — only Postgres, which compose starts.
 
 ```bash

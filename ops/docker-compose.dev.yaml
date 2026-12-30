@@ -88,7 +88,7 @@ services:
     <<: *dev-backend
     container_name: myjourney_app
     command: >
-      sh -c "uvicorn app.main:create_app --factory --no-use-colors
+      sh -c "uvicorn app.entrypoints.api:create_app --factory --no-use-colors
       --host ${HOST} --port ${PORT}
       --log-level error
       ${RELOAD:+--reload --reload-dir app}"
@@ -100,9 +100,9 @@ services:
     restart: unless-stopped
     develop: *rebuild-on-deps
 
-  myjourney_worker:
+  myjourney_tasks:
     <<: *dev-backend
-    container_name: myjourney_worker
+    container_name: myjourney_tasks
     depends_on:
       myjourney_s3_bootstrap:
         condition: service_completed_successfully

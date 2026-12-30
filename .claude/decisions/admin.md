@@ -2,8 +2,8 @@
 
 ## Admin routes live under `/v1/admin/{domain}/`, inside the domain that owns the data
 - Each domain keeps its admin routes in its own `presentation/admin/` package (`routes.py`, `responses.py`) and
-  their schemas in `contracts/admin.py`; `main.py` mounts the router at `/v1/admin/{domain}` with the tag
-  `admin: {domain}`. The public routes stay at `/v1/{domain}/`.
+  their schemas in `contracts/admin.py`; `app/entrypoints/api.py` mounts the router at `/v1/admin/{domain}` with
+  the tag `admin: {domain}`. The public routes stay at `/v1/{domain}/`.
 - Why: one prefix gives the edge one place to restrict, rate-limit or move the admin to its own host, and
   Swagger groups the admin surface apart. Keeping the routes in the domain keeps it extractable: the
   domain owns both its public and its admin surface.
