@@ -70,7 +70,7 @@
 - One Centrifugo connection per tab carries any number of channels.
 - `signals` is a user-limited namespace: only the connection whose `sub` equals the id subscribes, no
   subscription token. The channel name (`OutboxBrowserMessageRepository`) and the base message shape (`Signal`: `type`,
-  at most an id) live in `shared`; each domain declares its own signals in `application/schemas/signals.py`, and its
+  at most an id) live in `shared`; each domain declares its own signals in `contracts/browser_messages.py`, and its
   use case sends them through the domain's `<Domain>OutboxBrowserMessageRepositoryPort`, one method per signal. A
   browser listener takes only its own types.
 - `notifications:inbox#<user_id>` belongs to `notifications`. A channel for a group or by permission belongs to
@@ -86,6 +86,8 @@
   stop live updates everywhere.
 - Rejected: signal types of every domain in `shared`, like event contracts (until 2026-12-22) — an event is read
   by other domains, a signal is not; `shared` would grow with each domain's types.
+- Rejected: signals in the domain's `application/schemas/` (until 2026-12-30) — no use case builds or reads one, the
+  outbox repository in `infra` does.
 - Rejected: one `BrowserChannelPublisherPort` shared by every domain (until 2026-12-28) — over the domain's own table it
   is a repository handed the session by hand; a repository of the unit of work is how events are already written.
 - Source: Centrifugo design review (#96), 2026-12-20; PR #301, 2026-12-22; signals through the outbox (#113), 2026-12-28

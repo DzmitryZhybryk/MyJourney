@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends, Response, status
 
 from app.media.application.schemas.commands import UpdateMediaConfigCommand
 from app.media.application.services.media_config import MediaConfigService
+from app.media.contracts.admin import AdminGetMediaConfigResponse, AdminUpdateMediaConfigRequest
 from app.media.domain.value_objects import ImageKindRules, MediaConfigSnapshot, VideoKindRules
 from app.media.presentation.admin.responses import GET_MEDIA_CONFIG_RESPONSES, UPDATE_MEDIA_CONFIG_RESPONSES
-from app.media.presentation.admin.schemas import AdminGetMediaConfigResponse, AdminUpdateMediaConfigRequest
 from app.media.presentation.dependencies import media_config_service_dependency
 from app.shared.infra.jwt import AccessTokenClaims, PermissionEnum
 from app.shared.infra.jwt.permission_checker import PermissionChecker

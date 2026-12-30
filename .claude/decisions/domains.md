@@ -135,6 +135,20 @@
 - Rejected: two packages named `events`, one for the contracts and one for the sending — they get confused.
 - Source: PR #331, 2026-12-28
 
+## The shapes a domain exchanges live in its `contracts/`, one file per channel
+- `http.py`, `admin.py`, requests and responses alike; `browser_messages.py`, messages to browser tabs, today only
+  signals (`realtime.md`). `presentation` imports only the HTTP files, `infra` only the messages, `application` and
+  `domain` none; each file is a tach module of its own. Integration events are still in `shared/events/contracts/`.
+- A third party's format stays in `infra` beside its client, a port's types in `application/ports/`.
+- A shape sent over two channels keeps its common fields in a file of its own, holding only what every recipient
+  may see: the HTTP schema inherits them, the browser message nests them beside `type`.
+- Why: one place answers "what does this domain exchange", and neither adapter depends on the other.
+- Rejected: only what the domain sends goes there, HTTP schemas stay in `presentation/` — two places for schemas.
+- Rejected: `internal/` and `external/` inside `contracts/` — unclear whether they mean direction or counterpart.
+- Rejected: one class for HTTP and Centrifugo, or two unrelated ones — envelopes differ; copies drift.
+- Rejected: one tach module per folder with `[[interfaces]]` — imports between the files went unseen.
+- Source: PR #334, 2026-12-30
+
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's
   own `MetaData` from `domain_metadata`. `BaseDBModel.__init_subclass__` raises `TypeError` at import when a

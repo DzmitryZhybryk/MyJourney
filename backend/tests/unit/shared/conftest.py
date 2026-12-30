@@ -10,8 +10,8 @@ from types import ModuleType
 
 import pytest
 
+from app.shared.contracts import Signal
 from app.shared.exceptions import AppError
-from app.shared.infra.centrifugo import Signal
 from app.shared.infra.kafka import consumer, dead_letters
 from tests.fakes import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
 
@@ -85,7 +85,7 @@ def fake_kafka_producer(fake_kafka_broker: FakeKafkaBroker) -> FakeKafkaProducer
 
 @pytest.fixture(scope="module")
 def signal_classes(import_app_modules: Callable[[str], tuple[ModuleType, ...]]) -> tuple[type[Signal], ...]:
-    """Все сигналы приложения; импортируется весь ``app``: иначе наследник вне ``signals.py`` не попал бы в проверку."""
+    """Все сигналы приложения; импортируется весь ``app``: иначе наследник вне ``contracts`` не попал бы в проверку."""
     import_app_modules("**/*.py")
 
     return tuple(sorted(_find_app_subclasses(Signal), key=_qualified_name))

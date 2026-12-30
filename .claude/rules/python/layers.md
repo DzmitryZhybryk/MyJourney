@@ -15,7 +15,12 @@ Each domain is self-contained:
 - **`domain/`** — entities and value objects. Pure business logic, no infrastructure imports
 - **`application/`** — use cases and what they take and call, laid out below
 - **`infra/`** — ORM models plus the implementations of those ports
-- **`presentation/`** — routes, HTTP schemas, dependencies
+- **`contracts/`** — every shape exchanged with the frontend or another of our services, both ways, one
+  module per channel: `http.py`, `admin.py` (admin routes), `browser_messages.py`. `presentation` takes
+  only the HTTP ones, `infra` only the messages, `application` and `domain` none. A module here imports
+  `domain`, `exceptions` and `shared`, never another channel's module; fields two channels share get a
+  module of their own. A third party's format is not ours: it stays in `infra` beside its client
+- **`presentation/`** — routes, dependencies, OpenAPI descriptions of a route's errors
 
 Inside `application/` each kind of thing has one place, and nothing else sits in the root:
 
@@ -24,8 +29,7 @@ application/
 ├── schemas/            inbound to the use case — split by ROLE
 │   ├── commands.py     *Command
 │   ├── results.py      *Result and the items nested in them
-│   ├── metadata.py     *Metadata — only where the domain has one
-│   └── signals.py      signals to the user's browser — only where the domain sends any
+│   └── metadata.py     *Metadata — only where the domain has one
 ├── ports/              outbound from the use case — split by PORT
 │   ├── <port>.py       one Protocol plus every type it declares
 │   ├── tasks.py        names of tasks the domain defers — only where it defers any

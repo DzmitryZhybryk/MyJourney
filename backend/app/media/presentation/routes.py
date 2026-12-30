@@ -3,9 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.media.application.services.media_config import MediaConfigService
+from app.media.contracts.http import GetUploadRulesResponse
 from app.media.presentation.dependencies import media_config_service_dependency
 from app.media.presentation.responses import GET_UPLOAD_RULES_RESPONSES
-from app.media.presentation.schemas import GetUploadRulesResponse
 
 media_router = APIRouter()
 

@@ -7,13 +7,13 @@ from app.shared.infra.jwt.dependency import current_user_id_dependency
 from app.shared.schemas.missing import none_if_missing
 from app.users.application.schemas.commands import UpdateCurrentUserCommand
 from app.users.application.services.user import UserService
-from app.users.presentation.dependencies import user_service_dependency
-from app.users.presentation.responses import GET_CURRENT_USER_RESPONSES, UPDATE_CURRENT_USER_RESPONSES
-from app.users.presentation.schemas import (
+from app.users.contracts.http import (
     GetCurrentUserResponse,
     UpdateCurrentUserRequest,
     UpdateCurrentUserResponse,
 )
+from app.users.presentation.dependencies import user_service_dependency
+from app.users.presentation.responses import GET_CURRENT_USER_RESPONSES, UPDATE_CURRENT_USER_RESPONSES
 
 users_router = APIRouter()
 

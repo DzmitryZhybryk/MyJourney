@@ -10,15 +10,7 @@ from app.auth.application.schemas.commands import (
 )
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth_config import AuthConfigService
-from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
-from app.auth.presentation.admin.responses import (
-    GET_ACCOUNT_OPTIONS_RESPONSES,
-    GET_ACCOUNTS_BY_IDS_RESPONSES,
-    GET_AUTH_CONFIG_RESPONSES,
-    UPDATE_ACCOUNT_ROLE_RESPONSES,
-    UPDATE_AUTH_CONFIG_RESPONSES,
-)
-from app.auth.presentation.admin.schemas import (
+from app.auth.contracts.admin import (
     AdminGetAccountOptionsResponse,
     AdminGetAccountsByIdsRequest,
     AdminGetAccountsByIdsResponse,
@@ -26,6 +18,14 @@ from app.auth.presentation.admin.schemas import (
     AdminUpdateAccountRoleRequest,
     AdminUpdateAccountRoleResponse,
     AdminUpdateAuthConfigRequest,
+)
+from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
+from app.auth.presentation.admin.responses import (
+    GET_ACCOUNT_OPTIONS_RESPONSES,
+    GET_ACCOUNTS_BY_IDS_RESPONSES,
+    GET_AUTH_CONFIG_RESPONSES,
+    UPDATE_ACCOUNT_ROLE_RESPONSES,
+    UPDATE_AUTH_CONFIG_RESPONSES,
 )
 from app.auth.presentation.dependencies import account_service_dependency, auth_config_service_dependency
 from app.shared.infra.jwt import AccessTokenClaims, PermissionEnum

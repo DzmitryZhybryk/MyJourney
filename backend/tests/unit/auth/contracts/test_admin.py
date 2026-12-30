@@ -11,12 +11,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.auth.application.schemas.results import GetAuthConfigResult
-from app.auth.exceptions import ResendCooldownTooLongError
-from app.auth.presentation.admin.schemas import (
+from app.auth.contracts.admin import (
     AdminGetAuthConfigResponse,
     AdminUpdateAuthConfigRequest,
     AuthConfigSnapshot,
 )
+from app.auth.exceptions import ResendCooldownTooLongError
 from app.auth.scripts.seed_config import DEFAULT_SNAPSHOT
 from app.shared.types import DictStrAny
 from tests.builders import make_auth_config_snapshot
