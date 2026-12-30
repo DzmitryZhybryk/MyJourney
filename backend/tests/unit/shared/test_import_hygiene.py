@@ -1,11 +1,10 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
 а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
-импортируют и формы обмена с пакетами исходящих сообщений: ``contracts``, межмодульные события и outbox.
+импортируют и формы обмена с пакетом исходящих сообщений: ``contracts`` и outbox.
 
-tach этого не видит: ``app.shared`` вместе с событиями для него один модуль, и слою, которому разрешён
-``shared``, разрешён весь пакет, а ``contracts`` и outbox хоть и отдельные модули, но импорт под
-``TYPE_CHECKING`` tach пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
+tach этого не видит: он сверяет только связи между нашими модулями, а импорт под ``TYPE_CHECKING``
+пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
 ``__init__`` shared-пакета, реэкспортирующего адаптер рядом с портом. Проверка идёт в чистом
 интерпретаторе (``-I``), потому что в процессе pytest эти библиотеки уже загружены другими тестами;
 ``cwd`` — пустой каталог, чтобы настройки не прочитали ``.env``. Список модулей строится по файлам, а
@@ -30,7 +29,7 @@ _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[3]
 _FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette", "sqlalchemy")
 _LAYERS: Final[tuple[str, ...]] = ("application", "domain")
 _WEB_FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette")
-_EXCHANGE_PACKAGE: Final[re.Pattern[str]] = re.compile(r"app\.(\w+\.contracts|shared\.events|shared\.outbox)\b")
+_EXCHANGE_PACKAGE: Final[re.Pattern[str]] = re.compile(r"app\.(\w+\.contracts|shared\.outbox)\b")
 
 _CHILD_CODE: Final[str] = """
 import importlib
@@ -90,7 +89,7 @@ def test_application_and_domain_import_without_web_and_orm_frameworks(
     assert loaded == [], f"загружены фреймворки при импорте {len(module_names)} модулей"
 
 
-def test_application_and_domain_import_no_contracts_events_or_outbox() -> None:
+def test_application_and_domain_import_no_contracts_or_outbox() -> None:
     """Модули application/ и domain/ не знают форм обмена: ответ собирает presentation, сообщение — infra домена."""
     paths = _layer_files()
 

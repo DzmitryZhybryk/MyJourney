@@ -1,7 +1,7 @@
 """
-Корни ищутся по раскладке слоёв (``layers.md``) и в пакете контрактов событий: корень вне них тест не увидит. От
-корня тест идёт к вложенным dataclass и pydantic-моделям, где бы они ни были объявлены: по аннотациям полей и по
-аргументам generic-баз (``OffsetPage[AccountListItem]``).
+Корни ищутся по раскладке слоёв (``layers.md``): корень вне неё тест не увидит. От корня тест идёт к вложенным
+dataclass и pydantic-моделям, где бы они ни были объявлены: по аннотациям полей и по аргументам generic-баз
+(``OffsetPage[AccountListItem]``).
 """
 
 import dataclasses
@@ -11,7 +11,7 @@ from typing import get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel
 
-from app.shared.events import IntegrationEvent
+from app.shared.contracts import PublishedIntegrationEvent
 
 
 def _declared_types(modules: tuple[ModuleType, ...]) -> tuple[type, ...]:
@@ -92,17 +92,11 @@ def test_result_fields_have_no_default(import_app_modules: Callable[[str], tuple
     assert violations == []
 
 
-def test_integration_event_fields_have_no_default(
-    import_app_modules: Callable[[str], tuple[ModuleType, ...]],
+def test_published_event_fields_have_no_default(
+    published_event_classes: tuple[type[PublishedIntegrationEvent], ...],
 ) -> None:
     """Событие — снимок полного состояния: у его полей и вложенных в них типов нет значений по умолчанию."""
-    event_types = tuple(
-        cls
-        for cls in _declared_types(import_app_modules("shared/events/contracts/*.py"))
-        if issubclass(cls, IntegrationEvent)
-    )
+    violations = [name for cls in _reachable_dtos(published_event_classes) for name in _fields_with_default(cls)]
 
-    violations = [name for cls in _reachable_dtos(event_types) for name in _fields_with_default(cls)]
-
-    assert event_types
+    assert published_event_classes
     assert violations == []

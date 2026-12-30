@@ -16,10 +16,11 @@ Each domain is self-contained:
 - **`application/`** — use cases and what they take and call, laid out below
 - **`infra/`** — ORM models plus the implementations of those ports
 - **`contracts/`** — every shape exchanged with the frontend or another of our services, both ways, one
-  module per channel: `http.py`, `admin.py` (admin routes), `browser_messages.py`. `presentation` takes
-  only the HTTP ones, `infra` only the messages, `application` and `domain` none. A module here imports
-  `domain`, `exceptions` and `shared`, never another channel's module; fields two channels share get a
-  module of their own. A third party's format is not ours: it stays in `infra` beside its client
+  module per channel: `http.py`, `admin.py` (admin routes), `browser_messages.py`, `published_events.py`,
+  `consumed_events.py`. `presentation` takes only the HTTP ones, `infra` only the messages and events,
+  `application` and `domain` none. A module here imports `domain`, `exceptions` and `shared`, never another
+  channel's module; fields two channels share get a module of their own. A third party's format is not
+  ours: it stays in `infra` beside its client
 - **`presentation/`** — routes, dependencies, OpenAPI descriptions of a route's errors
 
 Inside `application/` each kind of thing has one place, and nothing else sits in the root:

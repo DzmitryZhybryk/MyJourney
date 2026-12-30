@@ -46,9 +46,14 @@ path = "app.auth.contracts.browser_messages"
 depends_on = ["app.shared.contracts"]
 
 [[modules]]
+path = "app.auth.contracts.published_events"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
 path = "app.auth.infra"
 depends_on = [
     "app.auth.contracts.browser_messages",
+    "app.auth.contracts.published_events",
     "app.auth.domain",
     "app.auth.exceptions",
     "app.shared",
@@ -112,8 +117,18 @@ path = "app.users.contracts.http"
 depends_on = ["app.shared"]
 
 [[modules]]
+path = "app.users.contracts.published_events"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
 path = "app.users.infra"
-depends_on = ["app.shared", "app.shared.outbox", "app.users.application", "app.users.domain"]
+depends_on = [
+    "app.shared",
+    "app.shared.outbox",
+    "app.users.application",
+    "app.users.contracts.published_events",
+    "app.users.domain",
+]
 
 [[modules]]
 path = "app.users.presentation"
@@ -205,8 +220,12 @@ path = "app.backoffice.contracts.admin"
 depends_on = ["app.shared"]
 
 [[modules]]
+path = "app.backoffice.contracts.consumed_events"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
 path = "app.backoffice.infra"
-depends_on = ["app.backoffice.application", "app.shared"]
+depends_on = ["app.backoffice.application", "app.backoffice.contracts.consumed_events", "app.shared"]
 
 [[modules]]
 path = "app.backoffice.presentation"

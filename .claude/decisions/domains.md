@@ -91,7 +91,7 @@
 ## An event is written only through the outbox repository of the domain's unit of work, which builds it from the entity
 - One `<Domain>OutboxEventRepositoryPort` per domain, one method per event taking the entity
   (`uow.outbox_event_repository.insert_account_changed`). A use case never builds an event; `application` and `domain`
-  import neither `app.shared.events` nor `app.shared.outbox`.
+  import neither the domain's `contracts/` nor `app.shared.outbox`.
 - Why: every path that changes an aggregate publishes the same snapshot. Copies built in each use case drift: a
   field with a default added to one copy, the other publishes the default under a newer version and the
   subscriber overwrites the right value. The contract also stays out of `application`.
@@ -137,8 +137,9 @@
 
 ## The shapes a domain exchanges live in its `contracts/`, one file per channel
 - `http.py`, `admin.py`, requests and responses alike; `browser_messages.py`, messages to browser tabs, today only
-  signals (`realtime.md`). `presentation` imports only the HTTP files, `infra` only the messages, `application` and
-  `domain` none; each file is a tach module of its own. Integration events are still in `shared/events/contracts/`.
+  signals (`realtime.md`); `published_events.py` and `consumed_events.py`, events between domains. `presentation`
+  imports only the HTTP files, `infra` only the messages and events, `application` and `domain` none; each file is a
+  tach module of its own.
 - A third party's format stays in `infra` beside its client, a port's types in `application/ports/`.
 - A shape sent over two channels keeps its common fields in a file of its own, holding only what every recipient
   may see: the HTTP schema inherits them, the browser message nests them beside `type`.
@@ -148,6 +149,19 @@
 - Rejected: one class for HTTP and Centrifugo, or two unrelated ones — envelopes differ; copies drift.
 - Rejected: one tach module per folder with `[[interfaces]]` — imports between the files went unseen.
 - Source: PR #334, 2026-12-30
+
+## The publisher of an event and each of its readers declare their own class; a test keeps them compatible
+- `Published…Event` holds everything the domain sends, `Consumed…Event` only the fields its reader needs.
+- `test_event_compatibility.py` compares the classes and has each reader parse a sample of every message shape
+  still in the topic. Each half catches what the other cannot: a misspelled field with a default; an old message
+  without a new required field.
+- Why: with a shared class, after the split a field one reader needs means a new library release for the publisher
+  and every reader, and a field the publisher drops breaks readers that never used it.
+- Rejected: one class in `shared/` for both sides (until 2026-12-30) — the reasons above.
+- Rejected: two classes without the test — the type checker does not see them diverge, and messages pile up in the DLQ.
+- Revisit when: a domain moves to its own service — the publisher then ships the event's JSON schema and each reader
+  checks against it in its own CI.
+- Source: 2026-12-28, 2026-12-30
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's

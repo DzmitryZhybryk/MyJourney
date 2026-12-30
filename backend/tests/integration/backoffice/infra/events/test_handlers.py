@@ -2,10 +2,10 @@ import datetime as dt
 from uuid import UUID
 
 from app.backoffice.application.ports.account_repository import AccountListItem
+from app.backoffice.contracts.consumed_events import ConsumedAccountChangedEvent, ConsumedProfileChangedEvent
 from app.backoffice.infra.events.handlers import apply_account_changed, apply_profile_changed
 from app.backoffice.infra.repositories import AccountRepository
 from app.shared.enums import SortDirectionEnum
-from app.shared.events import AccountChangedEvent, ProfileChangedEvent
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.pagination.offset import OffsetPageQuery
 from tests.builders import make_account_filters
@@ -17,7 +17,7 @@ async def test_apply_handlers_write_both_event_snapshots_into_one_row(
 ) -> None:
     """Обработчики учётной записи и профиля переносят каждое поле события в общую строку аккаунта."""
     user_id = UUID(int=1)
-    account_changed_event = AccountChangedEvent(
+    account_changed_event = ConsumedAccountChangedEvent(
         user_id=user_id,
         email="neo@example.com",
         username="neo",
@@ -28,7 +28,7 @@ async def test_apply_handlers_write_both_event_snapshots_into_one_row(
         deleted_at=dt.datetime(2026, 1, 3, tzinfo=dt.UTC),
         version=2,
     )
-    profile_changed_event = ProfileChangedEvent(
+    profile_changed_event = ConsumedProfileChangedEvent(
         user_id=user_id,
         display_name="Neo",
         marketing_emails_consent=True,

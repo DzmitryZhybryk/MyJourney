@@ -3,13 +3,13 @@
 from app.backoffice.application.ports.account_repository import AccountAuthPart, AccountProfilePart
 from app.backoffice.application.schemas.commands import ApplyAccountChangedCommand, ApplyProfileChangedCommand
 from app.backoffice.application.services.account import AccountService
+from app.backoffice.contracts.consumed_events import ConsumedAccountChangedEvent, ConsumedProfileChangedEvent
 from app.backoffice.infra.uow import BackofficeUnitOfWork
-from app.shared.events import AccountChangedEvent, ProfileChangedEvent
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
 
 
-async def apply_account_changed(event: AccountChangedEvent, registry: ComponentRegistry) -> None:
+async def apply_account_changed(event: ConsumedAccountChangedEvent, registry: ComponentRegistry) -> None:
     """
     Применяет снимок учётной записи к строке списка аккаунтов.
 
@@ -39,7 +39,7 @@ async def apply_account_changed(event: AccountChangedEvent, registry: ComponentR
         await account_service.apply_account_changed(user_id=event.user_id, command=command)
 
 
-async def apply_profile_changed(event: ProfileChangedEvent, registry: ComponentRegistry) -> None:
+async def apply_profile_changed(event: ConsumedProfileChangedEvent, registry: ComponentRegistry) -> None:
     """
     Применяет снимок профиля к строке списка аккаунтов.
 

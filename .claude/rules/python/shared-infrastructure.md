@@ -24,8 +24,9 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 - Manual row order (`fractional_index/`): the domain supplies only a frozen scope dataclass and the
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
-- `contracts/` holds only the bases of what domains exchange (`Signal`), never a concrete message; it imports
-  nothing from `shared`. The messages themselves are in the domain's `contracts/` (`layers.md`).
+- `contracts/` holds only the bases of what domains exchange (`Signal`, `PublishedIntegrationEvent`,
+  `ConsumedIntegrationEvent`), never a concrete message; it imports nothing from `shared`. The messages
+  themselves are in the domain's `contracts/` (`layers.md`).
 - `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
   with its model, repository and sender; a sender supplies one pass, `loop.py` retries it. Email and tasks do
   not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.
@@ -72,8 +73,12 @@ maps it to text:
   changes a published field writes it; a missed one leaves the subscriber silently stale. The entity carries
   `VersionedEntityMixin`: read under a row lock, one `_bump_version()` per domain operation, written through
   `_execute_versioned_update`. A subscriber ignores a snapshot not newer than the one it stored.
-- A topic keeps messages of every past shape: a new event field is read with a default, an incompatible change
-  is a new event name.
+- The publisher and each reader of an event have classes of their own, compared by `test_event_compatibility.py`.
+  A reader declares only the fields it needs and does not validate values.
+- A topic keeps messages of every past shape. A changed event adds the next sample to `event_samples/<event>/`;
+  an old sample is never edited, and is deleted only once every row is republished, compaction has passed and
+  every group's `.dlq` is empty. A reader takes a new field with a `None` default. An incompatible change, or a
+  new meaning of an old value, is a new event name.
 - A signal to a user's open tabs is a row in the domain's `outbox_browser_messages`, written before `commit()`:
   `uow.outbox_browser_message_repository.insert_<signal>(user_id)`, a method over `_insert_personal_signal`, which
   knows the channel and the lifetime. `browser_message_worker.py` carries it to Centrifugo.

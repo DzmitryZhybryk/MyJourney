@@ -15,6 +15,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from app.geo.application.services.city import CityService
+from app.shared.contracts import PublishedIntegrationEvent
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from app.users.application.services.user import UserService
 from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, make_pem_key_pair
@@ -75,3 +76,16 @@ def import_app_modules(module_name_of: Callable[[Path], str]) -> Callable[[str],
         )
 
     return _import_modules
+
+
+@pytest.fixture(scope="session")
+def published_event_classes(
+    import_app_modules: Callable[[str], tuple[ModuleType, ...]],
+) -> tuple[type[PublishedIntegrationEvent], ...]:
+    """События, которые публикуют домены: классы из всех ``contracts/published_events.py``."""
+    return tuple(
+        cls
+        for module in import_app_modules("*/contracts/published_events.py")
+        for cls in vars(module).values()
+        if isinstance(cls, type) and issubclass(cls, PublishedIntegrationEvent) and cls.__module__ == module.__name__
+    )

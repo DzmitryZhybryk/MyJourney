@@ -2,10 +2,10 @@ import datetime as dt
 from typing import ClassVar
 from uuid import UUID
 
-from app.shared.events.event import IntegrationEvent
+from app.shared.contracts import PublishedIntegrationEvent
 
 
-class ProfileChangedEvent(IntegrationEvent):
+class PublishedProfileChangedEvent(PublishedIntegrationEvent):
     """
     Профиль пользователя изменился: его публичное состояние на момент коммита.
 

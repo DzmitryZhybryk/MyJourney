@@ -1,9 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.application.ports.outbox_event_repository import AuthOutboxEventRepositoryPort
+from app.auth.contracts.published_events import PublishedAccountChangedEvent
 from app.auth.domain.entities import UserCredentialsEntity
 from app.auth.infra.models import AuthOutboxEvent
-from app.shared.events import AccountChangedEvent
 from app.shared.outbox.events.repository import OutboxEventRepository
 
 
@@ -13,7 +13,7 @@ class AuthOutboxEventRepository(OutboxEventRepository[AuthOutboxEvent], AuthOutb
 
     async def insert_account_changed(self, user_credentials_entity: UserCredentialsEntity) -> None:
         await self._insert_event(
-            AccountChangedEvent(
+            PublishedAccountChangedEvent(
                 user_id=user_credentials_entity.user_id,
                 email=user_credentials_entity.email,
                 username=user_credentials_entity.username,
