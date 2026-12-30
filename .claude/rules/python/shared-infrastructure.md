@@ -24,6 +24,8 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 - Manual row order (`fractional_index/`): the domain supplies only a frozen scope dataclass and the
   `_sort_key_scope` hook of `BaseSortKeyRepository`; the model declares its own unique index over
   scope + `sort_key`.
+- `contracts/` holds only the bases of what domains exchange (`Signal`), never a concrete message; it imports
+  nothing from `shared`. The messages themselves are in the domain's `contracts/` (`layers.md`).
 - `outbox/` holds what leaves through a domain's own outbox table: `events/` and `browser_messages/`, each
   with its model, repository and sender; a sender supplies one pass, `loop.py` retries it. Email and tasks do
   not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.

@@ -9,6 +9,16 @@ from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.account import AccountService
 from app.auth.application.services.auth import AuthService
 from app.auth.application.services.email_verification import EmailVerificationService
+from app.auth.contracts.http import (
+    GetCurrentAccountResponse,
+    LoginRequest,
+    LoginResponse,
+    RefreshResponse,
+    RegisterRequest,
+    RegisterResponse,
+    SendEmailVerificationResponse,
+    VerifyEmailRequest,
+)
 from app.auth.presentation.cookies import clear_refresh_token_cookie, set_refresh_token_cookie
 from app.auth.presentation.dependencies import (
     account_service_dependency,
@@ -26,16 +36,6 @@ from app.auth.presentation.responses import (
     REGISTER_RESPONSES,
     SEND_EMAIL_VERIFICATION_RESPONSES,
     VERIFY_EMAIL_RESPONSES,
-)
-from app.auth.presentation.schemas import (
-    GetCurrentAccountResponse,
-    LoginRequest,
-    LoginResponse,
-    RefreshResponse,
-    RegisterRequest,
-    RegisterResponse,
-    SendEmailVerificationResponse,
-    VerifyEmailRequest,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
 

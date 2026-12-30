@@ -5,16 +5,16 @@ from pydantic import StringConstraints
 
 from app.geo.application.schemas.commands import GetCityNamesCommand, SearchCitiesCommand
 from app.geo.application.services.city import CityService
-from app.geo.domain.enums import LanguageEnum
-from app.geo.presentation.dependencies import city_service_dependency
-from app.geo.presentation.responses import GET_CITY_NAMES_RESPONSES, SEARCH_CITIES_RESPONSES
-from app.geo.presentation.schemas import (
+from app.geo.contracts.http import (
     CityName,
     CitySearchItem,
     GetCityNamesRequest,
     GetCityNamesResponse,
     SearchCitiesResponse,
 )
+from app.geo.domain.enums import LanguageEnum
+from app.geo.presentation.dependencies import city_service_dependency
+from app.geo.presentation.responses import GET_CITY_NAMES_RESPONSES, SEARCH_CITIES_RESPONSES
 from app.shared.infra.jwt.dependency import current_user_id_dependency
 
 geo_router = APIRouter()

@@ -16,6 +16,9 @@ other domain's service). That test is the only copy of the table; read it, do no
   add a port in `application/ports/`, or call the other domain through a client in `infra`. If none fits,
   stop and ask the owner.
 - **Never widen the tables in the test to make an edge pass.** Changing them is an owner decision.
+- **Each file of a domain's `contracts/` is a module of its own**, so an edge names the file
+  (`auth.infra → auth.contracts.browser_messages`). Declare a new file in the change that adds it: tach
+  lets anyone import a file it does not know.
 - **Remove an edge tach reports as unused** in the same change.
 - **Name every added or removed edge in the reply**, one line each — the owner does not read this file
   in diffs.

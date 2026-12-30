@@ -1,21 +1,22 @@
 """
 Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
 а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
-импортируют и пакеты исходящих сообщений: межмодульные события и outbox.
+импортируют и формы обмена с пакетами исходящих сообщений: ``contracts``, межмодульные события и outbox.
 
 tach этого не видит: ``app.shared`` вместе с событиями для него один модуль, и слою, которому разрешён
-``shared``, разрешён весь пакет, а outbox хоть и отдельный модуль, но импорт под ``TYPE_CHECKING`` tach
-пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
+``shared``, разрешён весь пакет, а ``contracts`` и outbox хоть и отдельные модули, но импорт под
+``TYPE_CHECKING`` tach пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
 ``__init__`` shared-пакета, реэкспортирующего адаптер рядом с портом. Проверка идёт в чистом
 интерпретаторе (``-I``), потому что в процессе pytest эти библиотеки уже загружены другими тестами;
 ``cwd`` — пустой каталог, чтобы настройки не прочитали ``.env``. Список модулей строится по файлам, а
 не импортом пакетов: импорт пакета сам и есть проверяемое действие. Время ограничено потолком
-unit-уровня. Импорты сообщений читаются из исходника, поэтому видны и те, что под ``TYPE_CHECKING``.
+unit-уровня. Импорты форм обмена читаются из исходника, поэтому видны и те, что под ``TYPE_CHECKING``.
 """
 
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -29,7 +30,7 @@ _BACKEND_DIR: Final[Path] = Path(__file__).resolve().parents[3]
 _FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette", "sqlalchemy")
 _LAYERS: Final[tuple[str, ...]] = ("application", "domain")
 _WEB_FRAMEWORKS: Final[tuple[str, ...]] = ("fastapi", "starlette")
-_OUTGOING_MESSAGE_PACKAGES: Final[tuple[str, ...]] = ("app.shared.events", "app.shared.outbox")
+_EXCHANGE_PACKAGE: Final[re.Pattern[str]] = re.compile(r"app\.(\w+\.contracts|shared\.events|shared\.outbox)\b")
 
 _CHILD_CODE: Final[str] = """
 import importlib
@@ -89,16 +90,15 @@ def test_application_and_domain_import_without_web_and_orm_frameworks(
     assert loaded == [], f"загружены фреймворки при импорте {len(module_names)} модулей"
 
 
-def test_application_and_domain_import_no_outgoing_messages() -> None:
-    """Модули application/ и domain/ не импортируют события и outbox: сообщение из сущности собирает infra домена."""
+def test_application_and_domain_import_no_contracts_events_or_outbox() -> None:
+    """Модули application/ и domain/ не знают форм обмена: ответ собирает presentation, сообщение — infra домена."""
     paths = _layer_files()
 
     violations = [
         f"{path.relative_to(_BACKEND_DIR)}: {name}"
         for path in paths
         for name in sorted(_imported_names(path))
-        for package in _OUTGOING_MESSAGE_PACKAGES
-        if name == package or name.startswith(f"{package}.")
+        if _EXCHANGE_PACKAGE.match(name)
     ]
 
     assert paths

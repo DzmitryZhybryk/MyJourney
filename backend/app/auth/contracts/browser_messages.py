@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Literal
 
-from app.shared.infra.centrifugo import Signal
+from app.shared.contracts import Signal
 
 
 class AuthSignalTypeEnum(StrEnum):

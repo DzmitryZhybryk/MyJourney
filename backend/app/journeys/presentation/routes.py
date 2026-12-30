@@ -13,20 +13,7 @@ from app.journeys.application.schemas.commands import (
     UpdateJourneyCommand,
 )
 from app.journeys.application.services.journey import JourneyService
-from app.journeys.presentation.dependencies import journey_service_dependency
-from app.journeys.presentation.responses import (
-    CREATE_JOURNEY_RESPONSES,
-    DELETE_JOURNEY_RESPONSES,
-    GET_JOURNEY_DISTANCE_RESPONSES,
-    GET_JOURNEY_YEARS_RESPONSES,
-    GET_JOURNEYS_GLOBE_RESPONSES,
-    GET_JOURNEYS_MAP_RESPONSES,
-    GET_JOURNEYS_RESPONSES,
-    GET_MOVEMENTS_MAP_RESPONSES,
-    MOVE_JOURNEY_RESPONSES,
-    UPDATE_JOURNEY_RESPONSES,
-)
-from app.journeys.presentation.schemas import (
+from app.journeys.contracts.http import (
     CreateJourneyRequest,
     GetJourneyDistanceRequest,
     GetJourneyDistanceResponse,
@@ -40,6 +27,19 @@ from app.journeys.presentation.schemas import (
     MoveJourneyRequest,
     MoveJourneyResponse,
     UpdateJourneyRequest,
+)
+from app.journeys.presentation.dependencies import journey_service_dependency
+from app.journeys.presentation.responses import (
+    CREATE_JOURNEY_RESPONSES,
+    DELETE_JOURNEY_RESPONSES,
+    GET_JOURNEY_DISTANCE_RESPONSES,
+    GET_JOURNEY_YEARS_RESPONSES,
+    GET_JOURNEYS_GLOBE_RESPONSES,
+    GET_JOURNEYS_MAP_RESPONSES,
+    GET_JOURNEYS_RESPONSES,
+    GET_MOVEMENTS_MAP_RESPONSES,
+    MOVE_JOURNEY_RESPONSES,
+    UPDATE_JOURNEY_RESPONSES,
 )
 from app.shared.infra.jwt.dependency import current_user_id_dependency
 from app.shared.pagination.cursor import CursorPageQuery

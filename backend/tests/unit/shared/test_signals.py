@@ -8,7 +8,7 @@ Guard: каждый сигнал приложения доходит до фро
 from typing import get_args
 
 from app.composition.schemas import EXTRA_SCHEMAS
-from app.shared.infra.centrifugo import Signal
+from app.shared.contracts import Signal
 
 
 def test_signals_are_all_exported_to_openapi(signal_classes: tuple[type[Signal], ...]) -> None:

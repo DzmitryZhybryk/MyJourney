@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.media.application.schemas.results import GetMediaConfigResult
-from app.media.presentation.admin.schemas import (
+from app.media.contracts.admin import (
     AdminGetMediaConfigResponse,
     AdminUpdateMediaConfigRequest,
     MediaConfigSnapshot,

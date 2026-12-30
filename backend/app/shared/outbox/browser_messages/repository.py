@@ -4,7 +4,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
-from app.shared.infra.centrifugo import Signal
+from app.shared.contracts import Signal
 from app.shared.infra.db.postgres.repository import BaseDBRepository
 from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
 
