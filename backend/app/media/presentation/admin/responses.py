@@ -1,9 +1,10 @@
 from typing import Final
 
 from app.media.presentation.responses import INTERNAL_ERROR_RESPONSE
+from app.shared.access import PermissionRequiredError
 from app.shared.infra.fastapi.errors.examples import error_response_example
 from app.shared.infra.fastapi.errors.schemas import ErrorResponse
-from app.shared.infra.jwt import InvalidAccessTokenError, PermissionRequiredError
+from app.shared.infra.jwt import InvalidAccessTokenError
 from app.shared.types import DictStrAny, OpenAPIResponses
 from app.shared.versioned_config import ConfigVersionConflictError
 

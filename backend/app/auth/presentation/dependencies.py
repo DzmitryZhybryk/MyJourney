@@ -12,6 +12,7 @@ from app.auth.application.services.email_verification import EmailVerificationSe
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.exceptions import InvalidRefreshTokenError
 from app.auth.infra.access_token_signer import get_access_token_signer
+from app.auth.infra.challenge_code_cipher import get_challenge_code_cipher
 from app.auth.infra.clients.internal_users_client import InternalUsersClient
 from app.auth.infra.uow import AuthUnitOfWork
 from app.auth.presentation.cookies import read_refresh_token_cookie
@@ -20,7 +21,6 @@ from app.shared.infra.crypto import (
     SaltedHasherPort,
     SecretCipherPort,
     get_argon2_salted_hasher,
-    get_fernet_secret_cipher,
     get_sha256_deterministic_hasher,
 )
 from app.shared.infra.db.postgres.dependency import db_session_dependency
@@ -72,12 +72,12 @@ def secret_cipher_dependency() -> SecretCipherPort:
     """
     Возвращает шифратор одноразовых кодов.
 
-    Stateless singleton на процесс (см. ``get_fernet_secret_cipher``).
+    Stateless singleton на процесс (см. ``get_challenge_code_cipher``).
 
     Scenarios:
         - отправка и ввод кода в диалоге «Подтвердите email»
     """
-    return get_fernet_secret_cipher()
+    return get_challenge_code_cipher()
 
 
 def deterministic_hasher_dependency() -> DeterministicHasherPort:

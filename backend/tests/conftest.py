@@ -56,10 +56,10 @@ for _key, _value in _TEST_ENV_DEFAULTS.items():
 # синглтон ``settings``, которому нужны заполненные env-поля (E402 осознанно).
 from app.auth.domain.value_objects import AuthConfigSnapshot  # noqa: E402
 from app.auth.infra.access_token_signer import get_access_token_signer  # noqa: E402
-from app.shared.infra.crypto import get_fernet_secret_cipher  # noqa: E402
+from app.auth.infra.challenge_code_cipher import get_challenge_code_cipher  # noqa: E402
+from app.shared.access import AccessTokenClaims  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
-from app.shared.infra.jwt import AccessTokenClaims  # noqa: E402
 from tests.builders import (  # noqa: E402
     LONDON_POINT,
     MOSCOW_POINT,
@@ -265,7 +265,7 @@ def fake_salted_hasher() -> FakeSaltedHasher:
 @pytest.fixture
 def secret_cipher() -> FernetSecretCipher:
     # Ключ из settings, а не литерал: в api-тестах код шифрует сам тест, а расшифровывает приложение.
-    return get_fernet_secret_cipher()
+    return get_challenge_code_cipher()
 
 
 @pytest.fixture

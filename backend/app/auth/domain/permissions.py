@@ -3,7 +3,7 @@ from types import MappingProxyType
 from typing import Final
 
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
-from app.shared.infra.jwt import PermissionEnum
+from app.shared.access import PermissionEnum
 
 ROLE_PERMISSIONS: Final[Mapping[UserRoleEnum, frozenset[PermissionEnum]]] = MappingProxyType(
     {

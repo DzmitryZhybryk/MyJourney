@@ -10,7 +10,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.utils import base64url_encode
 
-from app.shared.infra.jwt import AccessTokenClaims, JWTDecodeError
+from app.shared.access import AccessTokenClaims
+from app.shared.infra.jwt import JWTDecodeError
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from app.shared.types import DictStrAny
 from tests.builders import ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER

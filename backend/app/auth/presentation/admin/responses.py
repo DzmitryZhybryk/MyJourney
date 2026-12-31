@@ -9,10 +9,11 @@ from app.auth.exceptions import (
     RoleTransitionForbiddenError,
     TargetAccountNotFoundError,
 )
+from app.shared.access import PermissionRequiredError
 from app.shared.exceptions import InternalError
 from app.shared.infra.fastapi.errors.examples import error_response_example
 from app.shared.infra.fastapi.errors.schemas import ErrorResponse
-from app.shared.infra.jwt import InvalidAccessTokenError, PermissionRequiredError
+from app.shared.infra.jwt import InvalidAccessTokenError
 from app.shared.types import DictStrAny, OpenAPIResponses
 from app.shared.versioned_config import ConfigVersionConflictError
 

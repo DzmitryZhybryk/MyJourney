@@ -4,7 +4,7 @@ from functools import cache
 import jwt
 
 from app.auth.application.ports.access_token_signer import AccessTokenSignerPort
-from app.shared.infra.jwt import AccessTokenClaims
+from app.shared.access import AccessTokenClaims
 from app.shared.infra.jwt.schemas import AccessTokenPayload
 from app.shared.settings import settings
 

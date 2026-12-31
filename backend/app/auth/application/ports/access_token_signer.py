@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from app.shared.infra.jwt import AccessTokenClaims
+from app.shared.access import AccessTokenClaims
 
 __all__ = ["AccessTokenSignerPort"]
 

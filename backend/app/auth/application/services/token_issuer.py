@@ -8,8 +8,8 @@ from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.schemas.results import IssuedRefreshToken, TokenPair
 from app.auth.domain.entities import AuthSessionEntity, RefreshTokenEntity, UserCredentialsEntity
 from app.auth.domain.permissions import expand_permissions
+from app.shared.access import AccessTokenClaims
 from app.shared.infra.crypto import DeterministicHasherPort
-from app.shared.infra.jwt import AccessTokenClaims
 
 _REFRESH_TOKEN_SECRET_BYTES: Final[int] = 32
 

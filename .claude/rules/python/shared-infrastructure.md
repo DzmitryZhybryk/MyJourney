@@ -32,8 +32,8 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
   not go there. Only a domain's `infra` imports it; a vertical in `infra/` never does.
 - A domain repository subclasses `BaseDBRepository`; an external API client subclasses
   `BaseHTTPClient`.
-- A stateless object is a `@cache` factory `get_<name>()` next to its class; a presentation
-  dependency imports the factory, not the constructor.
+- A stateless object is a `@cache` factory `get_<name>()` next to its class or, if it takes a domain's
+  key, in that domain's `infra`; presentation imports the factory, not the constructor.
 - `app.shared.types` holds `DictStrAny` and the other aliases; use them instead of an inline
   `dict[str, Any]`.
 - An entity's `updated_at` is touched through `TimestampedEntityMixin._mark_updated()`, not by

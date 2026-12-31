@@ -3,7 +3,7 @@ from functools import cache
 import jwt
 from pydantic import ValidationError
 
-from app.shared.infra.jwt.claims import AccessTokenClaims
+from app.shared.access import AccessTokenClaims
 from app.shared.infra.jwt.exceptions import JWTDecodeError
 from app.shared.infra.jwt.schemas import AccessTokenPayload
 from app.shared.settings import settings
