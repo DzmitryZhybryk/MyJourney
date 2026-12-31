@@ -12,7 +12,8 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
 (`versioned_config/`) or a message to the browser, reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
-  a pool-owning component to copy from — `infra/db/postgres/component.py`.
+  a pool-owning component to copy from — `infra/db/postgres/component.py`. A long-running process of our
+  own is stopped by `run_worker` from there.
 - A vertical declares its own `*Port` Protocols in its `ports.py` (`TaskBusPort`,
   `EmailTransportPort`, `SaltedHasherPort`), not in a domain's `application/ports/` — the one
   exception to `layers.md`.

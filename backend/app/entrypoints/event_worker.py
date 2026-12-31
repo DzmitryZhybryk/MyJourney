@@ -7,8 +7,6 @@ Entrypoint процесса событий: отправляет события 
 
 import asyncio
 import logging
-import signal
-import sys
 
 from aiokafka import AIOKafkaProducer
 
@@ -16,7 +14,7 @@ from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_M
 from app.shared.enums import AppEnvEnum
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
-from app.shared.infra.di.lifecycle import run_components
+from app.shared.infra.di.lifecycle import run_components, run_worker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.kafka.admin import ensure_topics
 from app.shared.infra.kafka.component import KafkaProducerComponent
@@ -42,47 +40,45 @@ async def run_event_worker() -> None:  # pragma: no cover — entry-point обв
     # Иначе при каждом подключении — WARNING о пароле без шифрования: брокер доступен только внутри docker-сети.
     logging.getLogger("aiokafka.conn").setLevel(logging.ERROR)
 
-    # Процесс — PID 1 контейнера: без своего обработчика он игнорирует SIGTERM, и через 10 секунд Docker его убивает.
-    stop_requested = asyncio.Event()
-    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop_requested.set)
+    await run_worker(name="event_worker", work=_send_and_read_events)
 
-    try:
-        await ensure_topics(settings=settings, topics=EVENT_TOPICS)
-        for group in CONSUMER_GROUPS:
-            await report_parked_messages(settings=settings, group=group)
 
-        registry = ComponentRegistry()
-        components: list[BaseComponent] = [SqlAlchemyComponent(settings), KafkaProducerComponent(settings)]
-        async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
-            outbox_senders = [
-                OutboxEventSender(
-                    session_maker=registry.get(SessionMaker),
-                    producer=registry.get(AIOKafkaProducer),
-                    outbox_model=outbox_model,
-                )
-                for outbox_model in OUTBOX_EVENT_MODELS
-            ]
-            group_consumers = [
-                KafkaGroupConsumer(
-                    settings=settings,
-                    group=group,
-                    subscriptions=subscriptions,
-                    registry=registry,
-                    producer=registry.get(AIOKafkaProducer),
-                )
-                for group, subscriptions in CONSUMER_GROUPS.items()
-            ]
-            tasks = [task_group.create_task(runner.run()) for runner in (*outbox_senders, *group_consumers)]
-            logger.info("event_worker.started", outbox_count=len(outbox_senders), groups=tuple(CONSUMER_GROUPS))
+async def _send_and_read_events() -> None:  # pragma: no cover — entry-point обвязка, не unit-тестируется
+    """
+    Готовит топики и держит запущенными все корутины отправки и чтения.
 
-            await stop_requested.wait()
-            for task in tasks:
-                task.cancel()
-    except Exception:
-        logger.exception("event_worker.failed")
-        sys.exit(1)
+    Scenarios:
+        - работа процесса событий от подготовки до остановки
+    """
+    await ensure_topics(settings=settings, topics=EVENT_TOPICS)
+    for group in CONSUMER_GROUPS:
+        await report_parked_messages(settings=settings, group=group)
 
-    logger.info("event_worker.stopped")
+    registry = ComponentRegistry()
+    components: list[BaseComponent] = [SqlAlchemyComponent(settings), KafkaProducerComponent(settings)]
+    async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
+        outbox_senders = [
+            OutboxEventSender(
+                session_maker=registry.get(SessionMaker),
+                producer=registry.get(AIOKafkaProducer),
+                outbox_model=outbox_model,
+            )
+            for outbox_model in OUTBOX_EVENT_MODELS
+        ]
+        group_consumers = [
+            KafkaGroupConsumer(
+                settings=settings,
+                group=group,
+                subscriptions=subscriptions,
+                registry=registry,
+                producer=registry.get(AIOKafkaProducer),
+            )
+            for group, subscriptions in CONSUMER_GROUPS.items()
+        ]
+        for runner in (*outbox_senders, *group_consumers):
+            task_group.create_task(runner.run())
+
+        logger.info("event_worker.started", outbox_count=len(outbox_senders), groups=tuple(CONSUMER_GROUPS))
 
 
 if __name__ == "__main__":  # pragma: no cover
