@@ -49,6 +49,28 @@ async def test_insert_account_changed_writes_every_field_to_payload(
     }
 
 
+async def test_insert_account_changed_empty_dates_writes_null_to_payload(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Пустые даты уходят как ``null``, а не пропадают: без них читатель отверг бы каждую новую регистрацию."""
+    user_credentials_entity = make_user_credentials(
+        email_verified_at=None,
+        created_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+        deleted_at=None,
+    )
+
+    async with session_factory() as session:
+        uow = AuthUnitOfWork(session)
+        async with uow.transaction():
+            await uow.outbox_event_repository.insert_account_changed(user_credentials_entity)
+            await uow.commit()
+
+    async with session_factory() as reader:
+        event = (await reader.scalars(sa.select(AuthOutboxEvent))).one()
+
+    assert {name for name, value in event.payload.items() if value is None} == {"email_verified_at", "deleted_at"}
+
+
 async def test_insert_account_changed_without_commit_writes_nothing(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

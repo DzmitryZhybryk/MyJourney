@@ -1,7 +1,10 @@
+import asyncio
+import signal
+
 import pytest
 from structlog.testing import capture_logs
 
-from app.shared.infra.di.lifecycle import run_components
+from app.shared.infra.di.lifecycle import run_components, run_worker
 from app.shared.infra.di.registry import ComponentRegistry
 from tests.fakes import FakeComponent
 
@@ -93,3 +96,67 @@ async def test_run_components_body_error_stops_all_and_keeps_body_error() -> Non
 
     assert exc_info.value is body_error
     assert events == ["start:first", "start:second", "stop:first"]
+
+
+async def test_run_worker_sigterm_stops_components_and_logs_stopped() -> None:
+    """SIGTERM посреди работы: компоненты остановлены, в логе ``stopped``, процесс завершается без ошибки."""
+    events: list[str] = []
+
+    async def work() -> None:
+        components = [FakeComponent(name="first", events=events)]
+        async with run_components(components=components, registry=ComponentRegistry()):
+            signal.raise_signal(signal.SIGTERM)
+            await asyncio.Event().wait()
+
+    with capture_logs() as logs:
+        await run_worker(name="worker", work=work)
+
+    assert events == ["start:first", "stop:first"]
+    assert logs == [{"event": "worker.stopped", "log_level": "info"}]
+
+
+async def test_run_worker_failed_work_logs_error_and_exits_with_1() -> None:
+    """Работа упала: её ошибка в логе, код выхода 1."""
+    work_error = RuntimeError("broker unreachable")
+
+    async def work() -> None:
+        raise work_error
+
+    with capture_logs() as logs, pytest.raises(SystemExit) as exc_info:
+        await run_worker(name="worker", work=work)
+
+    assert exc_info.value.code == 1
+    assert logs == [{"event": "worker.failed", "log_level": "error", "exc_info": work_error}]
+
+
+async def test_run_worker_error_after_sigterm_logs_error_and_exits_with_1() -> None:
+    """Работа упала, уже останавливаясь по SIGTERM: это сбой, а не обычная остановка."""
+    stop_error = RuntimeError("stop failed")
+
+    async def work() -> None:
+        signal.raise_signal(signal.SIGTERM)
+        try:
+            await asyncio.Event().wait()
+        finally:
+            raise stop_error
+
+    with capture_logs() as logs, pytest.raises(SystemExit) as exc_info:
+        await run_worker(name="worker", work=work)
+
+    assert exc_info.value.code == 1
+    assert logs == [{"event": "worker.failed", "log_level": "error", "exc_info": stop_error}]
+
+
+@pytest.mark.parametrize("is_cancelled", [True, False])
+async def test_run_worker_work_ended_without_sigterm_exits_with_1(is_cancelled: bool) -> None:
+    """Работа закончилась или отменила себя сама, без SIGTERM: процесс не делает своё дело, код выхода 1."""
+
+    async def work() -> None:
+        if is_cancelled:
+            raise asyncio.CancelledError
+
+    with capture_logs() as logs, pytest.raises(SystemExit) as exc_info:
+        await run_worker(name="worker", work=work)
+
+    assert exc_info.value.code == 1
+    assert [(entry["event"], entry["log_level"]) for entry in logs] == [("worker.failed", "error")]

@@ -1,5 +1,9 @@
-from collections.abc import AsyncGenerator, Sequence
+import asyncio
+import signal
+import sys
+from collections.abc import AsyncGenerator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
+from typing import Any
 
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.registry import ComponentRegistry
@@ -81,3 +85,41 @@ async def _shutdown_in_reverse(started: Sequence[BaseComponent]) -> tuple[Except
             errors.append(exc)
 
     return tuple(errors)
+
+
+async def run_worker(*, name: str, work: Callable[[], Coroutine[Any, Any, None]]) -> None:
+    """
+    Выполняет работу процесса до SIGTERM; если она закончилась иначе, завершает процесс с кодом 1.
+
+    По SIGTERM работа отменяется целиком, на каком бы шаге ни была, и успевает освободить свои ресурсы.
+    Итог — строка лога ``<name>.stopped`` или ``<name>.failed``.
+
+    Scenarios:
+        - работа процесса, который отправляет или читает сообщения, пока его не остановят
+
+    Args:
+        name: Имя процесса для лога
+        work: Вся работа процесса вместе с подготовкой: сбой подготовки тоже должен попасть в лог
+
+    Raises:
+        SystemExit: Работа упала или закончилась без SIGTERM
+    """
+    stop_requested = asyncio.Event()
+    work_task = asyncio.create_task(work())
+
+    def stop() -> None:
+        stop_requested.set()
+        work_task.cancel()
+
+    # Процесс — PID 1 контейнера: без своего обработчика он игнорирует SIGTERM, и через 10 секунд Docker его убивает.
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop)
+    await asyncio.wait({work_task})
+
+    error = None if work_task.cancelled() else work_task.exception()
+    # Отменённая задача — ещё не остановка: библиотека может выпустить наружу CancelledError своей внутренней задачи.
+    if error is None and stop_requested.is_set():
+        logger.info(f"{name}.stopped")
+        return
+
+    logger.error(f"{name}.failed", exc_info=error)
+    sys.exit(1)

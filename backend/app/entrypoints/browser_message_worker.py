@@ -6,8 +6,6 @@ Entrypoint процесса сообщений браузеру: отправл�
 """
 
 import asyncio
-import signal
-import sys
 
 from app.composition.browser_messages import OUTBOX_BROWSER_MESSAGE_MODELS
 from app.shared.enums import AppEnvEnum
@@ -15,7 +13,7 @@ from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.centrifugo.component import CentrifugoComponent
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
-from app.shared.infra.di.lifecycle import run_components
+from app.shared.infra.di.lifecycle import run_components, run_worker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.logging import configure_logging, get_logger
 from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
@@ -32,34 +30,31 @@ async def run_browser_message_worker() -> None:  # pragma: no cover — entry-po
         - запуск процесса сообщений браузеру
     """
     configure_logging(settings.ENVIRONMENT in (AppEnvEnum.LOCAL, AppEnvEnum.DEVELOPMENT))
+    await run_worker(name="browser_message_worker", work=_send_browser_messages)
 
-    # Процесс — PID 1 контейнера: без своего обработчика он игнорирует SIGTERM, и через 10 секунд Docker его убивает.
-    stop_requested = asyncio.Event()
-    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop_requested.set)
 
-    try:
-        registry = ComponentRegistry()
-        components: list[BaseComponent] = [SqlAlchemyComponent(settings), CentrifugoComponent(settings)]
-        async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
-            outbox_senders = [
-                OutboxBrowserMessageSender(
-                    session_maker=registry.get(SessionMaker),
-                    transport=registry.get(BrowserChannelTransportPort),
-                    outbox_model=outbox_model,
-                )
-                for outbox_model in OUTBOX_BROWSER_MESSAGE_MODELS
-            ]
-            tasks = [task_group.create_task(outbox_sender.run()) for outbox_sender in outbox_senders]
-            logger.info("browser_message_worker.started", outbox_count=len(outbox_senders))
+async def _send_browser_messages() -> None:  # pragma: no cover — entry-point обвязка, не unit-тестируется
+    """
+    Держит запущенными все корутины отправки.
 
-            await stop_requested.wait()
-            for task in tasks:
-                task.cancel()
-    except Exception:
-        logger.exception("browser_message_worker.failed")
-        sys.exit(1)
+    Scenarios:
+        - работа процесса сообщений браузеру до остановки
+    """
+    registry = ComponentRegistry()
+    components: list[BaseComponent] = [SqlAlchemyComponent(settings), CentrifugoComponent(settings)]
+    async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
+        outbox_senders = [
+            OutboxBrowserMessageSender(
+                session_maker=registry.get(SessionMaker),
+                transport=registry.get(BrowserChannelTransportPort),
+                outbox_model=outbox_model,
+            )
+            for outbox_model in OUTBOX_BROWSER_MESSAGE_MODELS
+        ]
+        for outbox_sender in outbox_senders:
+            task_group.create_task(outbox_sender.run())
 
-    logger.info("browser_message_worker.stopped")
+        logger.info("browser_message_worker.started", outbox_count=len(outbox_senders))
 
 
 if __name__ == "__main__":  # pragma: no cover
