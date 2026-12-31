@@ -3,9 +3,9 @@
 ## Role, plan and expanded permissions travel in the access token; routes check permissions only
 - `auth` expands role ∪ plan into a `permissions` list (`auth/domain/permissions.py`, the only copy of
   the map) and signs it into the token. A route declares `PermissionChecker(PermissionEnum.<…>)`; it never
-  reads role or plan. Permission names are the token's contract, so they live in `shared/infra/jwt`
-  (`PermissionEnum`), not in `auth.domain`, which other domains may not import. `plan` stays a claim
-  only for future numeric limits a permission cannot express.
+  reads role or plan. Permission names are the token's contract, so one list for all domains lives in
+  `shared/access` (`PermissionEnum`), not in `auth.domain`, which other domains may not import. `plan` stays a
+  claim only for future numeric limits a permission cannot express.
 - Access TTL is 15 minutes: a demotion or an expired plan lives until the token expires. The TTL is set in env and
   changes with a deploy, unlike the session TTL in the auth admin config: it bounds how long a revoked right lives.
 - A permission is named `<domain>.<resource>.<action>`, the member name its value upper-cased
@@ -28,14 +28,20 @@
   right lives, with no deploy to review it.
 - Rejected: a permission name as a string literal in each route (until 2026-11-21) — a copy per route, a
   typo caught only by an api test; `PermissionEnum` makes it a type error.
+- Rejected: `PermissionEnum` and `AccessTokenClaims` in `shared/infra/jwt` (until 2026-12-31) — `auth/domain` needs
+  them, and importing them loaded PyJWT and the application settings into it.
+- Rejected: each domain declares its own permissions — the role map lives in `auth`, which is released together with
+  a new right anyway, and the names would be copied and compared by a test.
 - Rejected: `auth.account_read` (a second spelling, underscore) and `accounts.read` (the owner of the permission
   is not visible).
 - Rejected: `assign` and other synonyms of `edit` (until 2026-12-09) — two words for one action.
 - Rejected: the token's right alone for a role change — leaves the demotion window open for the one action that
   changes who holds rights.
 - Revisit when: the permission list reaches hundreds (header size) — then the token carries role + plan
-  and services cache the map from `auth`; routes do not change.
-- Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07; #55, 2026-11-22; #54, 2026-12-09
+  and services cache the map from `auth`; routes do not change. The first domain is extracted — then it may
+  declare its own permissions: a token carries strings, and an unknown one breaks no reader.
+- Source: role model (#52), 2026-11-12; access TTL kept in env (#81), 2026-12-07; #55, 2026-11-22; #54, 2026-12-09;
+  `shared/access` (#134), 2026-12-28
 
 ## Access tokens are signed with ES256; only `auth` holds the private key, verifiers only the public one
 - `auth` signs (`AccessTokenSignerPort`, `JWTAccessTokenSigner` in `auth/infra`, which other domains may not

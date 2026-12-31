@@ -4,7 +4,7 @@ from uuid import uuid4
 import jwt
 
 from app.auth.infra.access_token_signer import JWTAccessTokenSigner
-from app.shared.infra.jwt import AccessTokenClaims
+from app.shared.access import AccessTokenClaims
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 
 _EXPIRE_MINUTES: Final[int] = 7

@@ -19,10 +19,10 @@ from procrastinate import Blueprint, JobContext, RetryStrategy
 from app.auth.application.ports.tasks import SEND_VERIFICATION_EMAIL_TASK
 from app.auth.application.services.cleanup import CleanupService
 from app.auth.exceptions import ChallengeExpiryWithoutTimezoneError
+from app.auth.infra.challenge_code_cipher import get_challenge_code_cipher
 from app.auth.infra.email_renderer import render_verification_email
 from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.exceptions import TemporaryError
-from app.shared.infra.crypto import get_fernet_secret_cipher
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.infra.email import EmailTransportPort
@@ -84,7 +84,7 @@ async def send_verification_email(
 
     registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
     transport = registry.get(EmailTransportPort)
-    code = get_fernet_secret_cipher().decrypt(code_ciphertext)
+    code = get_challenge_code_cipher().decrypt(code_ciphertext)
     message = render_verification_email(email=email, code=code)
     await transport.send(message)
     logger.info("auth.verification_email.sent", user_id=user_id)

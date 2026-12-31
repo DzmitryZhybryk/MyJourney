@@ -2,10 +2,8 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.shared.infra.jwt.claims import AccessTokenClaims
+from app.shared.access import AccessTokenClaims, PermissionEnum, PermissionRequiredError
 from app.shared.infra.jwt.dependency import current_user_claims_dependency
-from app.shared.infra.jwt.exceptions import PermissionRequiredError
-from app.shared.infra.jwt.permissions import PermissionEnum
 
 
 class PermissionChecker:

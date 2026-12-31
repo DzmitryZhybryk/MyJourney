@@ -5,8 +5,8 @@ import pytest
 from app.auth.application.schemas.metadata import ClientMetadata
 from app.auth.application.services.token_issuer import TokenIssuer
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
+from app.shared.access import PermissionEnum
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher
-from app.shared.infra.jwt import PermissionEnum
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier
 from tests.builders import make_auth_session, make_user_credentials
 

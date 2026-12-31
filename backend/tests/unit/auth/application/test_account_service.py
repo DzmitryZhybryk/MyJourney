@@ -20,7 +20,7 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
-from app.shared.infra.jwt import PermissionRequiredError
+from app.shared.access import PermissionRequiredError
 from tests.builders import ADMIN_ID, TARGET_ACCOUNT_ID, make_user_credentials
 from tests.fakes import (
     FakeAuthOutboxBrowserMessageRepository,

@@ -8,7 +8,7 @@ from app.backoffice.application.services.account import AccountService
 from app.backoffice.contracts.admin import AdminGetAccountsRequest, AdminGetAccountsResponse
 from app.backoffice.presentation.admin.responses import GET_ACCOUNTS_RESPONSES
 from app.backoffice.presentation.dependencies import account_service_dependency
-from app.shared.infra.jwt import PermissionEnum
+from app.shared.access import PermissionEnum
 from app.shared.infra.jwt.permission_checker import PermissionChecker
 from app.shared.pagination.offset import OffsetPageQuery
 

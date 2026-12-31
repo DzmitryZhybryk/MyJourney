@@ -28,7 +28,7 @@ from app.auth.presentation.admin.responses import (
     UPDATE_AUTH_CONFIG_RESPONSES,
 )
 from app.auth.presentation.dependencies import account_service_dependency, auth_config_service_dependency
-from app.shared.infra.jwt import AccessTokenClaims, PermissionEnum
+from app.shared.access import AccessTokenClaims, PermissionEnum
 from app.shared.infra.jwt.permission_checker import PermissionChecker
 
 auth_admin_router = APIRouter()

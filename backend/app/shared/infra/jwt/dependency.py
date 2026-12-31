@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.shared.infra.jwt.claims import AccessTokenClaims
+from app.shared.access import AccessTokenClaims
 from app.shared.infra.jwt.exceptions import InvalidAccessTokenError, JWTDecodeError
 from app.shared.infra.jwt.verifier import JWTAccessTokenVerifier, get_access_token_verifier
 from app.shared.logging import bind_log_context

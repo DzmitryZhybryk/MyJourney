@@ -1,7 +1,7 @@
 """
-Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette и SQLAlchemy,
-а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и ``domain`` не
-импортируют и формы обмена с пакетом исходящих сообщений: ``contracts`` и outbox.
+Guard: импорт ``application`` и ``domain`` любого домена не тянет FastAPI, Starlette, SQLAlchemy и настройки
+приложения, а точки входа фоновых процессов и база HTTP-схем — FastAPI и Starlette. ``application`` и
+``domain`` не импортируют и формы обмена с пакетом исходящих сообщений: ``contracts`` и outbox.
 
 tach этого не видит: он сверяет только связи между нашими модулями, а импорт под ``TYPE_CHECKING``
 пропускает. Фреймворки приходят не из кода слоёв, а транзитивно — через
@@ -87,6 +87,17 @@ def test_application_and_domain_import_without_web_and_orm_frameworks(
     assert module_names, "не найдено ни одного модуля application/ или domain/ — сломан поиск файлов"
     loaded = _frameworks_loaded_by(module_names, _FRAMEWORKS, tmp_path)
     assert loaded == [], f"загружены фреймворки при импорте {len(module_names)} модулей"
+
+
+def test_application_and_domain_import_without_settings(
+    tmp_path: Path,
+    module_name_of: Callable[[Path], str],
+) -> None:
+    """Импорт всех модулей application/ и domain/ в чистом интерпретаторе не читает настройки приложения."""
+    module_names = sorted(module_name_of(path) for path in _layer_files())
+
+    assert module_names
+    assert _frameworks_loaded_by(module_names, ("app.shared.settings",), tmp_path) == []
 
 
 def test_application_and_domain_import_no_contracts_or_outbox() -> None:

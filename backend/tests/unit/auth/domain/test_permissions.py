@@ -4,7 +4,7 @@ import pytest
 
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.domain.permissions import PLAN_PERMISSIONS, ROLE_PERMISSIONS, expand_permissions
-from app.shared.infra.jwt import PermissionEnum
+from app.shared.access import PermissionEnum
 
 _ADMIN_PERMISSIONS: Final[frozenset[PermissionEnum]] = frozenset(
     {

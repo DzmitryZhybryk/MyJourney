@@ -19,7 +19,7 @@ from app.auth.exceptions import (
     OwnRoleChangeForbiddenError,
     TargetAccountNotFoundError,
 )
-from app.shared.infra.jwt import PermissionEnum, PermissionRequiredError
+from app.shared.access import PermissionEnum, PermissionRequiredError
 
 
 class AccountService:

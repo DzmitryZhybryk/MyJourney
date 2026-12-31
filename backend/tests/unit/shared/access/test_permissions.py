@@ -1,6 +1,6 @@
 import pytest
 
-from app.shared.infra.jwt import PermissionEnum
+from app.shared.access import PermissionEnum
 
 
 @pytest.mark.parametrize("permission", list(PermissionEnum))
