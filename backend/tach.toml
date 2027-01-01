@@ -4,6 +4,7 @@
 # модулей: app.shared.outbox доступен только infra доменов, app.shared.contracts — их contracts и outbox.
 # contracts домена — модуль на каждый файл: presentation берёт только HTTP-схемы, infra — только сообщения.
 # Из presentation в infra и в чужой домен ходит только dependencies.py, поэтому он объявлен отдельно от роутов.
+# Сессию базы тоже берёт только он: app.shared.infra.db.postgres.dependency выделен из app.shared ради этого.
 # depends_on заполняется `tach sync` из реальных импортов и ревизуется вручную:
 # любой неожиданный edge (напр. application → infra) — это нарушение.
 
@@ -88,6 +89,7 @@ depends_on = [
     "app.auth.infra",
     "app.auth.presentation.cookies",
     "app.shared",
+    "app.shared.infra.db.postgres.dependency",
     "app.users.application",
     "app.users.presentation.dependencies",
 ]
@@ -124,7 +126,7 @@ depends_on = [
 
 [[modules]]
 path = "app.geo.presentation.dependencies"
-depends_on = ["app.geo.application", "app.geo.infra", "app.shared"]
+depends_on = ["app.geo.application", "app.geo.infra", "app.shared.infra.db.postgres.dependency"]
 
 [[modules]]
 path = "app.users.exceptions"
@@ -168,7 +170,7 @@ depends_on = [
 
 [[modules]]
 path = "app.users.presentation.dependencies"
-depends_on = ["app.users.application", "app.users.infra", "app.shared"]
+depends_on = ["app.users.application", "app.users.infra", "app.shared.infra.db.postgres.dependency"]
 
 [[modules]]
 path = "app.journeys.exceptions"
@@ -205,7 +207,7 @@ path = "app.journeys.presentation.dependencies"
 depends_on = [
     "app.journeys.application",
     "app.journeys.infra",
-    "app.shared",
+    "app.shared.infra.db.postgres.dependency",
     "app.geo.application",
     "app.geo.presentation.dependencies",
 ]
@@ -251,7 +253,7 @@ depends_on = [
 
 [[modules]]
 path = "app.media.presentation.dependencies"
-depends_on = ["app.media.application", "app.media.infra", "app.shared"]
+depends_on = ["app.media.application", "app.media.infra", "app.shared.infra.db.postgres.dependency"]
 
 [[modules]]
 path = "app.backoffice.application"
@@ -280,7 +282,7 @@ depends_on = [
 
 [[modules]]
 path = "app.backoffice.presentation.dependencies"
-depends_on = ["app.backoffice.application", "app.backoffice.infra", "app.shared"]
+depends_on = ["app.backoffice.application", "app.backoffice.infra", "app.shared.infra.db.postgres.dependency"]
 
 [[modules]]
 path = "app.shared"
@@ -289,6 +291,10 @@ depends_on = []
 [[modules]]
 path = "app.shared.contracts"
 depends_on = []
+
+[[modules]]
+path = "app.shared.infra.db.postgres.dependency"
+depends_on = ["app.shared"]
 
 [[modules]]
 path = "app.shared.outbox"
