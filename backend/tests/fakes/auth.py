@@ -213,10 +213,12 @@ class FakeAuthOutboxEventRepository(AuthOutboxEventRepositoryPort):
     Фейк outbox: копия учётной записи на каждое событие, в порядке записи.
 
     Сессию ставит UoW: событие, записанное в ней без последующего ``commit``, исчезает при ``rollback``.
+    ``sent_moments`` — когда ушли уже отправленные события: для чистки их кладёт сам тест.
     """
 
     def __init__(self) -> None:
         self.changed_accounts: list[UserCredentialsEntity] = []
+        self.sent_moments: list[dt.datetime] = []
         self.session: FakeSession | None = None
 
     async def insert_account_changed(self, user_credentials_entity: UserCredentialsEntity) -> None:
@@ -224,6 +226,12 @@ class FakeAuthOutboxEventRepository(AuthOutboxEventRepositoryPort):
         self.changed_accounts.append(changed_account)
         if self.session is not None:
             self.session.on_rollback(lambda: self.changed_accounts.remove(changed_account))
+
+    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        remaining = [sent_at for sent_at in self.sent_moments if sent_at >= moment]
+        deleted_count = len(self.sent_moments) - len(remaining)
+        self.sent_moments = remaining
+        return deleted_count
 
 
 class FakeAuthOutboxBrowserMessageRepository(AuthOutboxBrowserMessageRepositoryPort):

@@ -60,6 +60,6 @@ def send_until_pause(
             transport=transport,
             outbox_model=AuthOutboxBrowserMessage,
         )
-        await run_until_pause(run=outbox_browser_message_sender.run)
+        await run_until_pause(outbox_browser_message_sender.run)
 
     return _send

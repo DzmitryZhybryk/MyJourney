@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Protocol
 
 from app.auth.domain.entities import UserCredentialsEntity
@@ -7,7 +8,7 @@ __all__ = ["AuthOutboxEventRepositoryPort"]
 
 class AuthOutboxEventRepositoryPort(Protocol):
     """
-    Контракт записи событий auth для других модулей, по методу на событие.
+    Контракт событий auth для других модулей: запись, по методу на событие, и чистка отправленных.
 
     Use case передаёт сущность, а не событие: снимок для подписчиков собирается в одном месте, и путь,
     меняющий сущность, не может записать его неполным.
@@ -24,5 +25,22 @@ class AuthOutboxEventRepositoryPort(Protocol):
 
         Args:
             user_credentials_entity: Учётная запись в состоянии после изменений use case'а
+        """
+        ...
+
+    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        """
+        Удаляет события, отправленные раньше заданного момента.
+
+        Ещё не отправленное событие не удаляется, даже если оно старое: его никто не получил.
+
+        Scenarios:
+            - чистка отправленных событий
+
+        Args:
+            moment: Порог: события, отправленные раньше него, удаляются
+
+        Returns:
+            Число удалённых событий
         """
         ...

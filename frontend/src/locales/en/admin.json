@@ -2,14 +2,15 @@
   "title": "Admin",
   "sections": {
     "mediaConfig": "Upload rules",
-    "authConfig": "Codes and sessions",
+    "authConfig": "Codes, sessions and events",
     "accounts": "Accounts"
   },
   "authConfig": {
     "loadError": "Couldn't load the settings. Reload the page.",
     "groups": {
       "emailVerification": "Email verification code",
-      "refreshToken": "Sessions"
+      "refreshToken": "Sessions",
+      "outboxEvent": "Events for other modules"
     },
     "rules": {
       "codeTtl": "Code is valid for",
@@ -18,7 +19,8 @@
       "codeRetention": "Expired code kept for",
       "sessionTtl": "Idle session lasts",
       "sessionRetention": "Expired session kept for",
-      "reuseWindow": "Token replay forgiven within"
+      "reuseWindow": "Token replay forgiven within",
+      "eventRetention": "Sent event kept for"
     },
     "hints": {
       "codeTtl": "For new and resent codes",

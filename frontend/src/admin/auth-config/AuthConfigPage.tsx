@@ -23,7 +23,7 @@ import "../config-editor/config-editor.css";
 const COOLDOWN_TOO_LONG_CODE = "auth.resend_cooldown_too_long";
 
 /**
- * Verification code and session settings, edited as one draft and saved as one new config version.
+ * Verification code, session and event settings, edited as one draft and saved as one new config version.
  * Someone else's save in between makes the server answer 409: the newer version is loaded and the
  * draft is dropped, with a message saying so.
  */

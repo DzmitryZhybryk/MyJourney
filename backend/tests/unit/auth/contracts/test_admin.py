@@ -36,14 +36,16 @@ def test_config_defaults_pass_admin_request_schema() -> None:
         ("emailVerification", "maxAttempts", 10),
         ("emailVerification", "resendCooldownSeconds", 30),
         ("emailVerification", "resendCooldownSeconds", 600),
-        ("emailVerification", "retentionDays", 0),
-        ("emailVerification", "retentionDays", 90),
+        ("emailVerification", "retentionDays", 1),
+        ("emailVerification", "retentionDays", 1825),
         ("refreshToken", "ttlDays", 1),
         ("refreshToken", "ttlDays", 365),
-        ("refreshToken", "retentionDays", 0),
-        ("refreshToken", "retentionDays", 90),
+        ("refreshToken", "retentionDays", 1),
+        ("refreshToken", "retentionDays", 1825),
         ("refreshToken", "reuseWindowSeconds", 0),
         ("refreshToken", "reuseWindowSeconds", 60),
+        ("outboxEvent", "retentionDays", 1),
+        ("outboxEvent", "retentionDays", 1825),
     ],
 )
 def test_admin_update_auth_config_request_limit_value_accepted(
@@ -66,14 +68,16 @@ def test_admin_update_auth_config_request_limit_value_accepted(
         ("emailVerification", "maxAttempts", 11),
         ("emailVerification", "resendCooldownSeconds", 29),
         ("emailVerification", "resendCooldownSeconds", 601),
-        ("emailVerification", "retentionDays", -1),
-        ("emailVerification", "retentionDays", 91),
+        ("emailVerification", "retentionDays", 0),
+        ("emailVerification", "retentionDays", 1826),
         ("refreshToken", "ttlDays", 0),
         ("refreshToken", "ttlDays", 366),
-        ("refreshToken", "retentionDays", -1),
-        ("refreshToken", "retentionDays", 91),
+        ("refreshToken", "retentionDays", 0),
+        ("refreshToken", "retentionDays", 1826),
         ("refreshToken", "reuseWindowSeconds", -1),
         ("refreshToken", "reuseWindowSeconds", 61),
+        ("outboxEvent", "retentionDays", 0),
+        ("outboxEvent", "retentionDays", 1826),
     ],
 )
 def test_admin_update_auth_config_request_out_of_limits_rejected(
@@ -114,8 +118,14 @@ def test_admin_update_auth_config_request_cooldown_just_shorter_than_code_ttl_ac
 
 @pytest.mark.parametrize(
     "path",
-    [(), ("snapshot",), ("snapshot", "emailVerification"), ("snapshot", "refreshToken")],
-    ids=["body", "snapshot", "email-verification", "refresh-token"],
+    [
+        (),
+        ("snapshot",),
+        ("snapshot", "emailVerification"),
+        ("snapshot", "refreshToken"),
+        ("snapshot", "outboxEvent"),
+    ],
+    ids=["body", "snapshot", "email-verification", "refresh-token", "outbox-event"],
 )
 def test_admin_update_auth_config_request_extra_key_rejected(
     update_auth_config_body: DictStrAny, path: tuple[str, ...]
@@ -130,7 +140,7 @@ def test_admin_update_auth_config_request_extra_key_rejected(
         AdminUpdateAuthConfigRequest.model_validate(update_auth_config_body)
 
 
-@pytest.mark.parametrize("group", ["emailVerification", "refreshToken"])
+@pytest.mark.parametrize("group", ["emailVerification", "refreshToken", "outboxEvent"])
 def test_admin_update_auth_config_request_missing_group_rejected(
     update_auth_config_body: DictStrAny, group: str
 ) -> None:

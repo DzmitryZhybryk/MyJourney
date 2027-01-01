@@ -7,7 +7,7 @@ from app.shared.versioned_config.models import BaseVersionedConfigModel
 
 
 class AuthConfigVersion(BaseVersionedConfigModel, AuthBaseDBModel):
-    """Версия конфига auth: правила кода подтверждения и сессий."""
+    """Версия конфига auth: правила кода подтверждения, сессий и событий для других модулей."""
 
     __tablename__ = "auth_config"
 

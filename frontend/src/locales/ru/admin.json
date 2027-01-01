@@ -2,14 +2,15 @@
   "title": "Админка",
   "sections": {
     "mediaConfig": "Правила загрузки",
-    "authConfig": "Коды и сессии",
+    "authConfig": "Коды, сессии и события",
     "accounts": "Аккаунты"
   },
   "authConfig": {
     "loadError": "Не удалось загрузить настройки. Обновите страницу.",
     "groups": {
       "emailVerification": "Код подтверждения email",
-      "refreshToken": "Сессии"
+      "refreshToken": "Сессии",
+      "outboxEvent": "События для других модулей"
     },
     "rules": {
       "codeTtl": "Код действует",
@@ -18,7 +19,8 @@
       "codeRetention": "Истёкший код хранится",
       "sessionTtl": "Без активности живёт",
       "sessionRetention": "Истёкшая хранится",
-      "reuseWindow": "Повтор токена прощается в течение"
+      "reuseWindow": "Повтор токена прощается в течение",
+      "eventRetention": "Отправленное хранится"
     },
     "hints": {
       "codeTtl": "Для новых и повторно отправленных кодов",

@@ -17,6 +17,7 @@ from tests.builders import (
 )
 from tests.fakes import (
     FakeAuthConfigRepository,
+    FakeAuthOutboxEventRepository,
     FakeAuthSessionRepository,
     FakeAuthUnitOfWork,
     FakeChallengeRepository,
@@ -69,19 +70,19 @@ async def test_delete_expired_sessions_deletes_sessions_expired_before_retention
     fake_auth_uow.commit_mock.assert_awaited_once()
 
 
-async def test_delete_expired_sessions_zero_retention_deletes_every_expired_token(
+async def test_delete_expired_sessions_edited_config_uses_latest_retention(
     cleanup_service: CleanupService,
     fake_auth_config_repository: FakeAuthConfigRepository,
     fake_refresh_token_repository: FakeRefreshTokenRepository,
 ) -> None:
-    """Срок хранения из последней версии конфига; ноль — удалить всё истёкшее, живой токен остаётся."""
+    """Админ сократил срок до дня — удаляется токен, который по прежнему сроку ещё хранился бы."""
     await fake_auth_config_repository.insert_auth_config(
         make_auth_config_entity(
-            version=2, snapshot=make_auth_config_snapshot(session_retention_days=0), created_by=ADMIN_ID
+            version=2, snapshot=make_auth_config_snapshot(session_retention_days=1), created_by=ADMIN_ID
         )
     )
     for token_hash, expires_at in (
-        ("just-expired", dt.datetime.now(tz=dt.UTC) - THRESHOLD_MARGIN),
+        ("expired-two-days-ago", dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=2)),
         ("live", dt.datetime.now(tz=dt.UTC) + THRESHOLD_MARGIN),
     ):
         await fake_refresh_token_repository.insert_refresh_token(
@@ -200,4 +201,41 @@ async def test_delete_expired_challenges_no_config_raises_config_missing(
 
     [stored_challenge] = fake_challenge_repository.challenges
     assert stored_challenge.challenge_id == long_expired.challenge_id
+    fake_auth_uow.commit_mock.assert_not_awaited()
+
+
+async def test_delete_sent_outbox_events_deletes_events_sent_before_retention(
+    cleanup_service: CleanupService,
+    auth_config_snapshot: AuthConfigSnapshot,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
+) -> None:
+    """Удаляется событие, отправленное раньше срока хранения; отправленное позже остаётся, коммит, число в логе."""
+    threshold = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=auth_config_snapshot.outbox_event.retention_days)
+    sent_within_retention = threshold + THRESHOLD_MARGIN
+    fake_auth_outbox_event_repository.sent_moments = [threshold - THRESHOLD_MARGIN, sent_within_retention]
+
+    with capture_logs() as logs:
+        await cleanup_service.delete_sent_outbox_events()
+
+    assert fake_auth_outbox_event_repository.sent_moments == [sent_within_retention]
+    fake_auth_uow.commit_mock.assert_awaited_once()
+    assert logs == [{"event": "auth.outbox_events.deleted", "count": 1, "log_level": "info"}]
+
+
+async def test_delete_sent_outbox_events_no_config_raises_config_missing(
+    cleanup_service: CleanupService,
+    fake_auth_config_repository: FakeAuthConfigRepository,
+    fake_auth_uow: FakeAuthUnitOfWork,
+    fake_auth_outbox_event_repository: FakeAuthOutboxEventRepository,
+) -> None:
+    """Без конфига срок хранения неизвестен — ничего не удаляется."""
+    fake_auth_config_repository.versions.clear()
+    long_sent = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
+    fake_auth_outbox_event_repository.sent_moments = [long_sent]
+
+    with pytest.raises(ConfigMissingError):
+        await cleanup_service.delete_sent_outbox_events()
+
+    assert fake_auth_outbox_event_repository.sent_moments == [long_sent]
     fake_auth_uow.commit_mock.assert_not_awaited()

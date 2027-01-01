@@ -30,17 +30,14 @@ class OutboxEventSender:
         session_maker: SessionMaker,
         producer: AIOKafkaProducer,
         outbox_model: type[BaseOutboxEventModel],
-        cleanup_interval: dt.timedelta = dt.timedelta(days=1),
     ) -> None:
         self._session_maker = session_maker
         self._producer = producer
         self._outbox_model = outbox_model
-        self._cleanup_interval = cleanup_interval
-        self._last_cleanup_at: dt.datetime | None = None
 
     async def run(self) -> NoReturn:
         """
-        Отправляет события, пока процесс не остановят, и раз в сутки удаляет давно отправленные.
+        Отправляет события, пока процесс не остановят.
 
         Недоступность Kafka и базы пережидает с растущей паузой.
 
@@ -53,34 +50,11 @@ class OutboxEventSender:
             TimeoutError: Kafka или база давно не отвечает
         """
         await run_outbox_loop(
-            run_pass=self._run_pass,
+            run_pass=self._send_unsent_events,
             transient_errors=(KafkaError, *TRANSIENT_DATABASE_ERRORS),
             failure_event="outbox.events_send_failed",
             domain=self._outbox_model.metadata.schema,
         )
-
-    async def _run_pass(self) -> int:
-        """
-        Отправляет первые неотправленные события; при старте процесса и раз в сутки ещё и удаляет давно отправленные.
-
-        Scenarios:
-            - один проход отправки
-
-        Returns:
-            Сколько событий отправлено
-
-        Raises:
-            KafkaError: Kafka не подтвердила запись
-            OperationalError: База недоступна
-        """
-        sent_count = await self._send_unsent_events()
-        now = dt.datetime.now(tz=dt.UTC)
-        if self._last_cleanup_at is None or now - self._last_cleanup_at >= self._cleanup_interval:
-            # До удаления, а не после: иначе неудачная чистка повторялась бы каждый проход.
-            self._last_cleanup_at = now
-            await self._delete_expired_events()
-
-        return sent_count
 
     async def _send_unsent_events(self) -> int:
         """
@@ -119,23 +93,3 @@ class OutboxEventSender:
 
         logger.info("outbox.events_sent", domain=self._outbox_model.metadata.schema, count=len(events))
         return len(events)
-
-    async def _delete_expired_events(self) -> None:
-        """
-        Удаляет события, отправленные больше недели назад: до этого они нужны для отладки и восстановления топиков.
-
-        Scenarios:
-            - чистка outbox раз в сутки
-
-        Raises:
-            OperationalError: База недоступна
-        """
-        async with self._session_maker() as session:
-            uow = BaseUnitOfWork(session)
-            async with uow.transaction():
-                outbox_event_repository = OutboxEventRepository(session=session, model=self._outbox_model)
-                moment = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=7)
-                deleted_count = await outbox_event_repository.delete_events_sent_before(moment)
-                await uow.commit()
-
-        logger.info("outbox.sent_events_deleted", domain=self._outbox_model.metadata.schema, count=deleted_count)

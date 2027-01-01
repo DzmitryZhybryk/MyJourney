@@ -98,13 +98,13 @@ async def send_verification_email(
 )
 async def delete_expired_sessions(context: JobContext, *, timestamp: int) -> None:
     """
-    Удаляет refresh-токены и сессии, истёкшие раньше срока хранения.
+    Каждую ночь удаляет старые сессии и refresh-токены, срок которых давно истёк.
 
-    Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
-    удалённое не удаляется второй раз.
+    Если не получилось, пробует ещё до 3 раз с растущей паузой, начиная с 10 секунд. Повторять безопасно:
+    удалённое второй раз не удалится.
 
     Scenarios:
-        - чистка истёкших сессий
+        - ночная чистка истёкших сессий
 
     Args:
         context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
@@ -124,13 +124,13 @@ async def delete_expired_sessions(context: JobContext, *, timestamp: int) -> Non
 )
 async def delete_expired_challenges(context: JobContext, *, timestamp: int) -> None:
     """
-    Удаляет коды, истёкшие раньше срока хранения.
+    Каждую ночь удаляет старые коды подтверждения, срок которых давно истёк.
 
-    Любой сбой повторяется: до 3 повторов, экспоненциальный backoff от 10 сек. Повтор безопасен — уже
-    удалённое не удаляется второй раз.
+    Если не получилось, пробует ещё до 3 раз с растущей паузой, начиная с 10 секунд. Повторять безопасно:
+    удалённое второй раз не удалится.
 
     Scenarios:
-        - чистка истёкших кодов
+        - ночная чистка истёкших кодов
 
     Args:
         context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
@@ -140,3 +140,29 @@ async def delete_expired_challenges(context: JobContext, *, timestamp: int) -> N
     async with registry.get(SessionMaker)() as session:
         cleanup_service = CleanupService(AuthUnitOfWork(session))
         await cleanup_service.delete_expired_challenges()
+
+
+@auth_blueprint.periodic(cron="0 3 * * *")
+@auth_blueprint.task(
+    name="auth.delete_sent_outbox_events",
+    pass_context=True,
+    retry=RetryStrategy(max_attempts=3, wait=10, exponential_wait=2),
+)
+async def delete_sent_outbox_events(context: JobContext, *, timestamp: int) -> None:
+    """
+    Каждую ночь удаляет старые события, которые уже отправлены другим модулям.
+
+    Если не получилось, пробует ещё до 3 раз с растущей паузой, начиная с 10 секунд. Повторять безопасно:
+    удалённое второй раз не удалится.
+
+    Scenarios:
+        - ночная чистка отправленных событий
+
+    Args:
+        context: Procrastinate JobContext с реестром компонентов воркера в ``additional_context``
+        timestamp: Момент запуска по расписанию; procrastinate передаёт его каждой периодической задаче
+    """
+    registry: ComponentRegistry = context.additional_context[WORKER_REGISTRY_KEY]
+    async with registry.get(SessionMaker)() as session:
+        cleanup_service = CleanupService(AuthUnitOfWork(session))
+        await cleanup_service.delete_sent_outbox_events()

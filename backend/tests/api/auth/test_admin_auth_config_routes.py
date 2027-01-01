@@ -21,9 +21,10 @@ _EDIT_BODY: Final[DictStrAny] = {
             "ttlMinutes": 20,
             "maxAttempts": 4,
             "resendCooldownSeconds": 90,
-            "retentionDays": 0,
+            "retentionDays": 1,
         },
         "refreshToken": {"ttlDays": 14, "retentionDays": 2, "reuseWindowSeconds": 45},
+        "outboxEvent": {"retentionDays": 12},
     },
 }
 
@@ -46,6 +47,7 @@ async def test_get_auth_config_admin_token_returns_200_version_and_author(
     assert (body["version"], body["createdBy"]) == (2, str(ADMIN_ID))
     assert body["snapshot"]["emailVerification"]["maxAttempts"] == 7
     assert set(body["snapshot"]["refreshToken"]) == {"ttlDays", "retentionDays", "reuseWindowSeconds"}
+    assert body["snapshot"]["outboxEvent"] == {"retentionDays": 10}
 
 
 async def test_update_auth_config_admin_token_returns_204_and_writes_next_version_by_caller(
@@ -70,10 +72,11 @@ async def test_update_auth_config_admin_token_returns_204_and_writes_next_versio
         ttl_minutes=20,
         max_attempts=4,
         resend_cooldown_seconds=90,
-        code_retention_days=0,
+        code_retention_days=1,
         session_ttl_days=14,
         session_retention_days=2,
         reuse_window_seconds=45,
+        event_retention_days=12,
     )
 
 

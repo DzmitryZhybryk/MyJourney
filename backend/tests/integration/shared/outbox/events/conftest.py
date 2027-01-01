@@ -19,15 +19,15 @@ def send_until_pause(
     component_registry: ComponentRegistry,
     fake_kafka_broker: FakeKafkaBroker,
     run_until_pause: Callable[..., Awaitable[None]],
-) -> Callable[..., Awaitable[None]]:
+) -> Callable[[], Awaitable[None]]:
     """``await send_until_pause()`` — отправитель событий домена auth работает до паузы (``run_until_pause``)."""
 
-    async def _send(*, pause_count: int = 1) -> None:
+    async def _send() -> None:
         outbox_event_sender = OutboxEventSender(
             session_maker=component_registry.get(SessionMaker),
             producer=FakeKafkaProducer(fake_kafka_broker),
             outbox_model=AuthOutboxEvent,
         )
-        await run_until_pause(run=outbox_event_sender.run, pause_count=pause_count)
+        await run_until_pause(outbox_event_sender.run)
 
     return _send
