@@ -7,6 +7,7 @@ from pydantic import ConfigDict, Field, model_validator
 from app.auth.domain.enums import UserPlanEnum, UserRoleEnum
 from app.auth.exceptions import ResendCooldownTooLongError
 from app.shared.schemas.base import CamelModel
+from app.shared.schemas.types import RetentionDays
 
 
 class AdminGetAccountsByIdsRequest(CamelModel):
@@ -71,7 +72,7 @@ class EmailVerificationRules(CamelModel):
     ttl_minutes: Annotated[int, Field(ge=5, le=60)]
     max_attempts: Annotated[int, Field(ge=3, le=10)]
     resend_cooldown_seconds: Annotated[int, Field(ge=30, le=600)]
-    retention_days: Annotated[int, Field(ge=0, le=90)]
+    retention_days: RetentionDays
 
     @model_validator(mode="after")
     def validate_resend_cooldown(self) -> Self:
@@ -103,7 +104,7 @@ class RefreshTokenRules(CamelModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     ttl_days: Annotated[int, Field(ge=1, le=365)]
-    retention_days: Annotated[int, Field(ge=0, le=90)]
+    retention_days: RetentionDays
     reuse_window_seconds: Annotated[
         int,
         Field(
@@ -119,13 +120,26 @@ class RefreshTokenRules(CamelModel):
     ]
 
 
+class OutboxEventRules(CamelModel):
+    """Изменяемые правила событий для других модулей: хранение строки уже отправленного."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    retention_days: RetentionDays
+
+
 class AuthConfigSnapshot(CamelModel):
-    """Весь изменяемый конфиг auth: код подтверждения и сессии."""
+    """
+    Весь изменяемый конфиг auth: код подтверждения, сессии и события для других модулей.
+
+    Запрос админа, поэтому с пределами значений; ответ без них — ``SavedAuthConfig``.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     email_verification: EmailVerificationRules
     refresh_token: RefreshTokenRules
+    outbox_event: OutboxEventRules
 
 
 class AdminUpdateAuthConfigRequest(CamelModel):
@@ -158,13 +172,28 @@ class SavedRefreshTokenRules(CamelModel):
     reuse_window_seconds: int
 
 
+class SavedOutboxEventRules(CamelModel):
+    """Сохранённые правила событий для других модулей: только форма, без пределов формы правки."""
+
+    model_config = ConfigDict(frozen=True)
+
+    retention_days: int
+
+
 class SavedAuthConfig(CamelModel):
-    """Сохранённый конфиг auth как он лежит в хранилище."""
+    """
+    Сохранённый конфиг auth как он лежит в хранилище: ответ админу, без пределов значений.
+
+    Отделён от ``AuthConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,
+    сохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не
+    открылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     email_verification: SavedEmailVerificationRules
     refresh_token: SavedRefreshTokenRules
+    outbox_event: SavedOutboxEventRules
 
 
 class AdminGetAuthConfigResponse(CamelModel):

@@ -5,7 +5,12 @@ from typing import Final
 
 from app.auth.application.schemas.commands import SeedAuthConfigCommand
 from app.auth.application.services.auth_config import AuthConfigService
-from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
+from app.auth.domain.value_objects import (
+    AuthConfigSnapshot,
+    EmailVerificationRules,
+    OutboxEventRules,
+    RefreshTokenRules,
+)
 from app.auth.infra.uow import AuthUnitOfWork
 from app.shared.enums import AppEnvEnum
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
@@ -22,6 +27,7 @@ DEFAULT_SNAPSHOT: Final[AuthConfigSnapshot] = AuthConfigSnapshot(
         retention_days=7,
     ),
     refresh_token=RefreshTokenRules(ttl_days=30, retention_days=7, reuse_window_seconds=30),
+    outbox_event=OutboxEventRules(retention_days=7),
 )
 
 

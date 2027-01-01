@@ -15,6 +15,7 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Bounds and cross-field rules sit on the admin edit request only; a stored snapshot is checked for shape only.
   Every use case reads the latest version, so a release that narrows a limit must not turn saved values into a
   500 on every operation.
+- Every retention setting takes 1 day to 5 years (`RetentionDays`), so another value never needs a code change.
 - A change of the snapshot's shape ships as a hand-written data migration that inserts a new version (autogenerate
   does not see it); a forgotten one stops the deploy at the seed step. While there is no production, it edits only
   the seed defaults and the dev DB is recreated.
@@ -30,8 +31,10 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: last write wins — loses an edit without anyone noticing.
 - Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is
   inserted by hand.
+- Rejected: a retention of 0 (until 2027-01-01) — every night deletes all sent events, and nothing is left to refill
+  the topics from after a restore. Rejected: 90 days at most (until 2027-01-01) — a longer one needs a code change.
 - Revisit when: the backend has a shared cache.
-- Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18
+- Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18; PR #344, 2027-01-01
 
 ## A config version is a domain entity; the repository maps its JSONB snapshot by hand
 - `<Domain>ConfigEntity` on `BaseVersionedConfigEntity` in `domain/entities/`: `create` mints version 1 by a

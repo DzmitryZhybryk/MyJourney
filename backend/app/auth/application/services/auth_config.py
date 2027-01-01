@@ -11,7 +11,7 @@ logger = get_logger(__name__)
 
 
 class AuthConfigService:
-    """Изменяемый конфиг auth: правила кода подтверждения и сессий."""
+    """Изменяемый конфиг auth: правила кода подтверждения, сессий и событий для других модулей."""
 
     def __init__(self, uow: AuthUnitOfWorkPort) -> None:
         """

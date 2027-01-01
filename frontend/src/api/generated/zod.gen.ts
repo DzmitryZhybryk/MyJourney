@@ -85,7 +85,7 @@ export const zEmailVerificationRules = z.strictObject({
   ttlMinutes: z.int().check(z.gte(5), z.lte(60)),
   maxAttempts: z.int().check(z.gte(3), z.lte(10)),
   resendCooldownSeconds: z.int().check(z.gte(30), z.lte(600)),
-  retentionDays: z.int().check(z.gte(0), z.lte(90))
+  retentionDays: z.int().check(z.gte(1), z.lte(1825))
 });
 
 /**
@@ -325,6 +325,15 @@ export const zErrorResponse = z.object({
 });
 
 /**
+ * OutboxEventRules
+ *
+ * Изменяемые правила событий для других модулей: хранение строки уже отправленного.
+ */
+export const zOutboxEventRules = z.strictObject({
+  retentionDays: z.int().check(z.gte(1), z.lte(1825))
+});
+
+/**
  * RefreshResponse
  *
  * Новый access-токен; новый refresh-токен — в cookie.
@@ -341,18 +350,21 @@ export const zRefreshResponse = z.object({
  */
 export const zRefreshTokenRules = z.strictObject({
   ttlDays: z.int().check(z.gte(1), z.lte(365)),
-  retentionDays: z.int().check(z.gte(0), z.lte(90)),
+  retentionDays: z.int().check(z.gte(1), z.lte(1825)),
   reuseWindowSeconds: z.int().check(z.gte(0), z.lte(60))
 });
 
 /**
  * AuthConfigSnapshot
  *
- * Весь изменяемый конфиг auth: код подтверждения и сессии.
+ * Весь изменяемый конфиг auth: код подтверждения, сессии и события для других модулей.
+ *
+ * Запрос админа, поэтому с пределами значений; ответ без них — ``SavedAuthConfig``.
  */
 export const zAuthConfigSnapshot = z.strictObject({
   emailVerification: zEmailVerificationRules,
-  refreshToken: zRefreshTokenRules
+  refreshToken: zRefreshTokenRules,
+  outboxEvent: zOutboxEventRules
 });
 
 /**
@@ -409,6 +421,15 @@ export const zSavedImageKindRules = z.object({
 });
 
 /**
+ * SavedOutboxEventRules
+ *
+ * Сохранённые правила событий для других модулей: только форма, без пределов формы правки.
+ */
+export const zSavedOutboxEventRules = z.object({
+  retentionDays: z.int()
+});
+
+/**
  * SavedRefreshTokenRules
  *
  * Сохранённые правила сессии: только форма, без пределов формы правки.
@@ -422,11 +443,16 @@ export const zSavedRefreshTokenRules = z.object({
 /**
  * SavedAuthConfig
  *
- * Сохранённый конфиг auth как он лежит в хранилище.
+ * Сохранённый конфиг auth как он лежит в хранилище: ответ админу, без пределов значений.
+ *
+ * Отделён от ``AuthConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,
+ * сохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не
+ * открылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе.
  */
 export const zSavedAuthConfig = z.object({
   emailVerification: zSavedEmailVerificationRules,
-  refreshToken: zSavedRefreshTokenRules
+  refreshToken: zSavedRefreshTokenRules,
+  outboxEvent: zSavedOutboxEventRules
 });
 
 /**

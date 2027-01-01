@@ -11,11 +11,12 @@ function renderPage() {
 }
 
 describe("AuthConfigPage", () => {
-  it("показывает обе группы со значениями и единицами, у числа попыток единицы нет", async () => {
+  it("показывает все группы со значениями и единицами, у числа попыток единицы нет", async () => {
     renderPage();
 
     const code = await screen.findByRole("region", { name: "Email verification code" });
     const sessions = screen.getByRole("region", { name: "Sessions" });
+    const events = screen.getByRole("region", { name: "Auth events for other modules" });
 
     expect(screen.getByText("Initial value")).toBeInTheDocument();
     expect(within(code).getByRole("button", { name: "Code is valid for: 15 min" })).toBeInTheDocument();
@@ -23,9 +24,10 @@ describe("AuthConfigPage", () => {
     expect(within(code).getByRole("button", { name: "Resend allowed after: 60 s" })).toBeInTheDocument();
     expect(within(sessions).getByRole("button", { name: "Idle session lasts: 30 d" })).toBeInTheDocument();
     expect(within(sessions).getByRole("button", { name: "Token replay forgiven within: 30 s" })).toBeInTheDocument();
+    expect(within(events).getByRole("button", { name: "Sent event kept for: 7 d" })).toBeInTheDocument();
   });
 
-  it("срок хранения принимает ноль, а сохранение шлёт весь конфиг с версией", async () => {
+  it("срок хранения событий принимает пять лет, а сохранение шлёт весь конфиг с версией", async () => {
     let sentBody: AdminUpdateAuthConfigRequest | null = null;
     server.use(
       http.put("/v1/admin/auth/config/", async ({ request }) => {
@@ -35,21 +37,33 @@ describe("AuthConfigPage", () => {
     );
     const { user } = renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Expired code kept for: 7 d" }));
-    const field = screen.getByRole("textbox", { name: "Expired code kept for" });
+    await user.click(await screen.findByRole("button", { name: "Sent event kept for: 7 d" }));
+    const field = screen.getByRole("textbox", { name: "Sent event kept for" });
     await user.clear(field);
-    await user.type(field, "0");
+    await user.type(field, "1825");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(sentBody).not.toBeNull());
     expect(sentBody).toEqual({
       editedVersion: 1,
-      snapshot: {
-        ...TEST_AUTH_CONFIG.snapshot,
-        emailVerification: { ...TEST_AUTH_CONFIG.snapshot.emailVerification, retentionDays: 0 },
-      },
+      snapshot: { ...TEST_AUTH_CONFIG.snapshot, outboxEvent: { retentionDays: 1825 } },
     });
   });
+
+  it.each(["Expired code kept for", "Expired session kept for", "Sent event kept for"])(
+    "ноль дней в поле «%s» — ошибка, и сохранить его нельзя",
+    async (label) => {
+      const { user } = renderPage();
+
+      await user.click(await screen.findByRole("button", { name: `${label}: 7 d` }));
+      const field = screen.getByRole("textbox", { name: label });
+      await user.clear(field);
+      await user.type(field, "0{Enter}");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("At least 1");
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    },
+  );
 
   it("подсказка «когда подействует» видна только под изменённым значением", async () => {
     const { user } = renderPage();

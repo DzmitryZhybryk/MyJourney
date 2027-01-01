@@ -38,11 +38,26 @@ class RefreshTokenRules:
 
 
 @dataclass(frozen=True, slots=True)
+class OutboxEventRules:
+    """
+    Изменяемые правила событий для других модулей: сколько хранится строка уже отправленного.
+
+    Только форма: пределы значений проверяет схема того, кто пишет конфиг.
+    """
+
+    retention_days: int
+
+    def __post_init__(self) -> None:
+        ensure_field_types(self)
+
+
+@dataclass(frozen=True, slots=True)
 class AuthConfigSnapshot:
-    """Весь изменяемый конфиг auth одной версии: код подтверждения и сессии."""
+    """Весь изменяемый конфиг auth одной версии: код подтверждения, сессии и события для других модулей."""
 
     email_verification: EmailVerificationRules
     refresh_token: RefreshTokenRules
+    outbox_event: OutboxEventRules
 
     def __post_init__(self) -> None:
         ensure_field_types(self)

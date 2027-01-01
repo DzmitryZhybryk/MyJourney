@@ -23,7 +23,13 @@ from app.auth.domain.entities import (
     UserCredentialsEntity,
 )
 from app.auth.domain.enums import ChallengeTypeEnum, UserPlanEnum, UserRoleEnum
-from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, Password, RefreshTokenRules
+from app.auth.domain.value_objects import (
+    AuthConfigSnapshot,
+    EmailVerificationRules,
+    OutboxEventRules,
+    Password,
+    RefreshTokenRules,
+)
 from app.backoffice.application.ports.account_repository import AccountAuthPart, AccountFilters, AccountProfilePart
 from app.geo.domain.entities import CityEntity
 from app.geo.domain.value_objects import LocalizedNames
@@ -397,6 +403,7 @@ def make_auth_config_snapshot(
     session_ttl_days: int = 30,
     session_retention_days: int = 7,
     reuse_window_seconds: int = 0,
+    event_retention_days: int = 10,
 ) -> AuthConfigSnapshot:
     """
     Валидный конфиг auth; все значения по умолчанию разные — сервис, прочитавший не то поле, виден.
@@ -415,6 +422,7 @@ def make_auth_config_snapshot(
             retention_days=session_retention_days,
             reuse_window_seconds=reuse_window_seconds,
         ),
+        outbox_event=OutboxEventRules(retention_days=event_retention_days),
     )
 
 

@@ -2,7 +2,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.application.ports.auth_config_repository import AuthConfigRepositoryPort
 from app.auth.domain.entities import AuthConfigEntity
-from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
+from app.auth.domain.value_objects import (
+    AuthConfigSnapshot,
+    EmailVerificationRules,
+    OutboxEventRules,
+    RefreshTokenRules,
+)
 from app.auth.infra.models import AuthConfigVersion
 from app.shared.domain.exceptions import FieldTypeError
 from app.shared.versioned_config import ConfigUnreadableError
@@ -33,6 +38,7 @@ class AuthConfigRepository(BaseVersionedConfigRepository[AuthConfigVersion], Aut
                     "retention_days": snapshot.refresh_token.retention_days,
                     "reuse_window_seconds": snapshot.refresh_token.reuse_window_seconds,
                 },
+                "outbox_event": {"retention_days": snapshot.outbox_event.retention_days},
             },
         )
 
@@ -68,6 +74,9 @@ class AuthConfigRepository(BaseVersionedConfigRepository[AuthConfigVersion], Aut
                         ttl_days=refresh_token["ttl_days"],
                         retention_days=refresh_token["retention_days"],
                         reuse_window_seconds=refresh_token["reuse_window_seconds"],
+                    ),
+                    outbox_event=OutboxEventRules(
+                        retention_days=auth_config_model.config["outbox_event"]["retention_days"]
                     ),
                 ),
                 created_at=auth_config_model.created_at,

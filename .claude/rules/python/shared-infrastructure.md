@@ -45,10 +45,8 @@ category), or of `InvariantViolationError` when our own code finds its assumptio
 exception carries no HTTP status: category → status is decided only in `resolve_http_status`;
 everything that turns an error into an HTTP response or its OpenAPI example is in
 `infra/fastapi/errors/`. `code` is an identifier in the external API contract — the frontend
-maps it to text:
-
-- once production exists, a `code` is stable — never rename or remove one;
-- until then a `code` may be renamed or removed, in the same change as the frontend that maps it.
+maps it to text. Until production exists it may be renamed or removed, in the same change as the
+frontend that maps it; after that, never.
 
 ## Patterns
 
@@ -63,8 +61,8 @@ maps it to text:
 - A background handler (a procrastinate task, an event handler) is an entry point, like a route: it builds
   its domain's service on the unit of work and calls one use case
   (`CleanupService(AuthUnitOfWork(session)).delete_expired_sessions()`), never a repository. Deleting rows
-  that outlived their retention is a method of the domain's `CleanupService`; create the class only in a
-  domain that has none. Outbox rows are deleted by the process that sends them.
+  that outlived their retention, sent events included, is a method of the domain's `CleanupService`; create the
+  class only in a domain that has none.
 - A row other tables reference by FK is locked `with_for_update(key_share=True)`: plain `FOR UPDATE`
   blocks the FK check of an insert into the child table and deadlocks with a use case holding the child row.
 - An event between modules is a row in the domain's `outbox_events`, written before `commit()`:
@@ -76,9 +74,9 @@ maps it to text:
   A reader declares only the fields it needs and does not validate values.
 - A topic keeps messages of every past shape. A changed event adds the next samples to `event_samples/<event>/`: one
   with `null` in every nullable field, then one with every field filled and times to the microsecond. An old sample
-  is never edited, and is deleted only once every row is republished, compaction has passed and every group's `.dlq`
-  is empty. A reader takes a new field with a `None` default. An incompatible change, or a new meaning of an old
-  value, is a new event name.
+  is never edited, and is deleted only once every row is republished, compaction has passed, every group's `.dlq`
+  is empty and the outbox holds no row of that shape. A reader takes a new field with a `None` default. An
+  incompatible change, or a new meaning of an old value, is a new event name.
 - A signal to a user's open tabs is a row in the domain's `outbox_browser_messages`, written before `commit()`:
   `uow.outbox_browser_message_repository.insert_<signal>(user_id)`, a method over `_insert_personal_signal`, which
   knows the channel and the lifetime. `browser_message_worker.py` carries it to Centrifugo.

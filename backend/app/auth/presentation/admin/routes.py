@@ -19,7 +19,12 @@ from app.auth.contracts.admin import (
     AdminUpdateAccountRoleResponse,
     AdminUpdateAuthConfigRequest,
 )
-from app.auth.domain.value_objects import AuthConfigSnapshot, EmailVerificationRules, RefreshTokenRules
+from app.auth.domain.value_objects import (
+    AuthConfigSnapshot,
+    EmailVerificationRules,
+    OutboxEventRules,
+    RefreshTokenRules,
+)
 from app.auth.presentation.admin.responses import (
     GET_ACCOUNT_OPTIONS_RESPONSES,
     GET_ACCOUNTS_BY_IDS_RESPONSES,
@@ -126,6 +131,7 @@ async def update_auth_config(
                 retention_days=snapshot.refresh_token.retention_days,
                 reuse_window_seconds=snapshot.refresh_token.reuse_window_seconds,
             ),
+            outbox_event=OutboxEventRules(retention_days=snapshot.outbox_event.retention_days),
         ),
     )
     await auth_config_service.update_auth_config(user_id=claims.user_id, command=command)

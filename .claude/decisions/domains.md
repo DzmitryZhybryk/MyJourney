@@ -41,19 +41,26 @@
 
 ## Only the events process (`app/entrypoints/event_worker.py`) connects to Kafka; the API and the procrastinate worker never do
 - One process sends from every outbox and runs every consumer group. A failure of any of them stops it, and Docker
-  restarts it. The sender also deletes the rows it sent over a week ago.
-- Why: with Kafka down registration and role changes still work, and events wait in the outbox.
+  restarts it.
+- The process only sends and reads. Sent rows are deleted by the publishing domain: a nightly task calls its
+  `CleanupService`, the retention comes from the domain's config (`config.md`). An unsent row is never deleted.
+- Why: with Kafka down registration and role changes still work, and events wait in the outbox. The retention is the
+  domain's setting, which `shared` cannot read; cleanup is looked for in the domain and leaves with it.
 - Rejected: consumers inside the API process, as in an earlier project — reading shares the CPU with user requests,
   and every API restart disconnects the consumers and reassigns the partitions.
 - Rejected: consumers in the procrastinate worker — photo processing will run there, and running out of memory or a
   long task would stop the events too.
 - Rejected: separate processes for sending and for reading — a second container and its memory for independent
   restarts; the split is easy to make later, and a second instance of the same process already shares the partitions.
-- Rejected: deleting sent rows in each domain's `CleanupService` (until 2026-12-27) — a port method, a service and a
-  task in every publishing domain for one `DELETE`; after `commit()` the row belongs to the delivery, not to the domain.
+- Rejected: the sender deleting the rows it sent (until 2027-01-01) — less code, but one retention for all domains,
+  fixed in code.
+- Rejected: one shared cleanup task over every outbox table, or a domain task calling a shared function past its
+  service — the first cannot know a domain's retention, the second is a second way to clean up.
+- Rejected: the cleanup schedule as a setting — the retention decides the table's size, and procrastinate reads the
+  schedule only when its process starts.
 - Revisit when: one consumer group is much heavier or fails more often than the rest, or a reading failure stopped
   the sending.
-- Source: PR #325, 2026-12-24, 2026-12-27
+- Source: PR #325, 2026-12-24; PR #344, 2027-01-01
 
 ## Each event has its own topic, named after the event, keyed by the aggregate id and compacted
 - `auth.account_changed`, key `user_id`. The publishing domain declares the topic in `infra/events/`; the event class
@@ -97,8 +104,7 @@
   subscriber overwrites the right value. The contract also stays out of `application`.
 - Rejected: a `<Domain>EventPublisherPort` beside the unit of work (until 2026-12-24) — over an outbox table it is
   a repository that has to be handed the session by hand.
-- Rejected: a shared outbox port that the domains inherit — a domain gets methods it does not need (cleanup), and a
-  generic `insert` lets a use case build the event.
+- Rejected: a shared outbox port that the domains inherit — its generic `insert` lets a use case build the event.
 - Rejected: `to_<event>()` on the entity — the domain would know a cross-module contract.
 - Rejected: a mapping function in `services/` — the service keeps a generic insert and can bypass it.
 - Rejected: a port per aggregate or per event — a domain's outgoing events are one boundary, like a client port.

@@ -43,7 +43,7 @@ describe("DocumentTitle", () => {
   });
 
   it("на /admin/auth-config ставит заголовок раздела, а не общий заголовок админки", async () => {
-    expect(await titleAt("/admin/auth-config")).toBe("Codes and sessions · MyJourney");
+    expect(await titleAt("/admin/auth-config")).toBe("Codes, sessions and events · MyJourney");
   });
 
   it("на неизвестном пути откатывается к заголовку лендинга", async () => {

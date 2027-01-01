@@ -3370,16 +3370,20 @@
           },
           "refreshToken": {
             "$ref": "#/components/schemas/RefreshTokenRules"
+          },
+          "outboxEvent": {
+            "$ref": "#/components/schemas/OutboxEventRules"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "emailVerification",
-          "refreshToken"
+          "refreshToken",
+          "outboxEvent"
         ],
         "title": "AuthConfigSnapshot",
-        "description": "Весь изменяемый конфиг auth: код подтверждения и сессии."
+        "description": "Весь изменяемый конфиг auth: код подтверждения, сессии и события для других модулей.\n\nЗапрос админа, поэтому с пределами значений; ответ без них — ``SavedAuthConfig``."
       },
       "CityName": {
         "properties": {
@@ -3502,8 +3506,8 @@
           },
           "retentionDays": {
             "type": "integer",
-            "maximum": 90.0,
-            "minimum": 0.0,
+            "maximum": 1825.0,
+            "minimum": 1.0,
             "title": "Retentiondays"
           }
         },
@@ -4189,6 +4193,23 @@
           }
         ]
       },
+      "OutboxEventRules": {
+        "properties": {
+          "retentionDays": {
+            "type": "integer",
+            "maximum": 1825.0,
+            "minimum": 1.0,
+            "title": "Retentiondays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "retentionDays"
+        ],
+        "title": "OutboxEventRules",
+        "description": "Изменяемые правила событий для других модулей: хранение строки уже отправленного."
+      },
       "RefreshResponse": {
         "properties": {
           "accessToken": {
@@ -4218,8 +4239,8 @@
           },
           "retentionDays": {
             "type": "integer",
-            "maximum": 90.0,
-            "minimum": 0.0,
+            "maximum": 1825.0,
+            "minimum": 1.0,
             "title": "Retentiondays"
           },
           "reuseWindowSeconds": {
@@ -4308,15 +4329,19 @@
           },
           "refreshToken": {
             "$ref": "#/components/schemas/SavedRefreshTokenRules"
+          },
+          "outboxEvent": {
+            "$ref": "#/components/schemas/SavedOutboxEventRules"
           }
         },
         "type": "object",
         "required": [
           "emailVerification",
-          "refreshToken"
+          "refreshToken",
+          "outboxEvent"
         ],
         "title": "SavedAuthConfig",
-        "description": "Сохранённый конфиг auth как он лежит в хранилище."
+        "description": "Сохранённый конфиг auth как он лежит в хранилище: ответ админу, без пределов значений.\n\nОтделён от ``AuthConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,\nсохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не\nоткрылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе."
       },
       "SavedEmailVerificationRules": {
         "properties": {
@@ -4395,6 +4420,20 @@
         ],
         "title": "SavedMediaConfig",
         "description": "Сохранённый конфиг media как он лежит в хранилище: по полю на каждый вид файла."
+      },
+      "SavedOutboxEventRules": {
+        "properties": {
+          "retentionDays": {
+            "type": "integer",
+            "title": "Retentiondays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "retentionDays"
+        ],
+        "title": "SavedOutboxEventRules",
+        "description": "Сохранённые правила событий для других модулей: только форма, без пределов формы правки."
       },
       "SavedRefreshTokenRules": {
         "properties": {

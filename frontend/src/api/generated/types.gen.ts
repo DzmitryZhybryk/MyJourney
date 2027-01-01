@@ -229,11 +229,14 @@ export type AdminUpdateMediaConfigRequest = {
 /**
  * AuthConfigSnapshot
  *
- * Весь изменяемый конфиг auth: код подтверждения и сессии.
+ * Весь изменяемый конфиг auth: код подтверждения, сессии и события для других модулей.
+ *
+ * Запрос админа, поэтому с пределами значений; ответ без них — ``SavedAuthConfig``.
  */
 export type AuthConfigSnapshot = {
   emailVerification: EmailVerificationRules;
   refreshToken: RefreshTokenRules;
+  outboxEvent: OutboxEventRules;
 };
 
 /**
@@ -782,6 +785,18 @@ export type OptionalDict = {
 } | null;
 
 /**
+ * OutboxEventRules
+ *
+ * Изменяемые правила событий для других модулей: хранение строки уже отправленного.
+ */
+export type OutboxEventRules = {
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
+};
+
+/**
  * RefreshResponse
  *
  * Новый access-токен; новый refresh-токен — в cookie.
@@ -860,11 +875,16 @@ export type RegisterResponse = {
 /**
  * SavedAuthConfig
  *
- * Сохранённый конфиг auth как он лежит в хранилище.
+ * Сохранённый конфиг auth как он лежит в хранилище: ответ админу, без пределов значений.
+ *
+ * Отделён от ``AuthConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,
+ * сохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не
+ * открылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе.
  */
 export type SavedAuthConfig = {
   emailVerification: SavedEmailVerificationRules;
   refreshToken: SavedRefreshTokenRules;
+  outboxEvent: SavedOutboxEventRules;
 };
 
 /**
@@ -920,6 +940,18 @@ export type SavedMediaConfig = {
   avatar: SavedImageKindRules;
   journeyPhoto: SavedImageKindRules;
   journeyVideo: SavedVideoKindRules;
+};
+
+/**
+ * SavedOutboxEventRules
+ *
+ * Сохранённые правила событий для других модулей: только форма, без пределов формы правки.
+ */
+export type SavedOutboxEventRules = {
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
 };
 
 /**

@@ -1,4 +1,9 @@
-import { type AuthConfigSnapshot, zEmailVerificationRules, zRefreshTokenRules } from "../../api/sdk";
+import {
+  type AuthConfigSnapshot,
+  zEmailVerificationRules,
+  zOutboxEventRules,
+  zRefreshTokenRules,
+} from "../../api/sdk";
 import { type FieldValidator, schemaFieldError } from "../config-editor/fieldErrors";
 
 export type GroupKey = keyof AuthConfigSnapshot;
@@ -86,6 +91,19 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
         unit: "seconds",
         hint: "reuseWindow",
         validate: schemaFieldError(zRefreshTokenRules.shape.reuseWindowSeconds),
+      },
+    ],
+  },
+  {
+    group: "outboxEvent",
+    rules: [
+      {
+        group: "outboxEvent",
+        field: "retentionDays",
+        id: "eventRetention",
+        unit: "days",
+        hint: "retention",
+        validate: schemaFieldError(zOutboxEventRules.shape.retentionDays),
       },
     ],
   },
