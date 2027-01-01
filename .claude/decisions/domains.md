@@ -60,7 +60,7 @@
   schedule only when its process starts.
 - Revisit when: one consumer group is much heavier or fails more often than the rest, or a reading failure stopped
   the sending.
-- Source: PR #325, 2026-12-24; 2027-01-01
+- Source: PR #325, 2026-12-24; PR #344, 2027-01-01
 
 ## Each event has its own topic, named after the event, keyed by the aggregate id and compacted
 - `auth.account_changed`, key `user_id`. The publishing domain declares the topic in `infra/events/`; the event class

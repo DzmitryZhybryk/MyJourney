@@ -34,7 +34,7 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: a retention of 0 (until 2027-01-01) — every night deletes all sent events, and nothing is left to refill
   the topics from after a restore. Rejected: 90 days at most (until 2027-01-01) — a longer one needs a code change.
 - Revisit when: the backend has a shared cache.
-- Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18; 2027-01-01
+- Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18; PR #344, 2027-01-01
 
 ## A config version is a domain entity; the repository maps its JSONB snapshot by hand
 - `<Domain>ConfigEntity` on `BaseVersionedConfigEntity` in `domain/entities/`: `create` mints version 1 by a
