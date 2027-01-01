@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Guidance для Claude Code (claude.ai/code) при работе с этим репозиторием. Здесь — только то, что
-нужно в каждой сессии. Конвенции по областям лежат в `.claude/rules/` и подгружаются сами, когда
-Claude читает или правит подходящие файлы (frontmatter `paths:`); процедуры — в `.claude/skills/`.
+Здесь — только то, что нужно Claude в каждой сессии. Конвенции по областям лежат в `.claude/rules/`
+и подгружаются сами, когда Claude читает или правит подходящие файлы (frontmatter `paths:`);
+процедуры — в `.claude/skills/`.
 
 ## Project Overview
 

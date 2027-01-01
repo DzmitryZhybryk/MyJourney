@@ -11,7 +11,7 @@ project's own layout rule (`testing-layout.md`).
 
 - **State-based, not interaction-based.** Assert on the resulting state or return value, never on
   call order. Use real objects where they are cheap: domain entities, stateless infra
-  (`JWTService`, `TokenIssuer`), real hashers inside their own roundtrip test.
+  (`JWTAccessTokenVerifier`, `TokenIssuer`), real hashers inside their own roundtrip test.
 - **Fake only the I/O boundary:** the outbound ports (repositories, UoW, clients, task bus, email
   transport).
 - **Constructor DI.** Application services are unit-tested by passing fakes directly, bypassing

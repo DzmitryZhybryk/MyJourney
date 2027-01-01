@@ -30,7 +30,7 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: last write wins — loses an edit without anyone noticing.
 - Rejected: bounds on the snapshot type — narrowing a limit makes the saved version unreadable until a new one is
   inserted by hand.
-- Revisit when: the shared cache (`.plan/ideas/backend-cache.md`) exists.
+- Revisit when: the backend has a shared cache.
 - Source: #51, 2026-11-15..21; #81, 2026-12-05; #103, 2026-12-18
 
 ## A config version is a domain entity; the repository maps its JSONB snapshot by hand
