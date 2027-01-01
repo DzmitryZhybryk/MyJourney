@@ -468,6 +468,40 @@ export const zAdminGetAuthConfigResponse = z.object({
 });
 
 /**
+ * SavedUsersOutboxEventRules
+ *
+ * Сохранённые правила событий users для других модулей: только форма, без пределов формы правки.
+ */
+export const zSavedUsersOutboxEventRules = z.object({
+  retentionDays: z.int()
+});
+
+/**
+ * SavedUsersConfig
+ *
+ * Сохранённый конфиг домена users как он лежит в хранилище: ответ админу, без пределов значений.
+ *
+ * Отделён от ``UsersConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,
+ * сохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не
+ * открылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе.
+ */
+export const zSavedUsersConfig = z.object({
+  outboxEvent: zSavedUsersOutboxEventRules
+});
+
+/**
+ * AdminGetUsersConfigResponse
+ *
+ * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
+ */
+export const zAdminGetUsersConfigResponse = z.object({
+  version: z.int(),
+  snapshot: zSavedUsersConfig,
+  createdAt: z.iso.datetime(),
+  createdBy: z.nullable(z.uuid())
+});
+
+/**
  * SearchCitiesResponse
  *
  * Ответ автокомплита — упорядоченная выдача кандидатов (по убыванию населения).
@@ -650,6 +684,36 @@ export const zGetCurrentAccountResponse = z.object({
   username: z.string(),
   emailVerified: z.boolean(),
   role: zUserRoleEnum
+});
+
+/**
+ * UsersOutboxEventRules
+ *
+ * Изменяемые правила событий users для других модулей: хранение строки уже отправленного.
+ */
+export const zUsersOutboxEventRules = z.strictObject({
+  retentionDays: z.int().check(z.gte(1), z.lte(1825))
+});
+
+/**
+ * UsersConfigSnapshot
+ *
+ * Весь изменяемый конфиг домена users: события для других модулей.
+ *
+ * Запрос админа, поэтому с пределами значений; ответ без них — ``SavedUsersConfig``.
+ */
+export const zUsersConfigSnapshot = z.strictObject({
+  outboxEvent: zUsersOutboxEventRules
+});
+
+/**
+ * AdminUpdateUsersConfigRequest
+ *
+ * Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409.
+ */
+export const zAdminUpdateUsersConfigRequest = z.strictObject({
+  editedVersion: z.int().check(z.gte(1)),
+  snapshot: zUsersConfigSnapshot
 });
 
 /**
@@ -994,3 +1058,15 @@ export const zUpdateMediaConfigBody = zAdminUpdateMediaConfigRequest;
  * Successful Response
  */
 export const zUpdateMediaConfigResponseBody = z.void();
+
+/**
+ * Successful Response
+ */
+export const zGetUsersConfigResponseBody = zAdminGetUsersConfigResponse;
+
+export const zUpdateUsersConfigBody = zAdminUpdateUsersConfigRequest;
+
+/**
+ * Successful Response
+ */
+export const zUpdateUsersConfigResponseBody = z.void();

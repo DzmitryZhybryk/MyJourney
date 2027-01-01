@@ -2,5 +2,6 @@
 export const ADMIN_SECTIONS = [
   { key: "mediaConfig", path: "media-config" },
   { key: "authConfig", path: "auth-config" },
+  { key: "usersConfig", path: "users-config" },
   { key: "accounts", path: "accounts" },
 ] as const;

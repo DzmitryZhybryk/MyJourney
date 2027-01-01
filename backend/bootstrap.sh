@@ -30,3 +30,4 @@ step alembic_upgrade alembic upgrade head
 step procrastinate_schema python -m app.shared.infra.procrastinate
 step media_config_seed python -m app.media.scripts.seed_config
 step auth_config_seed python -m app.auth.scripts.seed_config
+step users_config_seed python -m app.users.scripts.seed_config

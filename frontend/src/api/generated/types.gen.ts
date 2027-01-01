@@ -175,6 +175,27 @@ export type AdminGetMediaConfigResponse = {
 };
 
 /**
+ * AdminGetUsersConfigResponse
+ *
+ * Последняя версия конфига: значения, номер версии, когда и кем записана (`createdBy` пуст у записи деплоя).
+ */
+export type AdminGetUsersConfigResponse = {
+  /**
+   * Version
+   */
+  version: number;
+  snapshot: SavedUsersConfig;
+  /**
+   * Createdat
+   */
+  createdAt: string;
+  /**
+   * Createdby
+   */
+  createdBy: string | null;
+};
+
+/**
  * AdminUpdateAccountRoleRequest
  *
  * Новая роль и версия учётной записи, с которой её видел админ: правка не последней версии — 409.
@@ -224,6 +245,19 @@ export type AdminUpdateMediaConfigRequest = {
    */
   editedVersion: number;
   snapshot: MediaConfigSnapshot;
+};
+
+/**
+ * AdminUpdateUsersConfigRequest
+ *
+ * Новый конфиг целиком и версия, с которой его правили: правка не последней версии — 409.
+ */
+export type AdminUpdateUsersConfigRequest = {
+  /**
+   * Editedversion
+   */
+  editedVersion: number;
+  snapshot: UsersConfigSnapshot;
 };
 
 /**
@@ -975,6 +1009,31 @@ export type SavedRefreshTokenRules = {
 };
 
 /**
+ * SavedUsersConfig
+ *
+ * Сохранённый конфиг домена users как он лежит в хранилище: ответ админу, без пределов значений.
+ *
+ * Отделён от ``UsersConfigSnapshot`` намеренно. Пределы правки со временем сужаются, а в базе остаются значения,
+ * сохранённые при прежних: с пределами здесь чтение ответило бы на них 500, и экран, где их можно исправить, не
+ * открылся бы. Поля и типы у обеих схем одни и те же: новое поле добавляется в обе.
+ */
+export type SavedUsersConfig = {
+  outboxEvent: SavedUsersOutboxEventRules;
+};
+
+/**
+ * SavedUsersOutboxEventRules
+ *
+ * Сохранённые правила событий users для других модулей: только форма, без пределов формы правки.
+ */
+export type SavedUsersOutboxEventRules = {
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
+};
+
+/**
  * SavedVideoKindRules
  *
  * Сохранённые правила вида-видео: только форма, без пределов формы правки.
@@ -1106,6 +1165,29 @@ export type UserPlanEnum = 'free' | 'premium';
  * Роль пользователя: что ему разрешено делать в системе.
  */
 export type UserRoleEnum = 'user' | 'admin';
+
+/**
+ * UsersConfigSnapshot
+ *
+ * Весь изменяемый конфиг домена users: события для других модулей.
+ *
+ * Запрос админа, поэтому с пределами значений; ответ без них — ``SavedUsersConfig``.
+ */
+export type UsersConfigSnapshot = {
+  outboxEvent: UsersOutboxEventRules;
+};
+
+/**
+ * UsersOutboxEventRules
+ *
+ * Изменяемые правила событий users для других модулей: хранение строки уже отправленного.
+ */
+export type UsersOutboxEventRules = {
+  /**
+   * Retentiondays
+   */
+  retentionDays: number;
+};
 
 /**
  * VerifyEmailRequest
@@ -2367,3 +2449,77 @@ export type UpdateMediaConfigResponses = {
 };
 
 export type UpdateMediaConfigResponseBody = UpdateMediaConfigResponses[keyof UpdateMediaConfigResponses];
+
+export type GetUsersConfigData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/v1/admin/users/config/';
+};
+
+export type GetUsersConfigErrors = {
+  /**
+   * Невалидный или истёкший access-токен
+   */
+  401: ErrorResponse;
+  /**
+   * В токене нет права на просмотр конфига
+   */
+  403: ErrorResponse;
+  /**
+   * Внутренняя ошибка сервера
+   */
+  500: ErrorResponse;
+};
+
+export type GetUsersConfigError = GetUsersConfigErrors[keyof GetUsersConfigErrors];
+
+export type GetUsersConfigResponses = {
+  /**
+   * Successful Response
+   */
+  200: AdminGetUsersConfigResponse;
+};
+
+export type GetUsersConfigResponseBody = GetUsersConfigResponses[keyof GetUsersConfigResponses];
+
+export type UpdateUsersConfigData = {
+  body: AdminUpdateUsersConfigRequest;
+  path?: never;
+  query?: never;
+  url: '/v1/admin/users/config/';
+};
+
+export type UpdateUsersConfigErrors = {
+  /**
+   * Невалидный или истёкший access-токен
+   */
+  401: ErrorResponse;
+  /**
+   * В токене нет права на правку конфига
+   */
+  403: ErrorResponse;
+  /**
+   * Правили не последнюю версию конфига — его изменили, пока правили
+   */
+  409: ErrorResponse;
+  /**
+   * Ошибка валидации запроса
+   */
+  422: ErrorResponse;
+  /**
+   * Внутренняя ошибка сервера
+   */
+  500: ErrorResponse;
+};
+
+export type UpdateUsersConfigError = UpdateUsersConfigErrors[keyof UpdateUsersConfigErrors];
+
+export type UpdateUsersConfigResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type UpdateUsersConfigResponseBody = UpdateUsersConfigResponses[keyof UpdateUsersConfigResponses];

@@ -3,6 +3,7 @@
   "sections": {
     "mediaConfig": "Upload rules",
     "authConfig": "Codes, sessions and events",
+    "usersConfig": "Profile events",
     "accounts": "Accounts"
   },
   "authConfig": {
@@ -29,6 +30,18 @@
       "retention": "From the nightly cleanup",
       "sessionTtl": "At each session's next refresh",
       "reuseWindow": "Right away, tokens already issued included"
+    }
+  },
+  "usersConfig": {
+    "loadError": "Couldn't load the settings. Reload the page.",
+    "groups": {
+      "outboxEvent": "Users events for other modules"
+    },
+    "rules": {
+      "eventRetention": "Sent event kept for"
+    },
+    "hints": {
+      "retention": "From the nightly cleanup"
     }
   },
   "accounts": {

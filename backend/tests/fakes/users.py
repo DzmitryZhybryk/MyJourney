@@ -9,15 +9,18 @@ SQLAlchemy-репозиторий/UoW. ``ty`` сверяет обе реализ
 """
 
 import copy
+import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 from uuid import UUID
 
+from app.shared.versioned_config import ConfigVersionConflictError
 from app.users.application.ports.outbox_event_repository import UsersOutboxEventRepositoryPort
 from app.users.application.ports.unit_of_work import UserUnitOfWorkPort
 from app.users.application.ports.user_repository import UserRepositoryPort
-from app.users.domain.entities import UserEntity
+from app.users.application.ports.users_config_repository import UsersConfigRepositoryPort
+from app.users.domain.entities import UserEntity, UsersConfigEntity
 from tests.fakes.session import FakeSession
 
 
@@ -46,15 +49,36 @@ class FakeUserRepository(UserRepositoryPort):
         self.by_user_id[user_entity.user_id] = copy.copy(user_entity)
 
 
+class FakeUsersConfigRepository(UsersConfigRepositoryPort):
+    """
+    Версии конфига поверх ``dict`` номер → версия: последняя — с наибольшим номером, повтор номера —
+    ``ConfigVersionConflictError``, как нарушение первичного ключа в боевой таблице.
+    """
+
+    def __init__(self) -> None:
+        self.versions: dict[int, UsersConfigEntity] = {}
+
+    async def find_latest_users_config(self) -> UsersConfigEntity | None:
+        return self.versions[max(self.versions)] if self.versions else None
+
+    async def insert_users_config(self, users_config_entity: UsersConfigEntity) -> None:
+        if users_config_entity.version in self.versions:
+            raise ConfigVersionConflictError()
+
+        self.versions[users_config_entity.version] = users_config_entity
+
+
 class FakeUsersOutboxEventRepository(UsersOutboxEventRepositoryPort):
     """
     Фейк outbox: копия профиля на каждое событие, в порядке записи.
 
     Сессию ставит UoW: событие, записанное в ней без последующего ``commit``, исчезает при ``rollback``.
+    ``sent_moments`` — когда ушли уже отправленные события: для чистки их кладёт сам тест.
     """
 
     def __init__(self) -> None:
         self.changed_profiles: list[UserEntity] = []
+        self.sent_moments: list[dt.datetime] = []
         self.session: FakeSession | None = None
 
     async def insert_profile_changed(self, user_entity: UserEntity) -> None:
@@ -62,6 +86,12 @@ class FakeUsersOutboxEventRepository(UsersOutboxEventRepositoryPort):
         self.changed_profiles.append(changed_profile)
         if self.session is not None:
             self.session.on_rollback(lambda: self.changed_profiles.remove(changed_profile))
+
+    async def delete_events_sent_before(self, moment: dt.datetime) -> int:
+        remaining = [sent_at for sent_at in self.sent_moments if sent_at >= moment]
+        deleted_count = len(self.sent_moments) - len(remaining)
+        self.sent_moments = remaining
+        return deleted_count
 
 
 class FakeUserUnitOfWork(UserUnitOfWorkPort):
@@ -78,9 +108,11 @@ class FakeUserUnitOfWork(UserUnitOfWorkPort):
         self,
         *,
         user_repository: UserRepositoryPort,
+        users_config_repository: UsersConfigRepositoryPort,
         outbox_event_repository: FakeUsersOutboxEventRepository,
     ) -> None:
         self.user_repository = user_repository
+        self.users_config_repository = users_config_repository
         self.commit_mock = AsyncMock()
         self._session = FakeSession()
         outbox_event_repository.session = self._session

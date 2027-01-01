@@ -38,6 +38,8 @@ _ADMIN_ROUTE_PERMISSIONS: Final[dict[Route, PermissionEnum]] = {
     ("GET", "/v1/admin/backoffice/accounts/"): PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
     ("GET", "/v1/admin/media/config/"): PermissionEnum.MEDIA_CONFIG_READ,
     ("PUT", "/v1/admin/media/config/"): PermissionEnum.MEDIA_CONFIG_EDIT,
+    ("GET", "/v1/admin/users/config/"): PermissionEnum.USERS_CONFIG_READ,
+    ("PUT", "/v1/admin/users/config/"): PermissionEnum.USERS_CONFIG_EDIT,
 }
 
 

@@ -32,6 +32,7 @@ from app.shared.logging import configure_logging, get_logger
 from app.shared.logging.middleware import HTTPLoggingMiddleware
 from app.shared.settings import settings
 from app.shared.types import DictStrAny
+from app.users.presentation.admin.routes import users_admin_router
 from app.users.presentation.routes import users_router
 
 logger = get_logger(__name__)
@@ -153,5 +154,6 @@ def create_app() -> BFastAPI:
     app.include_router(auth_admin_router, prefix="/v1/admin/auth", tags=["admin: auth"])
     app.include_router(backoffice_admin_router, prefix="/v1/admin/backoffice", tags=["admin: backoffice"])
     app.include_router(media_admin_router, prefix="/v1/admin/media", tags=["admin: media"])
+    app.include_router(users_admin_router, prefix="/v1/admin/users", tags=["admin: users"])
 
     return app

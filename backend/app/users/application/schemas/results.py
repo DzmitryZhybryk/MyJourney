@@ -1,6 +1,25 @@
+import datetime as dt
 from dataclasses import dataclass
+from uuid import UUID
 
-__all__ = ["GetCurrentUserResult", "ProfileFields", "UpdateCurrentUserResult"]
+from app.users.domain.value_objects import UsersConfigSnapshot
+
+__all__ = [
+    "GetCurrentUserResult",
+    "GetUsersConfigResult",
+    "ProfileFields",
+    "UpdateCurrentUserResult",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class GetUsersConfigResult:
+    """Версия конфига домена users для правки: сам конфиг, номер версии, когда и кем записана."""
+
+    version: int
+    snapshot: UsersConfigSnapshot
+    created_at: dt.datetime
+    created_by: UUID | None
 
 
 @dataclass(frozen=True, slots=True)

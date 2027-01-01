@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createJourney, deleteJourney, getAccountOptions, getAccounts, getAccountsByIds, getAuthConfig, getCityNames, getCurrentAccount, getCurrentUser, getJourneyDistance, getJourneys, getJourneysGlobe, getJourneysMap, getJourneyYears, getMediaConfig, getMovementsMap, getUploadRules, healthz, login, logout, moveJourney, type Options, register, searchCities, sendEmailVerification, updateAccountRole, updateAuthConfig, updateCurrentUser, updateJourney, updateMediaConfig, verifyEmail } from '../sdk.gen';
-import type { CreateJourneyData, CreateJourneyError, DeleteJourneyData, DeleteJourneyError, DeleteJourneyResponseBody, GetAccountOptionsData, GetAccountOptionsError, GetAccountOptionsResponseBody, GetAccountsByIdsData, GetAccountsByIdsError, GetAccountsByIdsResponseBody, GetAccountsData, GetAccountsError, GetAccountsResponseBody, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponseBody, GetCityNamesData, GetCityNamesError, GetCityNamesResponseBody, GetCurrentAccountData, GetCurrentAccountError, GetCurrentAccountResponseBody, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponseBody, GetJourneyDistanceData, GetJourneyDistanceError, GetJourneyDistanceResponseBody, GetJourneysData, GetJourneysError, GetJourneysGlobeData, GetJourneysGlobeError, GetJourneysGlobeResponseBody, GetJourneysMapData, GetJourneysMapError, GetJourneysMapResponseBody, GetJourneysResponseBody, GetJourneyYearsData, GetJourneyYearsError, GetJourneyYearsResponseBody, GetMediaConfigData, GetMediaConfigError, GetMediaConfigResponseBody, GetMovementsMapData, GetMovementsMapError, GetMovementsMapResponseBody, GetUploadRulesData, GetUploadRulesError, GetUploadRulesResponseBody, HealthzData, LoginData, LoginError, LoginResponseBody, LogoutData, LogoutError, LogoutResponseBody, MoveJourneyData, MoveJourneyError, MoveJourneyResponseBody, RegisterData, RegisterError, RegisterResponseBody, SearchCitiesData, SearchCitiesError, SearchCitiesResponseBody, SendEmailVerificationData, SendEmailVerificationError, SendEmailVerificationResponseBody, UpdateAccountRoleData, UpdateAccountRoleError, UpdateAccountRoleResponseBody, UpdateAuthConfigData, UpdateAuthConfigError, UpdateAuthConfigResponseBody, UpdateCurrentUserData, UpdateCurrentUserError, UpdateCurrentUserResponseBody, UpdateJourneyData, UpdateJourneyError, UpdateJourneyResponseBody, UpdateMediaConfigData, UpdateMediaConfigError, UpdateMediaConfigResponseBody, VerifyEmailData, VerifyEmailError, VerifyEmailResponseBody } from '../types.gen';
+import { createJourney, deleteJourney, getAccountOptions, getAccounts, getAccountsByIds, getAuthConfig, getCityNames, getCurrentAccount, getCurrentUser, getJourneyDistance, getJourneys, getJourneysGlobe, getJourneysMap, getJourneyYears, getMediaConfig, getMovementsMap, getUploadRules, getUsersConfig, healthz, login, logout, moveJourney, type Options, register, searchCities, sendEmailVerification, updateAccountRole, updateAuthConfig, updateCurrentUser, updateJourney, updateMediaConfig, updateUsersConfig, verifyEmail } from '../sdk.gen';
+import type { CreateJourneyData, CreateJourneyError, DeleteJourneyData, DeleteJourneyError, DeleteJourneyResponseBody, GetAccountOptionsData, GetAccountOptionsError, GetAccountOptionsResponseBody, GetAccountsByIdsData, GetAccountsByIdsError, GetAccountsByIdsResponseBody, GetAccountsData, GetAccountsError, GetAccountsResponseBody, GetAuthConfigData, GetAuthConfigError, GetAuthConfigResponseBody, GetCityNamesData, GetCityNamesError, GetCityNamesResponseBody, GetCurrentAccountData, GetCurrentAccountError, GetCurrentAccountResponseBody, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponseBody, GetJourneyDistanceData, GetJourneyDistanceError, GetJourneyDistanceResponseBody, GetJourneysData, GetJourneysError, GetJourneysGlobeData, GetJourneysGlobeError, GetJourneysGlobeResponseBody, GetJourneysMapData, GetJourneysMapError, GetJourneysMapResponseBody, GetJourneysResponseBody, GetJourneyYearsData, GetJourneyYearsError, GetJourneyYearsResponseBody, GetMediaConfigData, GetMediaConfigError, GetMediaConfigResponseBody, GetMovementsMapData, GetMovementsMapError, GetMovementsMapResponseBody, GetUploadRulesData, GetUploadRulesError, GetUploadRulesResponseBody, GetUsersConfigData, GetUsersConfigError, GetUsersConfigResponseBody, HealthzData, LoginData, LoginError, LoginResponseBody, LogoutData, LogoutError, LogoutResponseBody, MoveJourneyData, MoveJourneyError, MoveJourneyResponseBody, RegisterData, RegisterError, RegisterResponseBody, SearchCitiesData, SearchCitiesError, SearchCitiesResponseBody, SendEmailVerificationData, SendEmailVerificationError, SendEmailVerificationResponseBody, UpdateAccountRoleData, UpdateAccountRoleError, UpdateAccountRoleResponseBody, UpdateAuthConfigData, UpdateAuthConfigError, UpdateAuthConfigResponseBody, UpdateCurrentUserData, UpdateCurrentUserError, UpdateCurrentUserResponseBody, UpdateJourneyData, UpdateJourneyError, UpdateJourneyResponseBody, UpdateMediaConfigData, UpdateMediaConfigError, UpdateMediaConfigResponseBody, UpdateUsersConfigData, UpdateUsersConfigError, UpdateUsersConfigResponseBody, VerifyEmailData, VerifyEmailError, VerifyEmailResponseBody } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -585,6 +585,39 @@ export const getMediaConfigOptions = (options?: Options<GetMediaConfigData>) => 
 export const updateMediaConfigMutation = (options?: Partial<Options<UpdateMediaConfigData>>): UseMutationOptions<UpdateMediaConfigResponseBody, UpdateMediaConfigError, Options<UpdateMediaConfigData>> => {
   const mutationOptions: UseMutationOptions<UpdateMediaConfigResponseBody, UpdateMediaConfigError, Options<UpdateMediaConfigData>> = {
     mutationFn: async (fnOptions) => await updateMediaConfig({
+      ...options,
+      ...fnOptions,
+      throwOnError: true
+    })
+  };
+  return mutationOptions;
+};
+
+export const getUsersConfigQueryKey = (options?: Options<GetUsersConfigData>) => createQueryKey('getUsersConfig', options);
+
+/**
+ * Get Users Config
+ *
+ * Последняя версия конфига для правки.
+ */
+export const getUsersConfigOptions = (options?: Options<GetUsersConfigData>) => queryOptions<GetUsersConfigResponseBody, GetUsersConfigError, GetUsersConfigResponseBody, ReturnType<typeof getUsersConfigQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => await getUsersConfig({
+    ...options,
+    ...queryKey[0],
+    signal,
+    throwOnError: true
+  }),
+  queryKey: getUsersConfigQueryKey(options)
+});
+
+/**
+ * Update Users Config
+ *
+ * Записывает конфиг новой версией.
+ */
+export const updateUsersConfigMutation = (options?: Partial<Options<UpdateUsersConfigData>>): UseMutationOptions<UpdateUsersConfigResponseBody, UpdateUsersConfigError, Options<UpdateUsersConfigData>> => {
+  const mutationOptions: UseMutationOptions<UpdateUsersConfigResponseBody, UpdateUsersConfigError, Options<UpdateUsersConfigData>> = {
+    mutationFn: async (fnOptions) => await updateUsersConfig({
       ...options,
       ...fnOptions,
       throwOnError: true

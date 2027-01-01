@@ -8,8 +8,8 @@ import {
 } from "../../api/sdk";
 import { ConfigPage, type ConfigEditorProps } from "../config-editor/ConfigPage";
 import { ConfigSaveBar } from "../config-editor/ConfigSaveBar";
-import { countChangedRules, ruleValue, withRuleValue } from "../config-editor/numberRules";
-import { RuleRow } from "../config-editor/RuleRow";
+import { countChangedRules } from "../config-editor/numberRules";
+import { RuleGroups } from "../config-editor/RuleGroups";
 import { useConfigDraft } from "../config-editor/useConfigDraft";
 import { useInvalidFields } from "../config-editor/useInvalidFields";
 import { VersionFacts } from "../config-editor/VersionFacts";
@@ -30,7 +30,6 @@ export function AuthConfigPage() {
 }
 
 function AuthConfigEditor({ config, onNotice }: ConfigEditorProps<AdminGetAuthConfigResponse>) {
-  const { t } = useTranslation("admin");
   const { invalidFields, trackValidity } = useInvalidFields();
   const { draft, changeDraft, discard, save, isSaving, errorToken, fieldErrorToken } = useConfigDraft({
     config,
@@ -44,30 +43,15 @@ function AuthConfigEditor({ config, onNotice }: ConfigEditorProps<AdminGetAuthCo
     <>
       <VersionFacts config={config} />
 
-      {AUTH_RULE_GROUPS.map(({ group, rules }) => {
-        const title = t(`authConfig.groups.${group}`);
-        return (
-          <section key={group} className="config-group" aria-label={title}>
-            <h2 className="config-group__title">{title}</h2>
-            <dl className="config-facts">
-              {rules.map((rule) => (
-                <RuleRow
-                  key={rule.id}
-                  label={t(`authConfig.rules.${rule.id}`)}
-                  hint={t(`authConfig.hints.${rule.hint}`)}
-                  unit={rule.unit}
-                  savedValue={ruleValue(config.snapshot, rule)}
-                  value={ruleValue(draft, rule)}
-                  validate={rule.validate}
-                  errorToken={rule.field === "resendCooldownSeconds" ? fieldErrorToken : null}
-                  onChange={(value) => changeDraft((current) => withRuleValue(current, rule, value))}
-                  onValidityChange={(isValid) => trackValidity(rule.id, isValid)}
-                />
-              ))}
-            </dl>
-          </section>
-        );
-      })}
+      <RuleGroups
+        groups={AUTH_RULE_GROUPS}
+        textsKey="authConfig"
+        saved={config.snapshot}
+        draft={draft}
+        errorTokens={{ resendCooldown: fieldErrorToken }}
+        onDraftChange={changeDraft}
+        onValidityChange={trackValidity}
+      />
 
       <ConfigSaveBar
         changedCount={countChangedRules(AUTH_RULE_GROUPS, config.snapshot, draft)}

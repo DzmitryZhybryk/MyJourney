@@ -1,7 +1,7 @@
 import type { FieldValidator } from "./fieldErrors";
 
 /** A config of numbers only, in named groups. */
-type NumberConfig = Readonly<Record<string, Readonly<Record<string, number>>>>;
+export type NumberConfig = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 type RuleKey<TSnapshot extends NumberConfig> = {
   [G in keyof TSnapshot & string]: { group: G; field: keyof TSnapshot[G] & string };

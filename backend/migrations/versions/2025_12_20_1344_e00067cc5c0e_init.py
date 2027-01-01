@@ -1,7 +1,7 @@
 """
-Migration name: initial schema — one Postgres schema per domain: users (users, outbox_events), auth (user_credentials,
-auth_sessions, refresh_tokens, challenges, auth_config, outbox_events, outbox_browser_messages), geo (geo_cities,
-geo_places, geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
+Migration name: initial schema — one Postgres schema per domain: users (users, users_config, outbox_events), auth
+(user_credentials, auth_sessions, refresh_tokens, challenges, auth_config, outbox_events, outbox_browser_messages), geo
+(geo_cities, geo_places, geo_dataset_loads), journeys, media (media_config), backoffice (accounts)
 
 Revision ID: e00067cc5c0e
 Revises: None
@@ -35,6 +35,15 @@ def upgrade() -> None:
         sa.Column("marketing_emails_consent", sa.Boolean(), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
+        schema="users",
+    )
+    op.create_table(
+        "users_config",
+        sa.Column("version", sa.Integer(), autoincrement=False, nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("config", postgresql.JSONB(), nullable=False),
+        sa.PrimaryKeyConstraint("version"),
         schema="users",
     )
     op.create_table(
@@ -406,5 +415,6 @@ def downgrade() -> None:
         postgresql_where=sa.text("sent_at IS NULL"),
     )
     op.drop_table("outbox_events", schema="users")
+    op.drop_table("users_config", schema="users")
     op.drop_table("users", schema="users")
     op.execute("DROP SCHEMA users")

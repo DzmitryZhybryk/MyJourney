@@ -47,7 +47,9 @@ from app.shared.infra.procrastinate.component import WORKER_REGISTRY_KEY
 from app.shared.outbox.browser_messages.models import BaseOutboxBrowserMessageModel
 from app.shared.outbox.events.models import BaseOutboxEventModel
 from app.shared.types import DictStrAny
-from app.users.domain.entities import UserEntity
+from app.users.domain.entities import UserEntity, UsersConfigEntity
+from app.users.domain.value_objects import OutboxEventRules as UsersOutboxEventRules
+from app.users.domain.value_objects import UsersConfigSnapshot
 
 # Опорные координаты для детерминированных journeys/geo тестов (Москва→Лондон ≈ 2500 км).
 _MOSCOW_LAT: Final[float] = 55.75
@@ -437,6 +439,26 @@ def make_auth_config_entity(
     return AuthConfigEntity(
         version=version,
         snapshot=snapshot or make_auth_config_snapshot(),
+        created_at=created_at or dt.datetime.now(tz=dt.UTC),
+        created_by=created_by,
+    )
+
+
+def make_users_config_snapshot(*, event_retention_days: int = 10) -> UsersConfigSnapshot:
+    return UsersConfigSnapshot(outbox_event=UsersOutboxEventRules(retention_days=event_retention_days))
+
+
+def make_users_config_entity(
+    *,
+    version: int = 1,
+    snapshot: UsersConfigSnapshot | None = None,
+    created_at: dt.datetime | None = None,
+    created_by: UUID | None = None,
+) -> UsersConfigEntity:
+    """Версия конфига users; по умолчанию — первая, записанная развёртыванием."""
+    return UsersConfigEntity(
+        version=version,
+        snapshot=snapshot or make_users_config_snapshot(),
         created_at=created_at or dt.datetime.now(tz=dt.UTC),
         created_by=created_by,
     )

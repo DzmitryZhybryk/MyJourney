@@ -1,13 +1,13 @@
 # Domain config: values an operator changes without a redeploy
 
-Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `shared/versioned_config/`); a new
-`<domain>_config` repeats them.
+Implemented by media, auth and users (`MediaConfigService`, `AuthConfigService`, `UsersConfigService`,
+`shared/versioned_config/`); a new `<domain>_config` repeats them.
 
 ## A domain's config is one versioned snapshot: insert-only rows, the latest wins, an edit names the version it edited
 - One table per domain (`BaseVersionedConfigModel`): `version` PK, `created_at`, `created_by` (NULL = written by
   a deploy), the whole config as one JSONB snapshot. Admin read and edit under
   `/v1/admin/{domain}/config/`; a public `GET /v1/{domain}/config/` only where a client reads the values (media
-  upload rules; auth has none).
+  upload rules; auth and users have none).
 - The rows are the audit trail: no edit log. No per-domain cache: every use case reads the latest row through its
   UoW, inside its own transaction.
 - The edit request carries `editedVersion`; any other version, and a PK conflict from a parallel save, is 409
@@ -72,3 +72,19 @@ Implemented by media and auth (`MediaConfigService`, `AuthConfigService`, `share
 - Rejected: one use case for the seed and the edit — the seed skips a table that has any row, the edit checks
   `editedVersion` and records the admin.
 - Source: #51, 2026-11-19; #81, 2026-12-05; #84, 2026-12-07
+
+## Every domain has its own config service; the backend shares only `shared/versioned_config/`
+- `<Domain>ConfigService` repeats seed, get and update over its own snapshot and its own UoW. The admin screens do
+  share their parts, in `frontend/src/admin/config-editor/`.
+- Why: what is worth sharing is judged once more domains have a config.
+- Rejected: one generic config service for all domains — too early, for the same reason.
+- Revisit when: the next domain gets a config.
+- Source: the config of users, 2027-01-01
+
+## "Config" is a domain's rules an admin edits; a person's own choice is a "preference"
+- There is one `UsersConfigEntity` for the whole app, like auth's and media's. Language and theme are preferences
+  and do not go into it; where they live is in `accounts.md`.
+- Why: the same thing carries the same name in every domain.
+- Rejected: `UsersDomainConfigEntity`, to keep the name free for a person's settings — those are called
+  preferences, so nothing collides.
+- Source: the config of users, 2027-01-01
