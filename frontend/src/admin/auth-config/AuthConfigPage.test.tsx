@@ -16,7 +16,7 @@ describe("AuthConfigPage", () => {
 
     const code = await screen.findByRole("region", { name: "Email verification code" });
     const sessions = screen.getByRole("region", { name: "Sessions" });
-    const events = screen.getByRole("region", { name: "Events for other modules" });
+    const events = screen.getByRole("region", { name: "Auth events for other modules" });
 
     expect(screen.getByText("Initial value")).toBeInTheDocument();
     expect(within(code).getByRole("button", { name: "Code is valid for: 15 min" })).toBeInTheDocument();

@@ -10,7 +10,7 @@
     "groups": {
       "emailVerification": "Email verification code",
       "refreshToken": "Sessions",
-      "outboxEvent": "Events for other modules"
+      "outboxEvent": "Auth events for other modules"
     },
     "rules": {
       "codeTtl": "Code is valid for",

@@ -10,7 +10,7 @@
     "groups": {
       "emailVerification": "Код подтверждения email",
       "refreshToken": "Сессии",
-      "outboxEvent": "События для других модулей"
+      "outboxEvent": "События auth для других модулей"
     },
     "rules": {
       "codeTtl": "Код действует",
