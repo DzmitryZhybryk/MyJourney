@@ -14,9 +14,9 @@ A use case's body stays inline. A block leaves it on one of two grounds only:
   inline it back.
 - **A block used once that makes its own decision**: it branches, raises or computes, it is more
   than a couple of lines, and its name says what the code alone does not
-  (`RefreshTokenEntity.is_replay_forgivable`). This one is allowed, not required.
+  (`RefreshTokenEntity.is_replay_forgivable`). Allowed, not required.
 
-Not grounds, whatever the size of the block:
+Not grounds, whatever the size:
 
 | The thought | The answer |
 |---|---|
@@ -43,6 +43,6 @@ Where the block goes — the first row that fits:
 | Reads the store to answer one question, inside the transaction | one method of the repository port (`SortKeyRepositoryPort.find_move_bounds`) |
 | Needs the service's dependencies other than the unit of work; one service uses it | a private method of that service |
 | Has dependencies of its own; several services use it | a collaborator in `services/` (`layers.md`, `TokenIssuer`) |
-| Has no dependencies; one module uses it | a private module-level function in that module |
+| Has no dependencies; one module uses it | a private function of that module |
 | Has no dependencies; several services of one domain use it | a module in `services/` |
-| Has no dependencies; several domains use it | `shared/utils` |
+| Has no dependencies; several domains use it | a `shared` module named by topic (`fractional_index`) |

@@ -1,6 +1,5 @@
+import math
 from uuid import UUID
-
-from app.shared.utils.great_circle import great_circle_km
 
 
 class GeoPoint:
@@ -43,6 +42,9 @@ class GeoPoint:
         """
         Считает расстояние маршрута до точки назначения — так его хранит поездка.
 
+        Расстояние — по большой окружности (haversine). Земля считается шаром со средним радиусом: для
+        схематичной карты этого достаточно.
+
         Scenarios:
             - добавление поездки
             - правка поездки в ленте «Все путешествия»
@@ -52,11 +54,12 @@ class GeoPoint:
             destination: Точка назначения
 
         Returns:
-            Расстояние по большой окружности, км
+            Расстояние в километрах, округлённое до ближайшего целого
         """
-        return great_circle_km(
-            origin_latitude=self.latitude,
-            origin_longitude=self.longitude,
-            destination_latitude=destination.latitude,
-            destination_longitude=destination.longitude,
-        )
+        earth_radius_km = 6371.0
+        start_phi = math.radians(self.latitude)
+        end_phi = math.radians(destination.latitude)
+        delta_phi = math.radians(destination.latitude - self.latitude)
+        delta_lambda = math.radians(destination.longitude - self.longitude)
+        a = math.sin(delta_phi / 2) ** 2 + math.cos(start_phi) * math.cos(end_phi) * math.sin(delta_lambda / 2) ** 2
+        return round(2 * earth_radius_km * math.asin(math.sqrt(a)))

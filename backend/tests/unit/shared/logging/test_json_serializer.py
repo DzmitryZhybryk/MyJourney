@@ -8,7 +8,7 @@ from uuid import UUID
 
 import pytest
 
-from app.shared.utils.json_serializer import serialize_to_json
+from app.shared.logging.json_serializer import serialize_to_json
 
 
 def test_serialize_to_json_preserves_cyrillic_as_utf8() -> None:
