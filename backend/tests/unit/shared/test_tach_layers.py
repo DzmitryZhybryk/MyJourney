@@ -22,6 +22,7 @@ _TACH_TOML: Final[Path] = _BACKEND_DIR / "tach.toml"
 _SHARED: Final[str] = "app.shared"
 _SHARED_CONTRACTS: Final[str] = "app.shared.contracts"
 _OUTBOX: Final[str] = "app.shared.outbox"
+_DB_SESSION_DEPENDENCY: Final[str] = "app.shared.infra.db.postgres.dependency"
 _DEVTOOLS: Final[str] = "devtools"
 
 _HTTP_CONTRACTS: Final[frozenset[str]] = frozenset({"contracts.http", "contracts.admin"})
@@ -84,6 +85,9 @@ def _is_allowed(*, source: str, target: str) -> bool:
     if target == _OUTBOX:
         return source_layer == "infra"
 
+    if target == _DB_SESSION_DEPENDENCY:
+        return source_layer == "presentation.dependencies"
+
     if target == _SHARED_CONTRACTS:
         return source_layer in _MESSAGE_CONTRACTS
 
@@ -136,6 +140,11 @@ def test_tach_edge_declared_in_toml_follows_layer_rules(source: str, target: str
         ("app.journeys.presentation.dependencies", "app.geo.presentation"),
         ("app.journeys.infra", "app.geo.presentation.dependencies"),
         ("app.auth.presentation.dependencies", "app.auth.contracts.browser_messages"),
+        ("app.auth.presentation", "app.shared.infra.db.postgres.dependency"),
+        ("app.auth.infra", "app.shared.infra.db.postgres.dependency"),
+        ("app.shared", "app.shared.infra.db.postgres.dependency"),
+        ("devtools", "app.shared.infra.db.postgres.dependency"),
+        ("app.shared.infra.db.postgres.dependency", "app.auth.infra"),
         ("app.users.contracts.http", "app.auth.contracts.http"),
         ("app.auth.contracts.http", "app.shared.contracts"),
         ("app.auth.infra", "app.shared.contracts"),

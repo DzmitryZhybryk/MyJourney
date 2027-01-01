@@ -20,8 +20,9 @@ domain is reached only from `infra` (a client implementing our own port) or `pre
   (`auth.infra → auth.contracts.browser_messages`). Declare a new file in the change that adds it: tach
   lets anyone import a file it does not know.
 - **`presentation/dependencies.py` is a module of its own** in every domain that has one: it alone takes
-  the domain's `infra` and another domain, routes get the built service from it. A file both it and
-  the routes import is declared too (`auth.presentation.cookies`), otherwise the two form a cycle.
+  the domain's `infra`, another domain and the database session, routes get the built service from it. A
+  file both it and the routes import is declared too (`auth.presentation.cookies`), otherwise the two form
+  a cycle.
 - **Remove an edge tach reports as unused** in the same change.
 - **Name every added or removed edge in the reply**, one line each — the owner does not read this file
   in diffs.
