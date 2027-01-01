@@ -7,8 +7,8 @@ paths:
 
 An edge in `tach.toml` is an architecture decision, not build plumbing. The allowed shapes of an edge
 are the tables in `backend/tests/unit/shared/test_tach_layers.py` — layers point inward, and another
-domain is reached only from `infra` (a client implementing our own port) or `presentation` (wiring the
-other domain's service). That test is the only copy of the table; read it, do not restate it.
+domain is reached only from `infra` (a client implementing our own port) or `presentation.dependencies`
+(wiring the other domain's service). That test is the only copy of the table; read it, do not restate it.
 
 - **Add an edge only when code being written needs it, and only in a shape the table already allows.**
   Copy an existing edge of the same kind (`journeys.infra → geo.application`), never invent a new one.
@@ -19,6 +19,9 @@ other domain's service). That test is the only copy of the table; read it, do no
 - **Each file of a domain's `contracts/` is a module of its own**, so an edge names the file
   (`auth.infra → auth.contracts.browser_messages`). Declare a new file in the change that adds it: tach
   lets anyone import a file it does not know.
+- **`presentation/dependencies.py` is a module of its own** in every domain that has one: it alone takes
+  the domain's `infra` and another domain, routes get the built service from it. A file both it and
+  the routes import is declared too (`auth.presentation.cookies`), otherwise the two form a cycle.
 - **Remove an edge tach reports as unused** in the same change.
 - **Name every added or removed edge in the reply**, one line each — the owner does not read this file
   in diffs.

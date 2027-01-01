@@ -3,6 +3,7 @@
 # application НЕ зависит от infra. app.shared — cross-cutting, импортируется всеми, кроме выделенных из него
 # модулей: app.shared.outbox доступен только infra доменов, app.shared.contracts — их contracts и outbox.
 # contracts домена — модуль на каждый файл: presentation берёт только HTTP-схемы, infra — только сообщения.
+# Из presentation в infra и в чужой домен ходит только dependencies.py, поэтому он объявлен отдельно от роутов.
 # depends_on заполняется `tach sync` из реальных импортов и ревизуется вручную:
 # любой неожиданный edge (напр. application → infra) — это нарушение.
 
@@ -70,10 +71,25 @@ depends_on = [
     "app.auth.contracts.http",
     "app.auth.domain",
     "app.auth.exceptions",
+    "app.auth.presentation.cookies",
+    "app.auth.presentation.dependencies",
     "app.shared",
+]
+
+[[modules]]
+path = "app.auth.presentation.cookies"
+depends_on = ["app.auth.application"]
+
+[[modules]]
+path = "app.auth.presentation.dependencies"
+depends_on = [
+    "app.auth.application",
+    "app.auth.exceptions",
     "app.auth.infra",
+    "app.auth.presentation.cookies",
+    "app.shared",
     "app.users.application",
-    "app.users.presentation",
+    "app.users.presentation.dependencies",
 ]
 
 [[modules]]
@@ -98,7 +114,17 @@ depends_on = ["app.geo.infra", "app.shared"]
 
 [[modules]]
 path = "app.geo.presentation"
-depends_on = ["app.geo.application", "app.geo.contracts.http", "app.geo.infra", "app.geo.domain", "app.shared"]
+depends_on = [
+    "app.geo.application",
+    "app.geo.contracts.http",
+    "app.geo.domain",
+    "app.geo.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.geo.presentation.dependencies"
+depends_on = ["app.geo.application", "app.geo.infra", "app.shared"]
 
 [[modules]]
 path = "app.users.exceptions"
@@ -136,9 +162,13 @@ depends_on = [
     "app.users.application",
     "app.users.contracts.http",
     "app.users.exceptions",
-    "app.users.infra",
+    "app.users.presentation.dependencies",
     "app.shared",
 ]
+
+[[modules]]
+path = "app.users.presentation.dependencies"
+depends_on = ["app.users.application", "app.users.infra", "app.shared"]
 
 [[modules]]
 path = "app.journeys.exceptions"
@@ -166,10 +196,18 @@ depends_on = [
     "app.journeys.application",
     "app.journeys.contracts.http",
     "app.journeys.exceptions",
+    "app.journeys.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.journeys.presentation.dependencies"
+depends_on = [
+    "app.journeys.application",
     "app.journeys.infra",
     "app.shared",
     "app.geo.application",
-    "app.geo.presentation",
+    "app.geo.presentation.dependencies",
 ]
 
 [[modules]]
@@ -206,10 +244,14 @@ depends_on = [
     "app.media.application",
     "app.media.contracts.admin",
     "app.media.contracts.http",
-    "app.media.infra",
     "app.media.domain",
+    "app.media.presentation.dependencies",
     "app.shared",
 ]
+
+[[modules]]
+path = "app.media.presentation.dependencies"
+depends_on = ["app.media.application", "app.media.infra", "app.shared"]
 
 [[modules]]
 path = "app.backoffice.application"
@@ -229,7 +271,16 @@ depends_on = ["app.backoffice.application", "app.backoffice.contracts.consumed_e
 
 [[modules]]
 path = "app.backoffice.presentation"
-depends_on = ["app.backoffice.application", "app.backoffice.contracts.admin", "app.backoffice.infra", "app.shared"]
+depends_on = [
+    "app.backoffice.application",
+    "app.backoffice.contracts.admin",
+    "app.backoffice.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.backoffice.presentation.dependencies"
+depends_on = ["app.backoffice.application", "app.backoffice.infra", "app.shared"]
 
 [[modules]]
 path = "app.shared"

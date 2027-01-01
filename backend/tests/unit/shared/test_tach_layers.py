@@ -34,12 +34,17 @@ _OWN_DOMAIN_TARGETS: Final[dict[str, frozenset[str]]] = {
     "application": frozenset({"domain", "exceptions"}),
     **dict.fromkeys(_HTTP_CONTRACTS | _MESSAGE_CONTRACTS, frozenset({"domain", "exceptions"})),
     "infra": frozenset({"domain", "application", "exceptions"}) | _MESSAGE_CONTRACTS,
-    "presentation": frozenset({"domain", "application", "infra", "exceptions"}) | _HTTP_CONTRACTS,
+    "presentation": frozenset(
+        {"domain", "application", "exceptions", "presentation.cookies", "presentation.dependencies"}
+    )
+    | _HTTP_CONTRACTS,
+    "presentation.cookies": frozenset({"domain", "application", "exceptions"}),
+    "presentation.dependencies": frozenset({"domain", "application", "infra", "exceptions", "presentation.cookies"}),
     "scripts": frozenset({"domain", "application", "infra", "exceptions"}),
 }
 _FOREIGN_DOMAIN_TARGETS: Final[dict[str, frozenset[str]]] = {
     "infra": frozenset({"application"}),
-    "presentation": frozenset({"application", "presentation"}),
+    "presentation.dependencies": frozenset({"application", "presentation.dependencies"}),
 }
 _DEVTOOLS_TARGETS: Final[frozenset[str]] = frozenset({"domain", "infra"})
 
@@ -55,7 +60,7 @@ def _tach_edges() -> tuple[tuple[str, str], ...]:
 
 
 def _split_domain_layer(module_path: str) -> tuple[str, str]:
-    """Домен и слой; у файла из ``contracts`` слой — вместе с именем файла (``contracts.http``)."""
+    """Домен и слой; у файла, объявленного отдельно, слой — вместе с именем файла (``contracts.http``)."""
     app_prefix, domain, layer = module_path.split(".", maxsplit=2)
     assert app_prefix == "app", f"не модуль домена: {module_path}"
     return domain, layer
@@ -123,6 +128,14 @@ def test_tach_edge_declared_in_toml_follows_layer_rules(source: str, target: str
         ("app.auth.contracts.http", "app.auth.contracts.admin"),
         ("app.auth.contracts.http", "app.auth.application"),
         ("app.users.presentation", "app.auth.contracts.http"),
+        ("app.auth.presentation", "app.auth.infra"),
+        ("app.auth.presentation.cookies", "app.auth.infra"),
+        ("app.journeys.presentation", "app.geo.application"),
+        ("app.journeys.presentation", "app.geo.presentation.dependencies"),
+        ("app.journeys.presentation.dependencies", "app.geo.infra"),
+        ("app.journeys.presentation.dependencies", "app.geo.presentation"),
+        ("app.journeys.infra", "app.geo.presentation.dependencies"),
+        ("app.auth.presentation.dependencies", "app.auth.contracts.browser_messages"),
         ("app.users.contracts.http", "app.auth.contracts.http"),
         ("app.auth.contracts.http", "app.shared.contracts"),
         ("app.auth.infra", "app.shared.contracts"),
