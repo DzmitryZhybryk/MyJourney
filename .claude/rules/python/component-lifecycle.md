@@ -19,7 +19,7 @@ Decide by one question: **is there anything to close on shutdown?**
 **Do not wrap a stateless object in a component.** Once a project has a DI container, the pull
 to route everything through it is strong, and the result is classes with empty `startup`/
 `shutdown` bodies — ceremony that hides which objects actually own a resource. A module-level
-`@cache`d factory (`get_jwt_service()`) is the whole solution: next to the class or, if it takes a
+`@cache`d factory (`get_access_token_verifier()`) is the whole solution: next to the class or, if it takes a
 domain's key, in that domain.
 
 Testability does not justify a component either: override at the presentation seam
@@ -28,7 +28,7 @@ making the object lifecycle-managed.
 
 ## 2. Initialization order belongs to the composition root
 
-One place — the app factory — builds components in dependency order and starts them, never import
+One place per process — its entry point — builds components in dependency order and starts them, never import
 side effects or module-level globals. A component that needs another one reads it from the registry
 during its own startup, which is exactly what a plain cached factory cannot express: a factory
 knows nothing about ordering.

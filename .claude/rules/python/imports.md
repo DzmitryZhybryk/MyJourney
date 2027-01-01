@@ -5,7 +5,8 @@ paths:
 ---
 # Imports
 
-Where a name is imported from. Domain packages re-export nothing — `layers.md`.
+Where a name is imported from. A domain's `entities/`, `value_objects/`, `models/` and `repositories/`
+re-export their classes; its `application/` and `contracts/` re-export nothing (`layers.md`).
 
 ## A `shared/` package: contract from the package, implementation from its module
 

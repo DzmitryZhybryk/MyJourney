@@ -161,7 +161,7 @@
 - Rejected: two classes without the test — the type checker does not see them diverge, and messages pile up in the DLQ.
 - Revisit when: a domain moves to its own service — the publisher then ships the event's JSON schema and each reader
   checks against it in its own CI.
-- Source: 2026-12-28, 2026-12-30
+- Source: PR #335, 2026-12-28, 2026-12-30
 
 ## Each domain's tables live in a Postgres schema named after the domain; `public` holds only what libraries install there
 - Every model inherits its domain's abstract base model (`AuthBaseDBModel`, …), which carries the domain's

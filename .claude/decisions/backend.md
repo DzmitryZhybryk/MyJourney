@@ -1,18 +1,29 @@
 # Backend process: cross-cutting choices
 
 ## Settings are one import-time singleton
-- `app.shared.settings` builds `settings` (`get_app_settings()`) when first imported; entrypoints, components and
-  presentation dependencies read it directly. A deploy-time tunable reaches `application` only as a `*Config` built in
-  `presentation/dependencies.py` (`layers.md`, "Domain config"); one an admin edits is stored config (`config.md`).
+- `app.shared.settings` builds `settings` (`get_app_settings()`) when first imported; entry points, scripts and the
+  `@cache` factories in `infra` read it directly, a component takes its `*Settings` part through the constructor.
+  `application` and `domain` never import it (`test_import_hygiene.py`). A deploy-time tunable reaches `application`
+  only as a `*Config` built in `presentation/dependencies.py` (`layers.md`, "Domain config"); one an admin edits is
+  stored config (`config.md`).
 - Why: one process, one source of configuration. Tests never vary the global — unit tests build `*Settings` sub-models
   and `*Config` through constructors, api tests override the presentation dependency.
 - Rejected: `Settings` built in the entrypoint and threaded through `create_app(settings=...)`, the component registry
   and a `settings_dependency` (the ai-recap pattern) — it solves per-test settings variation, which this project already
   gets from constructors, and costs a `Settings()` at every entrypoint, a `Depends(settings_dependency)` in every
   dependency that needs one field, and a second settings object whenever a factory reads the environment itself.
+- Rejected: moving the `auth`, `media` and `geo` settings out of `shared/settings.py` into their domains — the owner
+  leaves them for now, why not recorded. Known cost: every process needs the variables of every domain.
 - Revisit when: a test must vary a setting that no `*Settings`/`*Config` constructor reaches, or two apps with different
   settings share one process.
-- Source: plan D review, 2026-10-24
+- Source: plan D review, 2026-10-24; domain settings (#134), 2026-12-28
+
+## SQLAlchemy is used directly in models, repositories, units of work and `infra/db`; no layer of ours sits over it
+- Other code that reacts to a database failure takes the errors from `infra/db/postgres/failures.py`
+  (`TRANSIENT_DATABASE_ERRORS`), not from SQLAlchemy.
+- Why: our guarantees rest on `FOR UPDATE` and partial indexes, and a reader must see them in the query.
+- Rejected: a wrapper of our own over the ORM — it hides exactly those locks and indexes.
+- Source: #134, PR #332, 2026-12-29
 
 ## The backend version is static in `[project].version`
 - The version is bumped by hand in the feature's commit (skill `git-workflow`); the app reads it from the installed
@@ -147,7 +158,7 @@
 - Revisit when: integration time becomes a bottleneck and a measurement shows engine setup is the cost.
 - Source: integration harness review, 2026-11-02
 
-## The one-shot steps before app and worker start are lines of `backend/bootstrap.sh`
+## The one-shot steps before the backend processes start are lines of `backend/bootstrap.sh`
 - POSIX `sh`, one `step` line per idempotent step; the first failing step stops the rest.
 - Why: a new step (a domain's config seed) must not touch the compose command, and a failure must name its
   step — a shell script does both with no app code.

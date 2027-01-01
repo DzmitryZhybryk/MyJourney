@@ -12,9 +12,8 @@ model, one module per model, and `__init__.py` re-exports every model. An SQL ex
 and a query share lives in `expressions.py`. Code imports a model from the package
 (`from app.geo.infra.models import GeoCity`); only models import the base, from `models.base`.
 
-This is the one exception to "domain packages re-export nothing" (`imports.md`): importing the
-package registers every table of the domain in its metadata, and alembic's `env.py` and the
-integration harness rely on that. Without it each would list the model modules by hand, and
+Importing the package registers every table of the domain in its metadata, and alembic's `env.py` and
+the integration harness rely on that. Without it each would list the model modules by hand, and
 autogenerate would propose dropping the table of a module missing from the list.
 
 ## Names of indexes and constraints

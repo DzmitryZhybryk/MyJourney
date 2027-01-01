@@ -8,7 +8,7 @@ paths:
 
 `shared/` is sliced by **vertical**: each technical integration is a self-contained package.
 Before writing DB access, an HTTP client, email, background tasks, events between modules, JWT,
-hashing, pagination, manual ordering, logging, tracing, an exception base, operator-edited config
+permissions (`access/`), hashing, pagination, manual ordering, logging, tracing, an exception base, operator-edited config
 (`versioned_config/`) or a message to the browser, reuse what is there.
 
 - The component container is `infra/di/` (`BaseComponent`, `ComponentRegistry`, `run_components`);
@@ -36,8 +36,7 @@ hashing, pagination, manual ordering, logging, tracing, an exception base, opera
   key, in that domain's `infra`; presentation imports the factory, not the constructor.
 - `app.shared.types` holds `DictStrAny` and the other aliases; use them instead of an inline
   `dict[str, Any]`.
-- An entity's `updated_at` is touched through `TimestampedEntityMixin._mark_updated()`, not by
-  hand-written `touch_*` / `mark_modified` methods.
+- An entity's `updated_at` is touched through `TimestampedEntityMixin._mark_updated()`, never by hand.
 
 ## Exceptions
 
