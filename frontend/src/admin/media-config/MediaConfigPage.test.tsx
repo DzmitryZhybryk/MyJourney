@@ -1,12 +1,13 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { type AdminUpdateMediaConfigRequest, getAccountsByIdsQueryKey } from "../../api/sdk";
-import { server, TEST_ADMIN_ACCOUNT, TEST_MEDIA_CONFIG } from "../../test/handlers";
+import { server, TEST_ADMIN_ACCOUNT, TEST_MEDIA_CONFIG, TEST_UPLOAD_RULES } from "../../test/handlers";
 import {
   createTestQueryClient,
   makeVerifiedAuthValue,
   renderWithProviders,
+  returnToTab,
   screen,
   waitFor,
   within,
@@ -126,6 +127,81 @@ describe("MediaConfigPage", () => {
     expect(await screen.findByText("2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.getAllByRole("checkbox", { name: "PNG" })[0]).toBeChecked();
+  });
+
+  it("сообщение о чужой версии остаётся после её загрузки и пропадает, как только начато новое сохранение", async () => {
+    let latest = TEST_MEDIA_CONFIG;
+    server.use(
+      http.get("/v1/admin/media/config/", () => HttpResponse.json(latest)),
+      http.put("/v1/admin/media/config/", async () => {
+        if (latest.version === 2) await delay("infinite");
+        latest = { ...TEST_MEDIA_CONFIG, version: 2 };
+        return HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 });
+      }),
+    );
+    const { user } = renderPage();
+
+    await user.click((await screen.findAllByRole("checkbox", { name: "PNG" }))[0]);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("2");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Someone saved a new version while you were editing");
+
+    await user.click(screen.getAllByRole("checkbox", { name: "PNG" })[0]);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("возврат на вкладку не подменяет черновик версией, которую за это время сохранил другой", async () => {
+    let latest = TEST_MEDIA_CONFIG;
+    server.use(http.get("/v1/admin/media/config/", () => HttpResponse.json(latest)));
+    const queryClient = createTestQueryClient({ refetchOnWindowFocus: true });
+    const { user } = renderPage(queryClient);
+    await user.click((await screen.findAllByRole("checkbox", { name: "PNG" }))[0]);
+    latest = { ...TEST_MEDIA_CONFIG, version: 2 };
+
+    await returnToTab();
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getAllByRole("checkbox", { name: "PNG" })[0]).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it.each([
+    { outcome: "сохранения", respond: () => new HttpResponse(null, { status: 204 }) },
+    {
+      outcome: "409",
+      respond: () => HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 }),
+    },
+  ])("после $outcome перечитывает публичные правила загрузки", async ({ respond }) => {
+    let rulesRequests = 0;
+    server.use(
+      http.get("/v1/media/config/", () => {
+        rulesRequests += 1;
+        return HttpResponse.json(TEST_UPLOAD_RULES);
+      }),
+      http.put("/v1/admin/media/config/", respond),
+    );
+    const { user } = renderPage();
+    await user.click((await screen.findAllByRole("checkbox", { name: "PNG" }))[0]);
+    await screen.findByText("Short side from");
+    expect(rulesRequests).toBe(1);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(rulesRequests).toBe(2));
+  });
+
+  it("если конфиг не загрузился, просит обновить страницу", async () => {
+    server.use(
+      http.get("/v1/admin/media/config/", () =>
+        HttpResponse.json({ code: "internal", message: "x" }, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the upload rules. Reload the page.");
   });
 
   it("после сохранения загружает новую версию, и следующее сохранение уходит уже с ней", async () => {

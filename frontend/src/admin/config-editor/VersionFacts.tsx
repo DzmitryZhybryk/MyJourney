@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AccountLabel } from "../AccountLabel";
 import { useAccountsByIds } from "../useAccountsByIds";
 
-/** The stored version a config screen edits; both admin config responses carry these fields. */
+/** The stored version a config screen edits; every admin config response carries these fields. */
 export interface ConfigVersion {
   version: number;
   createdAt: string;

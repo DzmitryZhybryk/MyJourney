@@ -18,7 +18,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider, type DefaultOptions } from "@tanstack/react-query";
-import { render, screen, type RenderResult } from "@testing-library/react";
+import { act, render, screen, waitFor, within, type RenderResult } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { vi } from "vitest";
@@ -209,5 +209,15 @@ export async function findMenuItem(text: string): Promise<HTMLElement> {
   return item;
 }
 
-export { act, waitFor, within } from "@testing-library/react";
+/**
+ * What TanStack Query sees when the user comes back to the tab. It starts the refetch after a
+ * microtask, so the dispatch is awaited: `queryClient.isFetching()` is meaningful right after.
+ */
+export async function returnToTab(): Promise<void> {
+  await act(async () => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+export { act, waitFor, within };
 export { screen, userEvent };
