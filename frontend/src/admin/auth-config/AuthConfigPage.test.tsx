@@ -1,13 +1,38 @@
-import { http, HttpResponse } from "msw";
+import type { UserEvent } from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { AdminUpdateAuthConfigRequest } from "../../api/sdk";
 import { server, TEST_AUTH_CONFIG } from "../../test/handlers";
-import { makeVerifiedAuthValue, renderWithProviders, screen, waitFor, within } from "../../test/render";
+import {
+  createTestQueryClient,
+  makeVerifiedAuthValue,
+  renderWithProviders,
+  returnToTab,
+  screen,
+  waitFor,
+  within,
+} from "../../test/render";
 import { AuthConfigPage } from "./AuthConfigPage";
 
-function renderPage() {
-  return renderWithProviders(<AuthConfigPage />, { authValue: makeVerifiedAuthValue() });
+function renderPage(queryClient = createTestQueryClient()) {
+  return renderWithProviders(<AuthConfigPage />, { authValue: makeVerifiedAuthValue(), queryClient });
+}
+
+/** Saves a pause the server rejects as longer than the code's life; returns once the error is shown. */
+async function saveTooLongCooldown(user: UserEvent): Promise<void> {
+  server.use(
+    http.put("/v1/admin/auth/config/", () =>
+      HttpResponse.json({ code: "auth.resend_cooldown_too_long", message: "x" }, { status: 400 }),
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: "Resend allowed after: 60 s" }));
+  const field = screen.getByRole("textbox", { name: "Resend allowed after" });
+  await user.clear(field);
+  await user.type(field, "600");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The pause must be shorter than the code's lifetime");
 }
 
 describe("AuthConfigPage", () => {
@@ -102,25 +127,40 @@ describe("AuthConfigPage", () => {
   });
 
   it("400 о слишком длинной паузе показывается под паузой и пропадает при следующей правке", async () => {
-    server.use(
-      http.put("/v1/admin/auth/config/", () =>
-        HttpResponse.json({ code: "auth.resend_cooldown_too_long", message: "x" }, { status: 400 }),
-      ),
-    );
     const { user } = renderPage();
+    await saveTooLongCooldown(user);
 
-    await user.click(await screen.findByRole("button", { name: "Resend allowed after: 60 s" }));
-    const field = screen.getByRole("textbox", { name: "Resend allowed after" });
-    await user.clear(field);
-    await user.type(field, "600");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("The pause must be shorter than the code's lifetime");
+    const row = screen.getByRole("button", { name: "Resend allowed after: 600 s" }).closest("dd");
+    expect(row).toContainElement(screen.getByRole("alert"));
 
     await user.click(screen.getByRole("button", { name: "Resend allowed after: 600 s" }));
     await user.type(screen.getByRole("textbox", { name: "Resend allowed after" }), "{Backspace}");
 
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ошибка о длинной паузе пропадает вместе с отменённым черновиком", async () => {
+    const { user } = renderPage();
+    await saveTooLongCooldown(user);
+
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Resend allowed after: 60 s" })).toBeInTheDocument();
+  });
+
+  it("ошибка о длинной паузе пропадает, как только начато новое сохранение", async () => {
+    const { user } = renderPage();
+    await saveTooLongCooldown(user);
+    server.use(
+      http.put("/v1/admin/auth/config/", async () => {
+        await delay("infinite");
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("на 409 сообщает, что новую версию уже сохранили, загружает её и сбрасывает черновик", async () => {
@@ -144,6 +184,48 @@ describe("AuthConfigPage", () => {
     expect(await screen.findByText("2")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.getByRole("button", { name: "Entry attempts: 5" })).toBeInTheDocument();
+  });
+
+  it("сообщение о чужой версии остаётся после её загрузки и пропадает, как только начато новое сохранение", async () => {
+    let latest = TEST_AUTH_CONFIG;
+    server.use(
+      http.get("/v1/admin/auth/config/", () => HttpResponse.json(latest)),
+      http.put("/v1/admin/auth/config/", async () => {
+        if (latest.version === 2) await delay("infinite");
+        latest = { ...TEST_AUTH_CONFIG, version: 2 };
+        return HttpResponse.json({ code: "config_version_conflict", message: "x" }, { status: 409 });
+      }),
+    );
+    const { user } = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}4");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("2");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Someone saved a new version while you were editing");
+
+    await user.click(screen.getByRole("button", { name: "Entry attempts: 5" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}3");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("возврат на вкладку не подменяет черновик версией, которую за это время сохранил другой", async () => {
+    let latest = TEST_AUTH_CONFIG;
+    server.use(http.get("/v1/admin/auth/config/", () => HttpResponse.json(latest)));
+    const queryClient = createTestQueryClient({ refetchOnWindowFocus: true });
+    const { user } = renderPage(queryClient);
+    await user.click(await screen.findByRole("button", { name: "Entry attempts: 5" }));
+    await user.type(screen.getByRole("textbox", { name: "Entry attempts" }), "{Backspace}4{Enter}");
+    latest = { ...TEST_AUTH_CONFIG, version: 2 };
+
+    await returnToTab();
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByRole("button", { name: "Entry attempts: 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("после сохранения загружает новую версию, и следующее сохранение уходит уже с ней", async () => {

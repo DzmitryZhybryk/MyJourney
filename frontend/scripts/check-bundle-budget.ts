@@ -61,6 +61,11 @@ const PAGES: readonly Page[] = [
     modules: ["src/admin/AdminLayout.tsx", "src/admin/auth-config/AuthConfigPage.tsx"],
   },
   {
+    name: "/admin/users-config",
+    budget: "app",
+    modules: ["src/admin/AdminLayout.tsx", "src/admin/users-config/UsersConfigPage.tsx"],
+  },
+  {
     name: "/admin/accounts",
     budget: "app",
     modules: ["src/admin/AdminLayout.tsx", "src/admin/accounts/AccountsPage.tsx"],

@@ -3,6 +3,7 @@
   "sections": {
     "mediaConfig": "Правила загрузки",
     "authConfig": "Коды, сессии и события",
+    "usersConfig": "События профилей",
     "accounts": "Аккаунты"
   },
   "authConfig": {
@@ -29,6 +30,18 @@
       "retention": "С ночной чистки",
       "sessionTtl": "При следующем обновлении каждой сессии",
       "reuseWindow": "Сразу, и для уже выданных токенов"
+    }
+  },
+  "usersConfig": {
+    "loadError": "Не удалось загрузить настройки. Обновите страницу.",
+    "groups": {
+      "outboxEvent": "События users для других модулей"
+    },
+    "rules": {
+      "eventRetention": "Отправленное хранится"
+    },
+    "hints": {
+      "retention": "С ночной чистки"
     }
   },
   "accounts": {

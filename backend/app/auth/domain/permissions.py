@@ -16,6 +16,8 @@ ROLE_PERMISSIONS: Final[Mapping[UserRoleEnum, frozenset[PermissionEnum]]] = Mapp
                 PermissionEnum.AUTH_CONFIG_READ,
                 PermissionEnum.AUTH_CONFIG_EDIT,
                 PermissionEnum.AUTH_ROLES_EDIT,
+                PermissionEnum.USERS_CONFIG_READ,
+                PermissionEnum.USERS_CONFIG_EDIT,
                 PermissionEnum.BACKOFFICE_ACCOUNTS_READ,
             },
         ),

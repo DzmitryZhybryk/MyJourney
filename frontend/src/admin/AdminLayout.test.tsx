@@ -25,7 +25,7 @@ describe("AdminLayout", () => {
     expect(await screen.findByText("media-config-section")).toBeInTheDocument();
   });
 
-  it("правила загрузки — первый раздел меню, за ними коды, сессии и события, затем аккаунты", () => {
+  it("в меню сначала настройки — загрузка, коды и сессии, события профилей, — затем аккаунты", () => {
     renderWithProviders(
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
@@ -40,7 +40,12 @@ describe("AdminLayout", () => {
 
     const links = within(screen.getByRole("navigation", { name: "Admin" })).getAllByRole("link");
 
-    expect(links.map((link) => link.textContent)).toEqual(["Upload rules", "Codes, sessions and events", "Accounts"]);
-    expect(links[2]).toHaveAttribute("aria-current", "page");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Upload rules",
+      "Codes, sessions and events",
+      "Profile events",
+      "Accounts",
+    ]);
+    expect(links[3]).toHaveAttribute("aria-current", "page");
   });
 });

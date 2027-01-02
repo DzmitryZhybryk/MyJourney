@@ -1,9 +1,7 @@
-import { Chip, Group, Loader, Text } from "@mantine/core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Chip, Group } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, errorCodeToken, resolveErrorToken } from "../../api/errors";
 import {
   getMediaConfigOptions,
   getMediaConfigQueryKey,
@@ -15,10 +13,11 @@ import {
   type MediaConfigSnapshot,
   type SideAxisEnum,
 } from "../../api/sdk";
+import { ConfigPage, type ConfigEditorProps } from "../config-editor/ConfigPage";
 import { ConfigSaveBar } from "../config-editor/ConfigSaveBar";
-import { CONFIG_VERSION_CONFLICT_CODE } from "../config-editor/configVersionConflict";
 import { positiveNumberError } from "../config-editor/fieldErrors";
 import { RuleNumber } from "../config-editor/RuleNumber";
+import { useConfigDraft } from "../config-editor/useConfigDraft";
 import { useInvalidFields } from "../config-editor/useInvalidFields";
 import { VersionFacts } from "../config-editor/VersionFacts";
 import {
@@ -32,91 +31,39 @@ import {
   type KindRules,
   type MediaFormat,
 } from "./mediaConfigRules";
-import "../config-editor/config-editor.css";
 import "./media-config.css";
 
 type KindKey = keyof MediaConfigSnapshot;
 
-/**
- * Upload rules of every file kind, edited as one draft and saved as one new config version.
- * Someone else's save in between makes the server answer 409: the newer version is loaded and the
- * draft is dropped, with a message saying so.
- */
+/** Upload rules of every file kind. */
 export function MediaConfigPage() {
   const { t } = useTranslation("admin");
-  // No background refetch: a newer version would remount the editor and drop the draft silently.
-  // Someone else's save surfaces as 409 on Save, which drops the draft with a message.
-  const config = useQuery({ ...getMediaConfigOptions(), staleTime: Infinity });
   // Only for the side axis: which side `minSide` is compared with is fixed in backend code.
   const uploadRules = useQuery(getUploadRulesOptions());
-  const [noticeToken, setNoticeToken] = useState<string | null>(null);
 
   return (
-    <section className="config-card" aria-labelledby="media-config-title">
-      <h1 id="media-config-title" className="config-title">
-        {t("sections.mediaConfig")}
-      </h1>
-      {noticeToken !== null && (
-        <Text size="sm" fw={500} c="var(--text-error)" role="alert" mt="sm">
-          {resolveErrorToken(noticeToken)}
-        </Text>
-      )}
-      {config.isSuccess && (
-        // A new version remounts the editor, so its draft starts from what is saved now.
-        <MediaConfigEditor
-          key={config.data.version}
-          config={config.data}
-          uploadRules={uploadRules.data}
-          onNotice={setNoticeToken}
-        />
-      )}
-      {config.isError && (
-        <Text size="sm" fw={500} c="var(--text-error)" role="alert" mt="md">
-          {t("loadError")}
-        </Text>
-      )}
-      {config.isPending && <Loader className="config-card__loader" />}
-    </section>
+    <ConfigPage title={t("sections.mediaConfig")} loadError={t("loadError")} query={getMediaConfigOptions()}>
+      {(editor) => <MediaConfigEditor {...editor} uploadRules={uploadRules.data} />}
+    </ConfigPage>
   );
 }
 
-interface MediaConfigEditorProps {
-  config: AdminGetMediaConfigResponse;
+interface MediaConfigEditorProps extends ConfigEditorProps<AdminGetMediaConfigResponse> {
   uploadRules: GetUploadRulesResponse | undefined;
-  onNotice: (token: string | null) => void;
 }
 
 function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorProps) {
   const { t } = useTranslation("admin");
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<MediaConfigSnapshot>(config.snapshot);
-  const [errorToken, setErrorToken] = useState<string | null>(null);
   const { invalidFields, trackValidity } = useInvalidFields();
-  const update = useMutation(updateMediaConfigMutation());
-  const changedCount = countChangedRules(config.snapshot, draft);
+  const { draft, changeDraft, discard, save, isSaving, errorToken } = useConfigDraft({
+    config,
+    onNotice,
+    mutation: updateMediaConfigMutation(),
+    staleKeys: [getMediaConfigQueryKey(), getUploadRulesQueryKey()],
+  });
 
   const updateKind = <K extends KindKey>(kind: K, rules: MediaConfigSnapshot[K]) => {
-    setDraft((current) => ({ ...current, [kind]: rules }));
-  };
-
-  const save = async () => {
-    setErrorToken(null);
-    onNotice(null);
-    try {
-      await update.mutateAsync({ body: { editedVersion: config.version, snapshot: draft } });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getMediaConfigQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getUploadRulesQueryKey() }),
-      ]);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === CONFIG_VERSION_CONFLICT_CODE) {
-        onNotice(errorCodeToken(CONFIG_VERSION_CONFLICT_CODE));
-        await queryClient.invalidateQueries({ queryKey: getMediaConfigQueryKey() });
-        return;
-      }
-
-      setErrorToken(error instanceof ApiError ? errorCodeToken(error.code) : errorCodeToken("network"));
-    }
+    changeDraft((current) => ({ ...current, [kind]: rules }));
   };
 
   return (
@@ -152,11 +99,11 @@ function MediaConfigEditor({ config, uploadRules, onNotice }: MediaConfigEditorP
       />
 
       <ConfigSaveBar
-        changedCount={changedCount}
-        isSaving={update.isPending}
+        changedCount={countChangedRules(config.snapshot, draft)}
+        isSaving={isSaving}
         isSaveDisabled={invalidFields.size > 0}
         errorToken={errorToken}
-        onDiscard={() => setDraft(config.snapshot)}
+        onDiscard={discard}
         onSave={() => void save()}
       />
     </>

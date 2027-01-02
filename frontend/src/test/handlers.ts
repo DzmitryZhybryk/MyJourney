@@ -21,6 +21,7 @@ import type {
   AdminGetAccountsResponse,
   AdminGetAuthConfigResponse,
   AdminGetMediaConfigResponse,
+  AdminGetUsersConfigResponse,
   CitySearchItem,
   GetCurrentAccountResponse,
   GetCurrentUserResponse,
@@ -54,6 +55,14 @@ export const TEST_AUTH_CONFIG: AdminGetAuthConfigResponse = {
     refreshToken: { ttlDays: 30, retentionDays: 7, reuseWindowSeconds: 30 },
     outboxEvent: { retentionDays: 7 },
   },
+};
+
+/** Users config version 1 with the deploy defaults (no author). */
+export const TEST_USERS_CONFIG: AdminGetUsersConfigResponse = {
+  version: 1,
+  createdAt: "2027-01-01T09:00:00Z",
+  createdBy: null,
+  snapshot: { outboxEvent: { retentionDays: 7 } },
 };
 
 /** The admin account the accounts-by-ids handler knows; any other id is omitted, like the backend. */
@@ -364,6 +373,8 @@ export const handlers = [
   http.get("/v1/media/config/", () => HttpResponse.json(TEST_UPLOAD_RULES)),
   http.get("/v1/admin/auth/config/", () => HttpResponse.json(TEST_AUTH_CONFIG)),
   http.put("/v1/admin/auth/config/", () => new HttpResponse(null, { status: 204 })),
+  http.get("/v1/admin/users/config/", () => HttpResponse.json(TEST_USERS_CONFIG)),
+  http.put("/v1/admin/users/config/", () => new HttpResponse(null, { status: 204 })),
   http.get("/v1/admin/auth/accounts/", ({ request }) => {
     const ids = new URL(request.url).searchParams.getAll("ids");
     return HttpResponse.json({ accounts: ids.includes(TEST_ADMIN_ACCOUNT.id) ? [TEST_ADMIN_ACCOUNT] : [] });

@@ -27,7 +27,12 @@ from tests.fakes.journeys import FakeCitiesClient, FakeJourneyRepository, FakeJo
 from tests.fakes.kafka import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
 from tests.fakes.media import FakeMediaConfigRepository, FakeMediaUnitOfWork, FakeS3ResponseStream
 from tests.fakes.procrastinate import DeferredTask, FakeSessionBoundTaskBus, FakeTaskBus
-from tests.fakes.users import FakeUserRepository, FakeUsersOutboxEventRepository, FakeUserUnitOfWork
+from tests.fakes.users import (
+    FakeUserRepository,
+    FakeUsersConfigRepository,
+    FakeUsersOutboxEventRepository,
+    FakeUserUnitOfWork,
+)
 
 __all__ = [
     "AccountsPageQuery",
@@ -65,6 +70,7 @@ __all__ = [
     "FakeUserRepository",
     "FakeUserUnitOfWork",
     "FakeUsersClient",
+    "FakeUsersConfigRepository",
     "FakeUsersOutboxEventRepository",
     "MovementConnectionQuery",
 ]

@@ -133,15 +133,23 @@ path = "app.users.exceptions"
 depends_on = ["app.shared"]
 
 [[modules]]
+path = "app.users.scripts"
+depends_on = ["app.users.application", "app.users.domain", "app.users.infra", "app.shared"]
+
+[[modules]]
 path = "app.users.domain"
 depends_on = ["app.shared", "app.users.exceptions"]
 
 [[modules]]
 path = "app.users.application"
-depends_on = ["app.users.domain", "app.users.exceptions"]
+depends_on = ["app.users.domain", "app.users.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.users.contracts.http"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.users.contracts.admin"
 depends_on = ["app.shared"]
 
 [[modules]]
@@ -162,7 +170,9 @@ depends_on = [
 path = "app.users.presentation"
 depends_on = [
     "app.users.application",
+    "app.users.contracts.admin",
     "app.users.contracts.http",
+    "app.users.domain",
     "app.users.exceptions",
     "app.users.presentation.dependencies",
     "app.shared",

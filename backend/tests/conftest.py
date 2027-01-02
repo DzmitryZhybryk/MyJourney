@@ -60,12 +60,15 @@ from app.auth.infra.challenge_code_cipher import get_challenge_code_cipher  # no
 from app.shared.access import AccessTokenClaims  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
+from app.users.domain.value_objects import UsersConfigSnapshot  # noqa: E402
 from tests.builders import (  # noqa: E402
     LONDON_POINT,
     MOSCOW_POINT,
     make_auth_config_entity,
     make_auth_config_snapshot,
     make_city_location,
+    make_users_config_entity,
+    make_users_config_snapshot,
 )
 from tests.fakes import (  # noqa: E402
     FakeAccountRepository,
@@ -90,6 +93,7 @@ from tests.fakes import (  # noqa: E402
     FakeUserCredentialsRepository,
     FakeUserRepository,
     FakeUsersClient,
+    FakeUsersConfigRepository,
     FakeUsersOutboxEventRepository,
     FakeUserUnitOfWork,
 )
@@ -240,6 +244,19 @@ def fake_user_repository() -> FakeUserRepository:
 
 
 @pytest.fixture
+def users_config_snapshot() -> UsersConfigSnapshot:
+    return make_users_config_snapshot()
+
+
+@pytest.fixture
+def fake_users_config_repository(users_config_snapshot: UsersConfigSnapshot) -> FakeUsersConfigRepository:
+    """Версия 1, записанная развёртыванием."""
+    fake_users_config_repository = FakeUsersConfigRepository()
+    fake_users_config_repository.versions[1] = make_users_config_entity(snapshot=users_config_snapshot)
+    return fake_users_config_repository
+
+
+@pytest.fixture
 def fake_users_outbox_event_repository() -> FakeUsersOutboxEventRepository:
     return FakeUsersOutboxEventRepository()
 
@@ -247,12 +264,14 @@ def fake_users_outbox_event_repository() -> FakeUsersOutboxEventRepository:
 @pytest.fixture
 def fake_user_uow(
     fake_user_repository: FakeUserRepository,
+    fake_users_config_repository: FakeUsersConfigRepository,
     fake_users_outbox_event_repository: FakeUsersOutboxEventRepository,
 ) -> FakeUserUnitOfWork:
     # Репозитории — отдельные фикстуры тех же инстансов: тест сидит/ассертит их состояние
     # по конкретному типу (на uow они под port-типом, без .by_user_id).
     return FakeUserUnitOfWork(
         user_repository=fake_user_repository,
+        users_config_repository=fake_users_config_repository,
         outbox_event_repository=fake_users_outbox_event_repository,
     )
 

@@ -19,5 +19,7 @@ def test_permission_enum_values_pinned_as_token_contract() -> None:
         "auth.config.read",
         "auth.config.edit",
         "auth.roles.edit",
+        "users.config.read",
+        "users.config.edit",
         "backoffice.accounts.read",
     }

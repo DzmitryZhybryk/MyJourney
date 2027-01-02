@@ -42,8 +42,12 @@ describe("DocumentTitle", () => {
     expect(await titleAt("/profile")).toBe("Profile · MyJourney");
   });
 
-  it("на /admin/auth-config ставит заголовок раздела, а не общий заголовок админки", async () => {
-    expect(await titleAt("/admin/auth-config")).toBe("Codes, sessions and events · MyJourney");
+  it.each([
+    { route: "/admin/auth-config", title: "Codes, sessions and events" },
+    { route: "/admin/users-config", title: "Profile events" },
+    { route: "/admin/accounts", title: "Accounts" },
+  ])("на $route ставит заголовок раздела, а не общий заголовок админки", async ({ route, title }) => {
+    expect(await titleAt(route)).toBe(`${title} · MyJourney`);
   });
 
   it("на неизвестном пути откатывается к заголовку лендинга", async () => {
