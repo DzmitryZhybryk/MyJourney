@@ -1,26 +1,15 @@
-"""
-Фикстуры домена users: фейк I/O-границы + собранный на нём ``UserService``.
-
-Репозиторий выставлен отдельной фикстурой (тот же инстанс попадает и в
-``FakeUserUnitOfWork``, и в тест) — так тест проверяет состояние хранилища напрямую.
-"""
-
 import pytest
 
-from app.users.application.services import UserService
-from tests.fakes import FakeUserRepository, FakeUserUnitOfWork
+from app.users.application.services.cleanup import CleanupService
+from app.users.application.services.users_config import UsersConfigService
+from tests.fakes import FakeUserUnitOfWork
 
 
 @pytest.fixture
-def fake_user_repository() -> FakeUserRepository:
-    return FakeUserRepository()
+def users_config_service(fake_user_uow: FakeUserUnitOfWork) -> UsersConfigService:
+    return UsersConfigService(fake_user_uow)
 
 
 @pytest.fixture
-def fake_user_uow(fake_user_repository: FakeUserRepository) -> FakeUserUnitOfWork:
-    return FakeUserUnitOfWork(user_repository=fake_user_repository)
-
-
-@pytest.fixture
-def user_service(fake_user_uow: FakeUserUnitOfWork) -> UserService:
-    return UserService(uow=fake_user_uow)
+def cleanup_service(fake_user_uow: FakeUserUnitOfWork) -> CleanupService:
+    return CleanupService(fake_user_uow)

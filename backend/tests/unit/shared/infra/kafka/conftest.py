@@ -1,0 +1,62 @@
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+import pytest
+from pydantic import SecretStr
+
+from app.shared.infra.di.registry import ComponentRegistry
+from app.shared.infra.kafka import KafkaSubscription
+from app.shared.infra.kafka.consumer import KafkaGroupConsumer
+from app.shared.settings import KafkaSettings
+from tests.builders import KAFKA_GROUP, KAFKA_TOPIC
+from tests.fakes import FakeKafkaBroker, FakeKafkaProducer
+
+
+@pytest.fixture
+def kafka_settings() -> KafkaSettings:
+    return KafkaSettings(KAFKA_PASSWORD=SecretStr("test-password"))
+
+
+@pytest.fixture
+def make_group_consumer(
+    kafka_settings: KafkaSettings,
+    fake_kafka_producer: FakeKafkaProducer,
+) -> Callable[..., KafkaGroupConsumer]:
+    """``make_group_consumer(handle=..., ...)`` — читатель группы ``KAFKA_GROUP`` с одним топиком строк."""
+
+    def _make(*, handle: Callable[[str, ComponentRegistry], Awaitable[None]], **options: Any) -> KafkaGroupConsumer:
+        return KafkaGroupConsumer(
+            settings=kafka_settings,
+            group=KAFKA_GROUP,
+            subscriptions=(KafkaSubscription(topic=KAFKA_TOPIC, parse=bytes.decode, handle=handle),),
+            registry=ComponentRegistry(),
+            producer=fake_kafka_producer,
+            **options,
+        )
+
+    return _make
+
+
+@pytest.fixture
+def run_until_read(fake_kafka_broker: FakeKafkaBroker) -> Callable[[KafkaGroupConsumer], Awaitable[None]]:
+    """
+    Держит читателя запущенным, пока все сообщения ``KAFKA_TOPIC`` не отмечены прочитанными.
+
+    Упавший раньше читатель поднимает свою ошибку.
+    """
+
+    async def _run(group_consumer: KafkaGroupConsumer) -> None:
+        run_task = asyncio.create_task(group_consumer.run())
+        read_task = asyncio.create_task(fake_kafka_broker.wait_until_read(KAFKA_TOPIC))
+        await asyncio.wait((run_task, read_task), return_when=asyncio.FIRST_COMPLETED)
+        if run_task.done():
+            read_task.cancel()
+            await run_task
+
+        run_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await run_task
+
+    return _run

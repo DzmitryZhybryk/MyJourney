@@ -1,0 +1,11 @@
+{
+  "user_id": "00000000-0000-0000-0000-000000000001",
+  "email": "neo@example.com",
+  "username": "neo",
+  "role": "user",
+  "plan": "free",
+  "email_verified_at": "2026-01-02T10:20:30.123456Z",
+  "registered_at": "2026-01-01T09:15:42.120345Z",
+  "deleted_at": "2026-01-03T18:05:11.654321Z",
+  "version": 3
+}

@@ -1,0 +1,5 @@
+/* Upload rules on top of the shared config card: only the format chips are media's own. */
+
+.rule-formats--changed .mantine-Chip-label[data-checked] {
+  border-color: var(--accent);
+}

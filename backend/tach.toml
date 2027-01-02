@@ -1,10 +1,15 @@
 # Энфорс DDD-границ: импорт разрешён только «вниз» по слоям
 # (presentation → infra → application → domain). Ключевая инверсия —
-# application НЕ зависит от infra. app.shared — cross-cutting, импортируется всеми.
+# application НЕ зависит от infra. app.shared — cross-cutting, импортируется всеми, кроме выделенных из него
+# модулей: app.shared.outbox доступен только infra доменов, app.shared.contracts — их contracts и outbox.
+# contracts домена — модуль на каждый файл: presentation берёт только HTTP-схемы, infra — только сообщения.
+# Из presentation в infra и в чужой домен ходит только dependencies.py, поэтому он объявлен отдельно от роутов.
+# Сессию базы тоже берёт только он: app.shared.infra.db.postgres.dependency выделен из app.shared ради этого.
 # depends_on заполняется `tach sync` из реальных импортов и ревизуется вручную:
 # любой неожиданный edge (напр. application → infra) — это нарушение.
 
 source_roots = ["."]
+forbid_circular_dependencies = true
 
 exclude = [
     "migrations",
@@ -13,28 +18,92 @@ exclude = [
     "**/__pycache__",
 ]
 
+# Исключения домена — общий для его слоёв модуль; каждый слой объявляет его, только если импортирует.
+[[modules]]
+path = "app.auth.exceptions"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.auth.scripts"
+depends_on = ["app.auth.application", "app.auth.domain", "app.auth.infra", "app.shared"]
+
 [[modules]]
 path = "app.auth.domain"
-depends_on = ["app.shared"]
+depends_on = ["app.auth.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.auth.application"
-depends_on = ["app.auth.domain", "app.shared"]
+depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared"]
+
+[[modules]]
+path = "app.auth.contracts.http"
+depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared"]
+
+[[modules]]
+path = "app.auth.contracts.admin"
+depends_on = ["app.auth.domain", "app.auth.exceptions", "app.shared"]
+
+[[modules]]
+path = "app.auth.contracts.browser_messages"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
+path = "app.auth.contracts.published_events"
+depends_on = ["app.shared.contracts"]
 
 [[modules]]
 path = "app.auth.infra"
-depends_on = ["app.auth.domain", "app.shared", "app.users.application", "app.auth.application"]
+depends_on = [
+    "app.auth.contracts.browser_messages",
+    "app.auth.contracts.published_events",
+    "app.auth.domain",
+    "app.auth.exceptions",
+    "app.shared",
+    "app.shared.outbox",
+    "app.users.application",
+    "app.auth.application",
+]
 
 [[modules]]
 path = "app.auth.presentation"
-depends_on = ["app.auth.application", "app.shared", "app.auth.infra", "app.users.application", "app.users.infra"]
+depends_on = [
+    "app.auth.application",
+    "app.auth.contracts.admin",
+    "app.auth.contracts.http",
+    "app.auth.domain",
+    "app.auth.exceptions",
+    "app.auth.presentation.cookies",
+    "app.auth.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.auth.presentation.cookies"
+depends_on = ["app.auth.application"]
+
+[[modules]]
+path = "app.auth.presentation.dependencies"
+depends_on = [
+    "app.auth.application",
+    "app.auth.exceptions",
+    "app.auth.infra",
+    "app.auth.presentation.cookies",
+    "app.shared",
+    "app.shared.infra.db.postgres.dependency",
+    "app.users.application",
+    "app.users.presentation.dependencies",
+]
 
 [[modules]]
 path = "app.geo.domain"
-depends_on = ["app.shared"]
+depends_on = []
 
 [[modules]]
 path = "app.geo.application"
+depends_on = ["app.geo.domain", "app.shared"]
+
+[[modules]]
+path = "app.geo.contracts.http"
 depends_on = ["app.geo.domain", "app.shared"]
 
 [[modules]]
@@ -42,43 +111,206 @@ path = "app.geo.infra"
 depends_on = ["app.geo.domain", "app.geo.application", "app.shared"]
 
 [[modules]]
+path = "app.geo.scripts"
+depends_on = ["app.geo.infra", "app.shared"]
+
+[[modules]]
 path = "app.geo.presentation"
-depends_on = ["app.geo.application", "app.geo.infra", "app.geo.domain", "app.shared", "app.auth.presentation"]
+depends_on = [
+    "app.geo.application",
+    "app.geo.contracts.http",
+    "app.geo.domain",
+    "app.geo.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.geo.presentation.dependencies"
+depends_on = ["app.geo.application", "app.geo.infra", "app.shared.infra.db.postgres.dependency"]
+
+[[modules]]
+path = "app.users.exceptions"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.users.scripts"
+depends_on = ["app.users.application", "app.users.domain", "app.users.infra", "app.shared"]
 
 [[modules]]
 path = "app.users.domain"
-depends_on = ["app.shared"]
+depends_on = ["app.shared", "app.users.exceptions"]
 
 [[modules]]
 path = "app.users.application"
-depends_on = ["app.users.domain"]
+depends_on = ["app.users.domain", "app.users.exceptions", "app.shared"]
 
 [[modules]]
-path = "app.users.infra"
-depends_on = ["app.shared", "app.users.application", "app.users.domain"]
-
-[[modules]]
-path = "app.journeys.domain"
+path = "app.users.contracts.http"
 depends_on = ["app.shared"]
 
 [[modules]]
+path = "app.users.contracts.admin"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.users.contracts.published_events"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
+path = "app.users.infra"
+depends_on = [
+    "app.shared",
+    "app.shared.outbox",
+    "app.users.application",
+    "app.users.contracts.published_events",
+    "app.users.domain",
+]
+
+[[modules]]
+path = "app.users.presentation"
+depends_on = [
+    "app.users.application",
+    "app.users.contracts.admin",
+    "app.users.contracts.http",
+    "app.users.domain",
+    "app.users.exceptions",
+    "app.users.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.users.presentation.dependencies"
+depends_on = ["app.users.application", "app.users.infra", "app.shared.infra.db.postgres.dependency"]
+
+[[modules]]
+path = "app.journeys.exceptions"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.journeys.domain"
+depends_on = ["app.journeys.exceptions", "app.shared"]
+
+[[modules]]
 path = "app.journeys.application"
-depends_on = ["app.journeys.domain", "app.shared"]
+depends_on = ["app.journeys.domain", "app.journeys.exceptions", "app.shared"]
+
+[[modules]]
+path = "app.journeys.contracts.http"
+depends_on = ["app.journeys.domain", "app.journeys.exceptions", "app.shared"]
 
 [[modules]]
 path = "app.journeys.infra"
-depends_on = ["app.journeys.domain", "app.journeys.application", "app.shared"]
+depends_on = ["app.journeys.domain", "app.journeys.application", "app.shared", "app.geo.application"]
 
 [[modules]]
 path = "app.journeys.presentation"
 depends_on = [
     "app.journeys.application",
-    "app.journeys.infra",
-    "app.journeys.domain",
+    "app.journeys.contracts.http",
+    "app.journeys.exceptions",
+    "app.journeys.presentation.dependencies",
     "app.shared",
-    "app.auth.presentation",
 ]
+
+[[modules]]
+path = "app.journeys.presentation.dependencies"
+depends_on = [
+    "app.journeys.application",
+    "app.journeys.infra",
+    "app.shared.infra.db.postgres.dependency",
+    "app.geo.application",
+    "app.geo.presentation.dependencies",
+]
+
+[[modules]]
+path = "app.media.exceptions"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.media.domain"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.media.application"
+depends_on = ["app.media.domain", "app.shared"]
+
+[[modules]]
+path = "app.media.contracts.http"
+depends_on = ["app.media.domain", "app.shared"]
+
+[[modules]]
+path = "app.media.contracts.admin"
+depends_on = ["app.media.domain", "app.shared"]
+
+[[modules]]
+path = "app.media.infra"
+depends_on = ["app.media.application", "app.media.domain", "app.media.exceptions", "app.shared"]
+
+[[modules]]
+path = "app.media.scripts"
+depends_on = ["app.media.infra", "app.media.application", "app.media.domain", "app.shared"]
+
+[[modules]]
+path = "app.media.presentation"
+depends_on = [
+    "app.media.application",
+    "app.media.contracts.admin",
+    "app.media.contracts.http",
+    "app.media.domain",
+    "app.media.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.media.presentation.dependencies"
+depends_on = ["app.media.application", "app.media.infra", "app.shared.infra.db.postgres.dependency"]
+
+[[modules]]
+path = "app.backoffice.application"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.backoffice.contracts.admin"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.backoffice.contracts.consumed_events"
+depends_on = ["app.shared.contracts"]
+
+[[modules]]
+path = "app.backoffice.infra"
+depends_on = ["app.backoffice.application", "app.backoffice.contracts.consumed_events", "app.shared"]
+
+[[modules]]
+path = "app.backoffice.presentation"
+depends_on = [
+    "app.backoffice.application",
+    "app.backoffice.contracts.admin",
+    "app.backoffice.presentation.dependencies",
+    "app.shared",
+]
+
+[[modules]]
+path = "app.backoffice.presentation.dependencies"
+depends_on = ["app.backoffice.application", "app.backoffice.infra", "app.shared.infra.db.postgres.dependency"]
 
 [[modules]]
 path = "app.shared"
 depends_on = []
+
+[[modules]]
+path = "app.shared.contracts"
+depends_on = []
+
+[[modules]]
+path = "app.shared.infra.db.postgres.dependency"
+depends_on = ["app.shared"]
+
+[[modules]]
+path = "app.shared.outbox"
+depends_on = ["app.shared", "app.shared.contracts"]
+
+# Инструменты локальной разработки и тестов вне пакета app: в образ прода не попадают, app о них не знает.
+[[modules]]
+path = "devtools"
+depends_on = ["app.geo.domain", "app.geo.infra", "app.media.infra", "app.shared"]

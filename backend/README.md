@@ -1,6 +1,6 @@
-# MindTrace — backend
+# MyJourney — backend
 
-FastAPI-сервис (Python 3.14, async, Domain-Driven Design) — бэкенд монорепозитория MindTrace.
+FastAPI-сервис (Python 3.14, async, Domain-Driven Design) — бэкенд монорепозитория MyJourney.
 
 Общая документация лежит в корне репозитория:
 
@@ -13,11 +13,12 @@ FastAPI-сервис (Python 3.14, async, Domain-Driven Design) — бэкенд
 
 ```bash
 uv sync                 # установить зависимости в backend/.venv
-uv run python -m app    # запустить приложение локально
+# API на хосте: настройки — из .env в корне репозитория, база — из дев-стека
+POSTGRES_HOST=localhost POSTGRES_PORT=5439 uv run --env-file ../.env python -m app
 make format             # ruff: автофиксы + формат
 make lint               # ruff: lint
 make typecheck          # ty: тайпчек
 uv run pytest           # тесты (asyncio_mode=auto)
 ```
 
-Полный стек (app + worker + postgres + frontend + логирование) поднимается из **корня** репозитория одной командой `docker compose up -d`.
+Дев-стек (API, процессы фоновых задач, событий и сообщений браузеру, postgres, kafka, centrifugo, логирование) поднимается из **корня** репозитория командой `make run`; фронт к нему — `make fe-dev` на хосте.

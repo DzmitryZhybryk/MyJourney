@@ -1,31 +1,68 @@
-"""Переиспользуемые in-memory фейки: репозитории, UoW, клиенты, hasher'ы, task bus, сервисы."""
+"""
+Переиспользуемые in-memory фейки, модуль на владельца порта: домен (``auth``, ``backoffice``, ``geo``,
+``journeys``, ``media``, ``users``) или shared-вертикаль (``centrifugo``, ``crypto``, ``db``, ``di``, ``email``,
+``kafka``, ``procrastinate``). ``session`` — деталь самих фейков: сессия с откатом, общая для UoW, шины и outbox.
+"""
 
-from tests.fakes.clients import CreatedUserCall, FakeUsersClient
-from tests.fakes.email import FakeEmailTransport
-from tests.fakes.geo import FakePlaceRepository
-from tests.fakes.hashers import FakeSaltedHasher
-from tests.fakes.journeys import FakeJourneyRepository, FakeJourneyUnitOfWork
-from tests.fakes.repositories import (
+from tests.fakes.auth import (
+    FakeAuthConfigRepository,
+    FakeAuthOutboxBrowserMessageRepository,
+    FakeAuthOutboxEventRepository,
+    FakeAuthSessionRepository,
+    FakeAuthUnitOfWork,
     FakeChallengeRepository,
+    FakeEmailVerificationService,
     FakeRefreshTokenRepository,
     FakeUserCredentialsRepository,
+    FakeUsersClient,
 )
-from tests.fakes.services import FakeEmailVerificationService
-from tests.fakes.task_bus import DeferredTask, FakeSessionBoundTaskBus, FakeTaskBus
-from tests.fakes.uow import FakeAuthUnitOfWork
-from tests.fakes.users import FakeUserRepository, FakeUserUnitOfWork
+from tests.fakes.backoffice import AccountsPageQuery, FakeAccountRepository, FakeBackofficeUnitOfWork
+from tests.fakes.centrifugo import FakeBrowserChannelTransport
+from tests.fakes.crypto import FakeSaltedHasher
+from tests.fakes.db import FakeFailingSessionMaker
+from tests.fakes.di import FakeComponent
+from tests.fakes.email import FakeEmailTransport
+from tests.fakes.geo import FakeCityRepository, FakeGeoUnitOfWork
+from tests.fakes.journeys import FakeCitiesClient, FakeJourneyRepository, FakeJourneyUnitOfWork, MovementConnectionQuery
+from tests.fakes.kafka import FakeKafkaAdminClient, FakeKafkaBroker, FakeKafkaConsumer, FakeKafkaProducer
+from tests.fakes.media import FakeMediaConfigRepository, FakeMediaUnitOfWork, FakeS3ResponseStream
+from tests.fakes.procrastinate import DeferredTask, FakeSessionBoundTaskBus, FakeTaskBus
+from tests.fakes.users import (
+    FakeUserRepository,
+    FakeUsersConfigRepository,
+    FakeUsersOutboxEventRepository,
+    FakeUserUnitOfWork,
+)
 
 __all__ = [
-    "CreatedUserCall",
+    "AccountsPageQuery",
     "DeferredTask",
+    "FakeAccountRepository",
+    "FakeAuthConfigRepository",
+    "FakeAuthOutboxBrowserMessageRepository",
+    "FakeAuthOutboxEventRepository",
+    "FakeAuthSessionRepository",
     "FakeAuthUnitOfWork",
+    "FakeBackofficeUnitOfWork",
+    "FakeBrowserChannelTransport",
     "FakeChallengeRepository",
+    "FakeCitiesClient",
+    "FakeCityRepository",
+    "FakeComponent",
     "FakeEmailTransport",
     "FakeEmailVerificationService",
+    "FakeFailingSessionMaker",
+    "FakeGeoUnitOfWork",
     "FakeJourneyRepository",
     "FakeJourneyUnitOfWork",
-    "FakePlaceRepository",
+    "FakeKafkaAdminClient",
+    "FakeKafkaBroker",
+    "FakeKafkaConsumer",
+    "FakeKafkaProducer",
+    "FakeMediaConfigRepository",
+    "FakeMediaUnitOfWork",
     "FakeRefreshTokenRepository",
+    "FakeS3ResponseStream",
     "FakeSaltedHasher",
     "FakeSessionBoundTaskBus",
     "FakeTaskBus",
@@ -33,4 +70,7 @@ __all__ = [
     "FakeUserRepository",
     "FakeUserUnitOfWork",
     "FakeUsersClient",
+    "FakeUsersConfigRepository",
+    "FakeUsersOutboxEventRepository",
+    "MovementConnectionQuery",
 ]

@@ -1,7 +1,5 @@
-from app.users.infra.models import User
-from app.users.infra.repositories import UserRepository
+from app.users.infra.tasks import users_blueprint
 
 __all__ = [
-    "User",
-    "UserRepository",
+    "users_blueprint",
 ]

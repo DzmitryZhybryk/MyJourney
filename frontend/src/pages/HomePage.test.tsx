@@ -1,9 +1,16 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  holdRefreshLockAsAnotherTab,
+  installWebLocks,
+  queuedForRefreshLock,
+  uninstallWebLocks,
+} from "../test/crossTab";
 import { server } from "../test/handlers";
-import { findMenuItem, makeAuthValue, renderRoutes, screen } from "../test/render";
+import { findMenuItem, makeAuthValue, makeVerifiedAuthValue, renderRoutes, screen } from "../test/render";
 import type { AuthContextValue } from "../auth/useAuth";
+import { useCurrentUser } from "../user/useCurrentUser";
 import { HomePage } from "./HomePage";
 
 const BANNER_MESSAGE =
@@ -18,15 +25,23 @@ function renderHome(authValue: AuthContextValue) {
   });
 }
 
+function ProfileStatus() {
+  return <span>{`profile: ${useCurrentUser().status}`}</span>;
+}
+
+afterEach(() => {
+  uninstallWebLocks();
+});
+
 describe("HomePage", () => {
   it("логотип ведёт сразу на /home, без хопа через редирект с корня", () => {
-    renderHome(makeAuthValue({ isAuthenticated: true, emailVerified: true }));
+    renderHome(makeVerifiedAuthValue());
 
     expect(screen.getByRole("link", { name: "MyJourney" })).toHaveAttribute("href", "/home");
   });
 
   it("logout: меню → Logout → очищает сессию и уводит на /login", async () => {
-    const authValue = makeAuthValue({ isAuthenticated: true, emailVerified: true });
+    const authValue = makeVerifiedAuthValue();
     const { user } = renderHome(authValue);
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));
@@ -36,9 +51,26 @@ describe("HomePage", () => {
     expect(authValue.clearSession).toHaveBeenCalledOnce();
   });
 
-  it("logout идемпотентен: при сетевой ошибке всё равно очищает сессию и уводит на /login", async () => {
+  it("logout ждёт, пока другая вкладка обновит токен, и выходит после неё", async () => {
+    installWebLocks();
+    const release = await holdRefreshLockAsAnotherTab();
+    const authValue = makeVerifiedAuthValue();
+    const { user } = renderHome(authValue);
+
+    await user.click(screen.getByRole("button", { name: "Open profile menu" }));
+    await user.click(await findMenuItem("Logout"));
+    await vi.waitFor(async () => expect(await queuedForRefreshLock()).toBe(1));
+    expect(authValue.clearSession).not.toHaveBeenCalled();
+    release();
+
+    expect(await screen.findByText("login-landing")).toBeInTheDocument();
+    expect(authValue.clearSession).toHaveBeenCalledOnce();
+  });
+
+  it("logout идемпотентен: при сетевой ошибке под Web Lock всё равно очищает сессию и уводит на /login", async () => {
+    installWebLocks();
     server.use(http.post("/v1/auth/logout/", () => HttpResponse.error()));
-    const authValue = makeAuthValue({ isAuthenticated: true, emailVerified: true });
+    const authValue = makeVerifiedAuthValue();
     const { user } = renderHome(authValue);
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));
@@ -60,14 +92,48 @@ describe("HomePage", () => {
     expect(authValue.openVerifyDialog).toHaveBeenCalled();
   });
 
+  it("дата видна сразу, приветствие с displayName появляется после загрузки профиля", async () => {
+    renderHome(makeVerifiedAuthValue());
+
+    // The date does not depend on the network and is there from the first render; the greeting line is not yet.
+    expect(screen.getByText(/^[A-Za-z]+ · [A-Za-z]+ \d{4}$/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Hello,/u)).not.toBeInTheDocument();
+
+    expect(await screen.findByText("Hello, traveler")).toBeInTheDocument();
+  });
+
+  it("ошибка загрузки профиля: дата остаётся, строка приветствия так и не появляется", async () => {
+    server.use(
+      http.get("/v1/users/me/", () =>
+        HttpResponse.json({ code: "internal_error", message: "boom" }, { status: 500 }),
+      ),
+    );
+
+    // The page looks the same while loading and after the failure: the probe shows when the failure arrived.
+    renderRoutes({
+      element: (
+        <>
+          <HomePage />
+          <ProfileStatus />
+        </>
+      ),
+      path: "/",
+      authValue: makeVerifiedAuthValue(),
+    });
+
+    expect(await screen.findByText("profile: error")).toBeInTheDocument();
+    expect(screen.getByText(/^[A-Za-z]+ · [A-Za-z]+ \d{4}$/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Hello,/u)).not.toBeInTheDocument();
+  });
+
   it("верифицированный email: нет баннера и нет пункта Verify email", async () => {
-    const authValue = makeAuthValue({ isAuthenticated: true, emailVerified: true });
+    const authValue = makeVerifiedAuthValue();
     const { user } = renderHome(authValue);
 
     expect(screen.queryByText(BANNER_MESSAGE)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Open profile menu" }));
-    // Снимаем все пункты разом и проверяем по тексту, что Verify email среди них нет.
+    // Grab all items at once and check by text that Verify email is not among them.
     const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
     expect(names).toContain("Logout");
     expect(names).not.toContain("Verify email");

@@ -1,7 +1,8 @@
 # MyJourney — frontend
 
-SPA на Vite + React 19 + TypeScript 7 + Mantine 9. Часть монорепо MindTrace; оркестрация
-всего стека — из корня (`make run`), см. корневой `CLAUDE.md`.
+SPA на Vite + React 19 + TypeScript 7 + Mantine 9. Часть монорепо MyJourney; оркестрация
+бэкенда — из корня (`make run`), сам фронт в деве запускается на хосте (`make fe-dev`),
+см. корневой `CLAUDE.md`.
 
 ## Требования
 
@@ -15,7 +16,8 @@ SPA на Vite + React 19 + TypeScript 7 + Mantine 9. Часть монорепо
 
 ```bash
 npm ci                # установка строго по lock-файлу (не npm install)
-npm run dev           # Vite dev-сервер на :5173, /v1 проксируется на backend
+make dev              # Vite dev-сервер на :5173 (из корня — make fe-dev); /v1 → backend
+                      # дев-стека на 127.0.0.1:8050, поэтому сначала `make run` из корня
 
 make lint             # oxlint. ESLint в проекте НЕТ — мигрировали, конфига нет
 make lint-fix         # oxlint --fix. Форматтера/prettier тоже нет
@@ -24,7 +26,8 @@ make test             # vitest: unit + component, один прогон
 make test-unit        # только *.test.ts   — чистая логика
 make test-component   # только *.test.tsx  — рендер React
 make coverage         # то же + покрытие; порог 90%
-make check            # lint + typecheck + audit + test — ровно то, что гоняет CI
+make mantine-styles   # src/mantineStyles.ts = ровно те стили Mantine, что нужны используемым компонентам
+make check            # lint + typecheck + mantine-styles + audit + test — ровно то, что гоняет CI
 ```
 
 E2E — единственное, что запускается **из корня**, а не отсюда:
@@ -44,10 +47,11 @@ make test-e2e-dev     # из КОРНЯ: по УЖЕ поднятому дев-�
 src/
 ├── api/            # HTTP-клиент, доменные вызовы, маппинг ошибок (zod на границе)
 ├── auth/           # токены, jwt, контекст сессии, диалог верификации
-├── components/     # переиспользуемое; globe/ — общая база 3D-глобуса
+├── components/     # только то, что нужно нескольким разделам; globe/ — общая база 3D-глобуса
 ├── i18n/           # конфиг i18next, реестр языков
 ├── locales/<lang>/ # переводы по namespace (common, auth, errors, journeys, landing)
-├── pages/          # экраны; публичная зона (лендинг, login, signup) под общим PublicLayout
+├── pages/          # экраны и то, что нужно только им: auth/ — login и signup, journeys/ — поездки
+│                   # и плоская карта (map/); публичная зона (лендинг, login, signup) под PublicLayout
 ├── test/           # общие сиды тестов: setup, render с провайдерами, MSW-хендлеры
 ├── index.css       # дизайн-токены (:root) — единственный источник значений
 └── theme.ts        # тема Mantine поверх тех же токенов
@@ -68,4 +72,9 @@ e2e/                # Playwright-спеки по флоу
   должен блокировать первую отрисовку. Проверять по графу СТАТИЧЕСКИХ импортов собранных
   чанков: динамический `import()` попадает в манифест предзагрузки и легко читается как
   статическая зависимость.
-- Порог покрытия 90% форсится pre-push хуком (`make hooks` из корня, разово), а не CI.
+- Порог покрытия 90% форсится pre-commit хуком (`make hooks` из корня, разово), а не CI.
+- **Зависимости дев-сервера.** `make dev` сам делает `npm ci`, если `package-lock.json` новее
+  установленного дерева; после правки `package.json` достаточно перезапустить `make dev`. Тот же
+  перезапуск лечит «Что-то пошло не так» после `PARSE_ERROR` посреди правок — Vite продолжает
+  отдавать сломанный модуль, и перезагрузка вкладки не помогает.
+- **`Cannot find module` из `node_modules/.bin/*`** — несвежая установка, лечится `npm ci`.

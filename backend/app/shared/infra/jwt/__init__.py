@@ -1,7 +1,8 @@
-from app.shared.infra.jwt.service import JWTDecodeError, JWTService, get_jwt_service
+from app.shared.infra.jwt.exceptions import InvalidAccessTokenError, JWTDecodeError
+from app.shared.infra.jwt.verifier import get_access_token_verifier
 
 __all__ = [
+    "InvalidAccessTokenError",
     "JWTDecodeError",
-    "JWTService",
-    "get_jwt_service",
+    "get_access_token_verifier",
 ]

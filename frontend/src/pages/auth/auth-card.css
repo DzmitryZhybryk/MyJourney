@@ -1,0 +1,228 @@
+/*
+ * Glass auth card over the globe, plus restyling Mantine inputs for dark glass.
+ *
+ * Hook into fields via OWN classes handed out through the Styles API (`classNames`), not selectors
+ * like `.mantine-Input-input`: in Mantine 9 only the wrapper (`mantine-Input-wrapper`) has a
+ * stable static name, other nodes get hashed classes, so such selectors simply do not match.
+ * Setting `--input-bg` on the card is useless too: Mantine defines that variable closer to the
+ * element and inheritance from an ancestor loses.
+ */
+
+.auth-card {
+  --auth-input-bg: var(--card-input-bg);
+  /* The same field colour but opaque: needed where translucency would let a foreign background
+     through (autofill, see below). Value = composite of `--auth-input-bg` over the card glass. */
+  --auth-input-bg-solid: #080b16;
+  --auth-input-bd: var(--card-input-bd);
+  --auth-input-placeholder: rgb(var(--muted-on-dark-rgb) / 0.6);
+
+  padding: 34px 32px 30px;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--hairline);
+  background: var(--surface-card);
+  backdrop-filter: blur(var(--card-blur));
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+}
+
+.auth-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-30);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.auth-card__subtitle {
+  margin: 10px 0 22px;
+  font-size: var(--fs-15);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* --- Mantine fields on dark glass (hooked via own Styles API classes) --- */
+
+.auth-card .auth-input {
+  background-color: var(--auth-input-bg);
+  border-color: var(--auth-input-bd);
+  color: var(--text);
+}
+
+/* In PasswordInput the real input is nested inside the "input" wrapper. */
+.auth-card .auth-input__inner {
+  background: transparent;
+  color: var(--text);
+}
+
+.auth-card .auth-input::placeholder,
+.auth-card .auth-input__inner::placeholder {
+  color: var(--auth-input-placeholder);
+}
+
+/* The eye button that reveals the password. */
+.auth-card .auth-input__section {
+  color: var(--text-muted);
+}
+
+.auth-card .auth-input:focus,
+.auth-card .auth-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--sun-rgb) / 0.22);
+}
+
+/*
+ * Autofill. The browser paints an autofilled field with its own light background via a UA style
+ * with `!important`, so a login form with a saved password looked white on dark glass.
+ * `background-color` cannot override it, so the background is covered with a solid inset shadow
+ * and the text colour is set via `-webkit-text-fill-color` (plain `color` loses to the UA style
+ * too). The fill is opaque: a translucent one would let the light background through.
+ *
+ * The prefixed and standard selectors are split into separate rules on purpose: a browser that
+ * does not know one of them would drop the whole rule along with the other.
+ */
+.auth-card .auth-input:-webkit-autofill,
+.auth-card .auth-input__inner:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 100px var(--auth-input-bg-solid) inset;
+  caret-color: var(--text);
+}
+
+.auth-card .auth-input:autofill,
+.auth-card .auth-input__inner:autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100px var(--auth-input-bg-solid) inset;
+  caret-color: var(--text);
+}
+
+/* Focus on an autofilled field: the fill eats the focus ring, so restore it with a second shadow.
+   Only for `.auth-input`: in PasswordInput the nested `__inner` is autofilled while the wrapper
+   draws the ring via `:focus-within`. */
+.auth-card .auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    0 0 0 100px var(--auth-input-bg-solid) inset,
+    0 0 0 3px rgb(var(--sun-rgb) / 0.22);
+}
+
+.auth-card .auth-input:autofill:focus {
+  box-shadow:
+    0 0 0 100px var(--auth-input-bg-solid) inset,
+    0 0 0 3px rgb(var(--sun-rgb) / 0.22);
+}
+
+.auth-card .auth-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: var(--fs-12);
+  letter-spacing: 0.02em;
+  margin-bottom: 7px;
+}
+
+/*
+ * Field with an error: index.css restores a neutral look but with LIGHT scheme values
+ * (`--mantine-color-text` is near-black). Such text is unreadable on dark glass, so the same
+ * neutralization is applied here with dark values. The wrapper is the only node with a stable
+ * class name in Mantine 9.
+ */
+[data-mantine-color-scheme] .auth-card .mantine-Input-wrapper[data-error] .auth-input,
+[data-mantine-color-scheme] .auth-card .mantine-Input-wrapper[data-error] .auth-input__inner {
+  color: var(--text);
+}
+
+[data-mantine-color-scheme]
+  .auth-card
+  .mantine-Input-wrapper[data-error]:not([data-variant="unstyled"])
+  .auth-input {
+  border-color: var(--auth-input-bd);
+}
+
+/* Colour comes from the shared error token; the size is left alone: emphasis comes from weight,
+   not size (the "UI error display" rule). */
+.auth-card .mantine-InputWrapper-error,
+.auth-card .auth-card__error {
+  color: var(--text-error);
+  font-weight: 500;
+}
+
+.auth-card__error {
+  margin: 0;
+}
+
+/* --- Submit button and links --- */
+
+/* The label colour is not set here: `autoContrast` in the theme picks it, and `theme.black` is
+   set to the same `--on-sun`. */
+.auth-card .auth-submit {
+  font-weight: 600;
+}
+
+/*
+ * Disabled button (signup waits for the terms to be accepted): Mantine swaps the background for the
+ * light scheme's grey, which on dark glass is a bright white blotch foreign to the palette. Keep
+ * the sunset accent and dim it with opacity: the button stays in its palette and "not yet" still
+ * reads. Mantine's rule is wrapped in `:where()` (zero specificity), so a plain override is
+ * enough, no `!important`.
+ */
+.auth-card .auth-submit:disabled,
+.auth-card .auth-submit[data-disabled] {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+/* The "Forgot password?" hint: muted but readable on dark. A plain `<span>` (the password
+   recovery flow is not implemented). */
+.auth-card .auth-card__hint {
+  color: var(--text-muted);
+  font-size: var(--fs-12);
+}
+
+/* Checkboxes (terms, newsletter): light text on glass. The size is not set: `<Checkbox size="sm">`
+   already gives the label 14px, exactly the `--fs-14` step. */
+.auth-card .auth-label--checkbox {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/*
+ * The checkbox box is equally dark in both states, like the input field. Mantine fills an empty
+ * one with white (the light scheme default) and a checked one with the accent; both read as a
+ * bright square on glass. The state is shown by the tick.
+ *
+ * `:checked` in the selector is required: without it the rule weighs EXACTLY as much as Mantine's
+ * `.m_...:checked`, and the outcome would depend on CSS include order, a silent dependency that
+ * breaks when imports are reordered.
+ */
+.auth-card .auth-checkbox,
+.auth-card .auth-checkbox:checked {
+  background-color: var(--auth-input-bg);
+  border-color: var(--auth-input-bd);
+}
+
+/* The tick uses the sunset accent, matching the active button: on the dark box it is the only
+   state indicator (8:1 against the field background). */
+.auth-card .auth-checkbox__icon {
+  color: var(--accent);
+}
+
+.auth-card a {
+  color: var(--text-link);
+}
+
+/* --- Link switching between login and signup under the form --- */
+
+.auth-card__switch {
+  margin: 18px 0 0;
+  font-size: var(--fs-14);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.auth-card__switch a {
+  color: var(--text-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-card__switch a:hover {
+  text-decoration: underline;
+}

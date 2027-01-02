@@ -1,15 +1,5 @@
 # Security Guidelines
 
-## Mandatory Security Checks
-
-Before ANY commit:
-- [ ] No hardcoded secrets (API keys, passwords, tokens)
-- [ ] All user inputs validated
-- [ ] SQL injection prevention (parameterized queries)
-- [ ] XSS prevention (sanitized HTML)
-- [ ] Authentication/authorization verified
-- [ ] Error messages don't leak sensitive data
-
 ## Secret Management
 
 - NEVER hardcode secrets in source code
@@ -17,11 +7,7 @@ Before ANY commit:
 - Validate that required secrets are present at startup
 - Rotate any secrets that may have been exposed
 
-## Security Response Protocol
+## When you find a security issue
 
-If security issue found:
-1. STOP immediately
-2. Apply checks from this file + `rules/python/security.md`
-3. Fix CRITICAL issues before continuing
-4. Rotate any exposed secrets
-5. Review entire codebase for similar issues
+Say so before continuing the current task, and fix a critical one first. An exposed secret is
+rotated, not only removed from the code. Check whether the same pattern occurs elsewhere.
