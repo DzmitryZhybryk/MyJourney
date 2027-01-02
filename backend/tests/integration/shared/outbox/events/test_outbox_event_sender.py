@@ -9,6 +9,7 @@ from aiokafka.errors import KafkaTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.infra.models import AuthOutboxEvent
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
 from app.shared.outbox.events.sender import OutboxEventSender
@@ -79,6 +80,7 @@ async def test_run_silent_database_at_transaction_end_is_cancellable(
     session_factory: async_sessionmaker[AsyncSession],
     component_registry: ComponentRegistry,
     fake_kafka_broker: FakeKafkaBroker,
+    heartbeat: Heartbeat,
     cancel_on_silent_database: Callable[..., Awaitable[bool]],
 ) -> None:
     """База замолчала на COMMIT или ROLLBACK — проход прерывается, а значит, предел времени на нём срабатывает."""
@@ -92,6 +94,7 @@ async def test_run_silent_database_at_transaction_end_is_cancellable(
         session_maker=component_registry.get(SessionMaker),
         producer=FakeKafkaProducer(fake_kafka_broker),
         outbox_model=AuthOutboxEvent,
+        heartbeat=heartbeat,
     )
 
     assert await cancel_on_silent_database(run=outbox_event_sender.run, command=command)

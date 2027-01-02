@@ -12,6 +12,7 @@ from aiokafka import AIOKafkaProducer
 
 from app.composition.events import CONSUMER_GROUPS, EVENT_TOPICS, OUTBOX_EVENT_MODELS
 from app.shared.enums import AppEnvEnum
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components, run_worker
@@ -62,6 +63,7 @@ async def _send_and_read_events() -> None:  # pragma: no cover â€” entry-point Ð
                 session_maker=registry.get(SessionMaker),
                 producer=registry.get(AIOKafkaProducer),
                 outbox_model=outbox_model,
+                heartbeat=Heartbeat(name=f"outbox-{outbox_model.metadata.schema}"),
             )
             for outbox_model in OUTBOX_EVENT_MODELS
         ]

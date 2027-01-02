@@ -9,6 +9,7 @@ import asyncio
 
 from app.composition.browser_messages import OUTBOX_BROWSER_MESSAGE_MODELS
 from app.shared.enums import AppEnvEnum
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.centrifugo.component import CentrifugoComponent
 from app.shared.infra.db.postgres.component import SessionMaker, SqlAlchemyComponent
@@ -48,6 +49,7 @@ async def _send_browser_messages() -> None:  # pragma: no cover — entry-point 
                 session_maker=registry.get(SessionMaker),
                 transport=registry.get(BrowserChannelTransportPort),
                 outbox_model=outbox_model,
+                heartbeat=Heartbeat(name=f"outbox-{outbox_model.metadata.schema}"),
             )
             for outbox_model in OUTBOX_BROWSER_MESSAGE_MODELS
         ]

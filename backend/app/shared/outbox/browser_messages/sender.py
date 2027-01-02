@@ -2,6 +2,7 @@ import datetime as dt
 from http import HTTPStatus
 from typing import NoReturn
 
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.db.postgres.failures import TRANSIENT_DATABASE_ERRORS
@@ -28,10 +29,12 @@ class OutboxBrowserMessageSender:
         session_maker: SessionMaker,
         transport: BrowserChannelTransportPort,
         outbox_model: type[BaseOutboxBrowserMessageModel],
+        heartbeat: Heartbeat,
     ) -> None:
         self._session_maker = session_maker
         self._transport = transport
         self._outbox_model = outbox_model
+        self._heartbeat = heartbeat
 
     async def run(self) -> NoReturn:
         """
@@ -53,6 +56,7 @@ class OutboxBrowserMessageSender:
             transient_errors=(ExternalAPITemporaryError, *TRANSIENT_DATABASE_ERRORS),
             failure_event="outbox.browser_messages_send_failed",
             domain=self._outbox_model.metadata.schema,
+            heartbeat=self._heartbeat,
         )
 
     async def _send_browser_messages(self) -> int:

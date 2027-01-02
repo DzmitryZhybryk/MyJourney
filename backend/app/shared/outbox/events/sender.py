@@ -5,6 +5,7 @@ from typing import NoReturn
 from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
 
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.db.postgres.failures import TRANSIENT_DATABASE_ERRORS
 from app.shared.infra.db.postgres.uow import BaseUnitOfWork
@@ -30,10 +31,12 @@ class OutboxEventSender:
         session_maker: SessionMaker,
         producer: AIOKafkaProducer,
         outbox_model: type[BaseOutboxEventModel],
+        heartbeat: Heartbeat,
     ) -> None:
         self._session_maker = session_maker
         self._producer = producer
         self._outbox_model = outbox_model
+        self._heartbeat = heartbeat
 
     async def run(self) -> NoReturn:
         """
@@ -54,6 +57,7 @@ class OutboxEventSender:
             transient_errors=(KafkaError, *TRANSIENT_DATABASE_ERRORS),
             failure_event="outbox.events_send_failed",
             domain=self._outbox_model.metadata.schema,
+            heartbeat=self._heartbeat,
         )
 
     async def _send_unsent_events(self) -> int:

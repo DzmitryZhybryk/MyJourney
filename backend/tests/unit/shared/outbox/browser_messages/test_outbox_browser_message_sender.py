@@ -7,6 +7,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from app.auth.infra.models import AuthOutboxBrowserMessage
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.http.exceptions import ExternalAPITemporaryError
 from app.shared.outbox.browser_messages.sender import OutboxBrowserMessageSender
 from tests.builders import make_database_unavailable_error
@@ -27,6 +28,7 @@ from tests.fakes import FakeBrowserChannelTransport, FakeFailingSessionMaker
 async def test_run_unavailable_dependency_is_logged_and_retried(
     error: Exception,
     fake_browser_channel_transport: FakeBrowserChannelTransport,
+    heartbeat: Heartbeat,
 ) -> None:
     """
     Недоступность сервера каналов и базы пережидается, в логе — домен и пауза. Любой другой сбой останавливает отправку.
@@ -35,6 +37,7 @@ async def test_run_unavailable_dependency_is_logged_and_retried(
         session_maker=FakeFailingSessionMaker(iter([error, RuntimeError("bug")])),
         transport=fake_browser_channel_transport,
         outbox_model=AuthOutboxBrowserMessage,
+        heartbeat=heartbeat,
     )
 
     with capture_logs() as logs, pytest.raises(RuntimeError, match="bug"):

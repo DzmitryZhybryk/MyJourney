@@ -16,6 +16,7 @@ from structlog.testing import capture_logs
 
 from app.auth.infra.models import AuthOutboxBrowserMessage
 from app.auth.infra.uow import AuthUnitOfWork
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
@@ -205,6 +206,7 @@ async def test_run_silent_database_at_transaction_end_is_cancellable(
     session_factory: async_sessionmaker[AsyncSession],
     component_registry: ComponentRegistry,
     fake_browser_channel_transport: FakeBrowserChannelTransport,
+    heartbeat: Heartbeat,
     cancel_on_silent_database: Callable[..., Awaitable[bool]],
 ) -> None:
     """База замолчала на COMMIT или ROLLBACK — проход прерывается, а значит, предел времени на нём срабатывает."""
@@ -218,6 +220,7 @@ async def test_run_silent_database_at_transaction_end_is_cancellable(
         session_maker=component_registry.get(SessionMaker),
         transport=fake_browser_channel_transport,
         outbox_model=AuthOutboxBrowserMessage,
+        heartbeat=heartbeat,
     )
 
     assert await cancel_on_silent_database(run=outbox_browser_message_sender.run, command=command)

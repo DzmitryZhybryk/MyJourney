@@ -8,6 +8,14 @@ x-backend: &backend
     dockerfile: Dockerfile
   env_file: .env
 
+x-worker-healthcheck: &worker-healthcheck
+  test: ["CMD", "python", "-m", "app.shared.heartbeat"]
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+  start_interval: 2s
+
 services:
 
   myjourney_pg:
@@ -56,6 +64,7 @@ services:
   myjourney_tasks:
     <<: *backend
     command: python -m app.entrypoints.task_worker
+    healthcheck: *worker-healthcheck
     depends_on:
       myjourney_pg:
         condition: service_healthy
@@ -65,6 +74,7 @@ services:
   myjourney_events:
     <<: *backend
     command: python -m app.entrypoints.event_worker
+    healthcheck: *worker-healthcheck
     depends_on:
       myjourney_pg:
         condition: service_healthy
@@ -76,6 +86,7 @@ services:
   myjourney_browser_messages:
     <<: *backend
     command: python -m app.entrypoints.browser_message_worker
+    healthcheck: *worker-healthcheck
     depends_on:
       myjourney_pg:
         condition: service_healthy

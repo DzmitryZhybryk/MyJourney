@@ -19,6 +19,7 @@
 
 import os
 from collections.abc import Callable
+from pathlib import Path
 from typing import Final
 from uuid import UUID
 
@@ -58,6 +59,7 @@ from app.auth.domain.value_objects import AuthConfigSnapshot  # noqa: E402
 from app.auth.infra.access_token_signer import get_access_token_signer  # noqa: E402
 from app.auth.infra.challenge_code_cipher import get_challenge_code_cipher  # noqa: E402
 from app.shared.access import AccessTokenClaims  # noqa: E402
+from app.shared.heartbeat import Heartbeat  # noqa: E402
 from app.shared.infra.crypto.fernet import FernetSecretCipher  # noqa: E402
 from app.shared.infra.crypto.sha256 import Sha256DeterministicHasher  # noqa: E402
 from app.users.domain.value_objects import UsersConfigSnapshot  # noqa: E402
@@ -380,3 +382,9 @@ def mint_access_token() -> Callable[..., str]:
 @pytest.fixture
 def fake_browser_channel_transport() -> FakeBrowserChannelTransport:
     return FakeBrowserChannelTransport()
+
+
+@pytest.fixture
+def heartbeat(tmp_path: Path) -> Heartbeat:
+    """Просроченная отметка в ``tmp_path``: ``is_process_healthy(tmp_path)`` скажет, обновил ли её код."""
+    return Heartbeat(name="test", directory=tmp_path)

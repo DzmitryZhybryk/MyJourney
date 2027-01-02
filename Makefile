@@ -122,8 +122,11 @@ prod-config: ## Валидация прод-compose (раскрытие anchor +
 prod-pull: ## Стянуть свежие образы из GHCR
 	$(COMPOSE_PROD) pull
 
-prod-up: ## Поднять прод-стек (one-shot миграции прогоняются автоматически до app)
+# Без второй команды выкладка успешна, даже если процесс падает по кругу: `up -d` его только запускает.
+# --no-deps: иначе она ещё раз прогнала бы миграции и загрузку газеттира.
+prod-up: ## Поднять прод-стек (one-shot миграции прогоняются автоматически до app); ошибка, если app или фоновый процесс не ожил
 	$(COMPOSE_PROD) up -d --remove-orphans
+	$(COMPOSE_PROD) up -d --no-deps --wait --wait-timeout 180 app myjourney_tasks myjourney_events myjourney_browser_messages
 
 prod-down: ## Остановить прод-стек (тома/данные сохраняются)
 	$(COMPOSE_PROD) down --remove-orphans

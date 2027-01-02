@@ -22,6 +22,7 @@ import asyncio
 from app.composition.tasks import TASK_BLUEPRINTS
 from app.media.infra.component import MediaStorageComponent
 from app.shared.enums import AppEnvEnum
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.db.postgres.component import SqlAlchemyComponent
 from app.shared.infra.di.base import BaseComponent
 from app.shared.infra.di.lifecycle import run_components
@@ -50,12 +51,14 @@ async def run_task_worker() -> None:  # pragma: no cover — entry-point обв�
         MediaStorageComponent(settings),
         ProcrastinateComponent(settings=settings, blueprints=TASK_BLUEPRINTS),
     ]
-    async with run_components(components=components, registry=registry):
+    async with run_components(components=components, registry=registry), asyncio.TaskGroup() as task_group:
         logger.info("task_worker.starting", concurrency=settings.PROCRASTINATE_WORKER_CONCURRENCY)
+        beating = task_group.create_task(Heartbeat(name="task_worker").keep_beating())
         await registry.get(ProcrastinateApp).run_worker_async(
             concurrency=settings.PROCRASTINATE_WORKER_CONCURRENCY,
             additional_context={WORKER_REGISTRY_KEY: registry},
         )
+        beating.cancel()
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -3,6 +3,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Final, NoReturn
 
+from app.shared.heartbeat import Heartbeat
 from app.shared.logging import get_logger
 
 OUTBOX_PASS_TIMEOUT_SECONDS: Final[int] = 60
@@ -16,6 +17,7 @@ async def run_outbox_loop(
     transient_errors: tuple[type[Exception], ...],
     failure_event: str,
     domain: str | None,
+    heartbeat: Heartbeat,
     stalled_after_seconds: float = 300,
 ) -> NoReturn:
     """
@@ -29,6 +31,7 @@ async def run_outbox_loop(
         transient_errors: Сбои прохода, которые пройдут сами; любой другой сразу выходит наружу
         failure_event: Имя события лога о неудачном проходе
         domain: Домен, чей outbox отправляется, — для лога
+        heartbeat: Отметка, которую обновляет каждый удачный проход, в том числе пустой
         stalled_after_seconds: Сколько ждать удачного прохода, прежде чем отдать сбой наружу
 
     Raises:
@@ -42,6 +45,7 @@ async def run_outbox_loop(
             async with asyncio.timeout(OUTBOX_PASS_TIMEOUT_SECONDS):
                 taken_count = await run_pass()
                 last_success_at = time.monotonic()
+                heartbeat.beat()
         except (*transient_errors, TimeoutError) as exc:
             if time.monotonic() - last_success_at > stalled_after_seconds:
                 raise

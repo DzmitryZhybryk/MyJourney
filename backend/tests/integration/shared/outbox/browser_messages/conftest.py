@@ -9,6 +9,7 @@ import pytest
 import websockets
 
 from app.auth.infra.models import AuthOutboxBrowserMessage
+from app.shared.heartbeat import Heartbeat
 from app.shared.infra.centrifugo import BrowserChannelTransportPort
 from app.shared.infra.db.postgres.component import SessionMaker
 from app.shared.infra.di.registry import ComponentRegistry
@@ -50,6 +51,7 @@ def open_browser_tab(
 @pytest.fixture
 def send_until_pause(
     component_registry: ComponentRegistry,
+    heartbeat: Heartbeat,
     run_until_pause: Callable[..., Awaitable[None]],
 ) -> Callable[[BrowserChannelTransportPort], Awaitable[None]]:
     """``await send_until_pause(transport)`` — отправитель сообщений auth работает до паузы (``run_until_pause``)."""
@@ -59,6 +61,7 @@ def send_until_pause(
             session_maker=component_registry.get(SessionMaker),
             transport=transport,
             outbox_model=AuthOutboxBrowserMessage,
+            heartbeat=heartbeat,
         )
         await run_until_pause(outbox_browser_message_sender.run)
 

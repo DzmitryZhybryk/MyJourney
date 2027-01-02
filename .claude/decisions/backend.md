@@ -168,6 +168,18 @@
 - Rejected: the gazetteer load as a bootstrap step — heavy and networked; a download failure would block migrations.
 - Source: task #60, 2026-11-22
 
+## A background process records its own heartbeat; the container's healthcheck reads it, no task watches the outbox tables
+- `app/shared/heartbeat.py`: one file per independent part of the process. An outbox sender beats after each successful
+  pass; a process whose main loop belongs to a library beats on a timer. `make prod-up` waits for every background
+  process and fails when one is not healthy.
+- A stopped container and a row that waits too long are for monitoring outside the application.
+- Why: Docker already watches every container, and a broken check reads as unhealthy, not as silence.
+- Rejected: a periodic procrastinate task that logs rows stuck in an outbox — the watcher is a process of the same stack
+  and can be down with the others, and nobody reads its log.
+- Rejected: an HTTP health endpoint in each process — a web server kept only for the check.
+- Rejected: one heartbeat per process — a domain whose sending works would hide one whose sending stopped.
+- Source: healthchecks of background processes, 2027-01-02
+
 ## A row version is an integer `version` column, only where a reader needs it
 - Only tables whose events are projected, or whose screens need a 409 on a stale edit, get `version`.
   A write goes `WHERE version = <read>`; a miss raises `StaleRowVersionError`.
