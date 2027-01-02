@@ -2,7 +2,7 @@ import { emit } from "../auth/events";
 import { getAccessToken, setAccessToken } from "../auth/tokenStore";
 import { refreshAcrossTabs, runUnderRefreshLock, type RefreshOutcome } from "./crossTabRefresh";
 import { ApiError, type ApiErrorBody } from "./errors";
-import { zRefreshResponse } from "./generated/zod.gen";
+import { zErrorResponse, zRefreshResponse } from "./generated/zod.gen";
 
 const INVALID_CREDENTIALS_CODE = "auth.invalid_credentials";
 const PERMISSION_REQUIRED_CODE = "permission_required";
@@ -143,8 +143,8 @@ function withAuthorization(headers: Headers): Headers {
 }
 
 async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
-  const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
-  return body ?? { code: "unknown_error", message: "Unexpected server response" };
+  const parsed = zErrorResponse.safeParse(await response.json().catch(() => null));
+  return parsed.success ? parsed.data : { code: "unknown_error", message: "Unexpected server response" };
 }
 
 /**

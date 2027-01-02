@@ -58,6 +58,11 @@ export function useConfigDraft<TSnapshot, TData, TError>({
     setDraft(change);
   };
 
+  const discard = () => {
+    setErrorToken(null);
+    changeDraft(() => config.snapshot);
+  };
+
   const loadNewVersion = () =>
     Promise.all(staleKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
@@ -88,7 +93,7 @@ export function useConfigDraft<TSnapshot, TData, TError>({
   return {
     draft,
     changeDraft,
-    discard: () => changeDraft(() => config.snapshot),
+    discard,
     save,
     isSaving: update.isPending,
     errorToken,

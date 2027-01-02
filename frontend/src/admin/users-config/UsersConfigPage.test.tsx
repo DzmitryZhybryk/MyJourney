@@ -97,12 +97,11 @@ describe("UsersConfigPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Someone saved a new version while you were editing");
   });
 
-  it("не сохранилось — показывает ошибку и оставляет черновик", async () => {
-    server.use(
-      http.put("/v1/admin/users/config/", () =>
-        HttpResponse.json({ code: "internal", message: "x" }, { status: 500 }),
-      ),
-    );
+  it.each([
+    { title: "с кодом", status: 500, body: { code: "internal", message: "x" } },
+    { title: "без кода", status: 404, body: { detail: "Not Found" } },
+  ])("не сохранилось, ответ $title — показывает ошибку и оставляет черновик", async ({ status, body }) => {
+    server.use(http.put("/v1/admin/users/config/", () => HttpResponse.json(body, { status })));
     const { user } = renderPage();
 
     await changeRetention(user, { from: 7, to: "30" });
@@ -110,6 +109,23 @@ describe("UsersConfigPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
     expect(screen.getByRole("button", { name: "Sent event kept for: 30 d" })).toBeInTheDocument();
+  });
+
+  it("«Отменить» после неудачного сохранения убирает и сообщение об ошибке", async () => {
+    server.use(
+      http.put("/v1/admin/users/config/", () =>
+        HttpResponse.json({ code: "internal", message: "x" }, { status: 500 }),
+      ),
+    );
+    const { user } = renderPage();
+    await changeRetention(user, { from: 7, to: "30" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(screen.getByRole("button", { name: "Sent event kept for: 7 d" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("если конфиг не загрузился, просит обновить страницу", async () => {

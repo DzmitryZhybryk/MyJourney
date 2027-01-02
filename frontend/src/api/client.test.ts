@@ -192,6 +192,29 @@ describe("appFetch", () => {
     await expect(appFetch(`${ORIGIN}/v1/x/`)).rejects.toMatchObject({ status: 502, code: "unknown_error" });
   });
 
+  it("на ошибку с JSON-телом без code отдаёт unknown_error", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(404, { detail: "Not Found" }));
+
+    await expect(appFetch(`${ORIGIN}/v1/x/`)).rejects.toMatchObject({ status: 404, code: "unknown_error" });
+  });
+
+  it("из тела ошибки бэкенда берёт code и details", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(429, {
+        code: "auth.resend_cooldown",
+        message: "x",
+        details: { retry_after_seconds: 5 },
+        timestamp: "2027-01-02T03:12:35.917153Z",
+      }),
+    );
+
+    await expect(appFetch(`${ORIGIN}/v1/x/`)).rejects.toMatchObject({
+      status: 429,
+      code: "auth.resend_cooldown",
+      details: { retry_after_seconds: 5 },
+    });
+  });
+
   it("на 401 самого /refresh/ не уходит в цикл refresh", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(401, { code: "auth.invalid_refresh_token", message: "x" }));
 
